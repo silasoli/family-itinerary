@@ -53,6 +53,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Run Hook Tests
+        run: npm run test:hooks
+
       - name: Run Unit Tests
         run: npm run test:unit:cov
 
