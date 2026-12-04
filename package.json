@@ -18,6 +18,7 @@
     "start:prod": "node dist/main",
     "lint": "eslint \"{src,tests}/**/*.ts\" --fix",
     "lint:check": "eslint \"{src,tests}/**/*.ts\"",
+    "typecheck": "tsc --noEmit",
     "typeorm": "typeorm-ts-node-commonjs",
     "migration:generate": "npm run typeorm -- migration:generate -d src/database/data-source.ts",
     "migration:run": "npm run typeorm -- migration:run -d src/database/data-source.ts",
@@ -28,7 +29,7 @@
     "test:int": "jest --config ./jest.integration.config.js --passWithNoTests",
     "test:int:cov": "jest --config ./jest.integration.config.js --coverage --passWithNoTests",
     "test:int:watch": "jest --config ./jest.integration.config.js --watch",
-    "test:hooks": "node --test .claude/hooks/check-git-conventions.test.mjs"
+    "test:hooks": "node --test \".claude/hooks/*.test.mjs\""
   },
   "dependencies": {
     "@nestjs/common": "^11.0.1",
