@@ -7,6 +7,11 @@ violation blocks the command and explains what was expected.
 ## Branches
 
 - Never commit directly on `main`. Work on a branch and open a PR.
+- Changes to `main` are made only by the human. While `main` is checked out,
+  Claude may not run `git merge`, `git reset` or `git rebase` (nor
+  `git commit`); the hook blocks them. When `main` needs one of these, Claude
+  stops and asks the human to run it with `!` in the prompt, e.g.
+  `! git merge --no-ff <branch>`.
 - Branch names must match:
   `^(feat|fix|chore|refactor|test|docs)/[a-z0-9-]+$`
 - Examples: `feat/add-itinerary`, `fix/otp-expiry`, `chore/claude-setup`.
