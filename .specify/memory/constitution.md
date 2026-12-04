@@ -41,8 +41,8 @@ Rationale: what is never collected cannot leak, and the free database tier has l
 
 ### III. Deadline-Driven Scope
 
-The family trip on **2026-12-15** is the deadline. Until then, scope is cut to what the trip
-needs.
+The delivery date is **2026-12-15**: the APK installed and tested on the family's phones. The
+trip starts on **2026-12-17**. Until delivery, scope is cut to what the trip needs.
 
 - Must ship by 2026-12-15:
   - trips with appointments organized by day, each of one type: flight or transport, lodging,
@@ -171,8 +171,8 @@ A new runtime dependency is justified in the plan of the feature that needs it.
 
 - Every change happens on a branch and reaches `main` through a pull request. Nothing is
   committed directly on `main`.
-- Branch names and commit messages follow Conventional Commits, as CLAUDE.md defines them, and
-  a git hook enforces them.
+- Commits follow Conventional Commits. Branch names follow the `type/name` pattern defined in
+  CLAUDE.md. A git hook enforces both.
 - Only the human changes `main` (merge, reset, rebase).
 - A pull request merges only with CI green (Principle VIII).
 - Features follow the Spec Kit flow: specify, clarify when needed, plan, tasks, implement.
