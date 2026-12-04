@@ -85,6 +85,14 @@ describe('git branch', () => {
   test('git branch main is blocked (invalid name)', () => {
     expectBlock('git branch main', /Branch name "main"/);
   });
+
+  test('git branch feat/x main passes (valid name + start point)', () => {
+    expectPass('git branch feat/x main');
+  });
+
+  test('git branch Nome_Ruim main is blocked (invalid name + start point)', () => {
+    expectBlock('git branch Nome_Ruim main', /Branch name "Nome_Ruim"/);
+  });
 });
 
 describe('git switch', () => {

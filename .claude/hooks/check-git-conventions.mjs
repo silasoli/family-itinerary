@@ -166,10 +166,8 @@ function checkCommit(args, cwd) {
       fail('Use a standalone -m "<message>", not a combined flag.', USE_M);
   }
 
-  if (mPositions.length === 0)
-    fail('A commit message is required.', USE_M);
-  if (mPositions.length > 1)
-    fail('Provide exactly one -m message.', USE_M);
+  if (mPositions.length === 0) fail('A commit message is required.', USE_M);
+  if (mPositions.length > 1) fail('Provide exactly one -m message.', USE_M);
 
   const message = args[mPositions[0] + 1];
   if (message === undefined || message.startsWith('-'))
@@ -217,10 +215,11 @@ function checkSegment(tokens, cwd) {
     const ci = args.findIndex((a) => a === '-c' || a === '-C');
     if (ci !== -1) validateBranchName(args[ci + 1]);
   } else if (sub === 'branch') {
-    // Only `git branch <name>` (exactly one argument, no flags) is treated as
-    // creating a branch. Every other form (list, delete, --merged <ref>, ...)
-    // passes through untouched.
-    if (args.length === 1 && !args[0].startsWith('-'))
+    // Only `git branch <name> [<start-point>]` (one or two arguments, no
+    // flags) is treated as creating a branch; the first argument is the name.
+    // Every other form (list, delete, --merged <ref>, ...) passes untouched.
+    const noFlags = args.every((a) => !a.startsWith('-'));
+    if (noFlags && (args.length === 1 || args.length === 2))
       validateBranchName(args[0]);
   }
 }
