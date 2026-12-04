@@ -27,7 +27,8 @@
     "test:unit:watch": "jest --config ./jest.unit.config.js --watch",
     "test:int": "jest --config ./jest.integration.config.js --passWithNoTests",
     "test:int:cov": "jest --config ./jest.integration.config.js --coverage --passWithNoTests",
-    "test:int:watch": "jest --config ./jest.integration.config.js --watch"
+    "test:int:watch": "jest --config ./jest.integration.config.js --watch",
+    "test:hooks": "node --test .claude/hooks/check-git-conventions.test.mjs"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.1",

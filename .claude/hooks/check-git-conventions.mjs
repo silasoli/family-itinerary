@@ -217,34 +217,11 @@ function checkSegment(tokens, cwd) {
     const ci = args.findIndex((a) => a === '-c' || a === '-C');
     if (ci !== -1) validateBranchName(args[ci + 1]);
   } else if (sub === 'branch') {
-    // Only validate when creating a branch — skip list/delete/rename/etc.
-    const nonCreate = args.some((a) =>
-      [
-        '-d',
-        '-D',
-        '--delete',
-        '-m',
-        '-M',
-        '--move',
-        '-c',
-        '-C',
-        '--copy',
-        '-r',
-        '--remotes',
-        '-a',
-        '--all',
-        '-l',
-        '--list',
-        '--show-current',
-        '--edit-description',
-        '--unset-upstream',
-        '-u',
-        '--set-upstream-to',
-      ].includes(a),
-    );
-    if (nonCreate) return;
-    const name = args.find((a) => !a.startsWith('-'));
-    if (name) validateBranchName(name);
+    // Only `git branch <name>` (exactly one argument, no flags) is treated as
+    // creating a branch. Every other form (list, delete, --merged <ref>, ...)
+    // passes through untouched.
+    if (args.length === 1 && !args[0].startsWith('-'))
+      validateBranchName(args[0]);
   }
 }
 
