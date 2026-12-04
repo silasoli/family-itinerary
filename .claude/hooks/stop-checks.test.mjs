@@ -5,7 +5,7 @@
 // Run with: npm run test:hooks
 import { afterEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -21,8 +21,10 @@ afterEach(() => {
 });
 
 // `failing` lists the scripts that should fail; each one prints a marker
-// naming itself so the test can find its output in the report.
-function makeProject(failing = []) {
+// naming itself so the test can find its output in the report. `git` sets the
+// working tree the hook sees: 'dirty' (a repository with untracked files, the
+// default), 'clean' (everything committed) or 'none' (no repository at all).
+function makeProject(failing = [], { git = 'dirty' } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'stop-hook-project-'));
   projects.push(dir);
 
@@ -46,6 +48,27 @@ function makeProject(failing = []) {
       },
     }),
   );
+
+  if (git !== 'none') {
+    const run = (...args) =>
+      execFileSync('git', args, { cwd: dir, stdio: 'ignore' });
+    run('init', '-q');
+    if (git === 'clean') {
+      run('add', '-A');
+      run(
+        '-c',
+        'user.name=test',
+        '-c',
+        'user.email=test@example.com',
+        '-c',
+        'commit.gpgsign=false',
+        'commit',
+        '-q',
+        '-m',
+        'fixture',
+      );
+    }
+  }
   return dir;
 }
 
@@ -82,5 +105,21 @@ describe('stop-checks hook', () => {
     assert.match(r.stderr, /2 of 3 checks failed/);
     assert.match(r.stderr, /lint:check-FAILURE-MARKER/);
     assert.match(r.stderr, /test:unit-FAILURE-MARKER/);
+  });
+
+  test('skips the checks when the working tree is clean', () => {
+    // Every check would fail here, so a silent exit 0 proves none of them ran.
+    const all = ['typecheck', 'lint:check', 'test:unit'];
+    const r = runHook(makeProject(all, { git: 'clean' }));
+
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stderr, '');
+  });
+
+  test('still runs the checks outside a git repository', () => {
+    const r = runHook(makeProject(['typecheck'], { git: 'none' }));
+
+    assert.equal(r.status, 2);
+    assert.match(r.stderr, /typecheck-FAILURE-MARKER/);
   });
 });

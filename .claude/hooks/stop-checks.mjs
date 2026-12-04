@@ -6,7 +6,8 @@
 //
 // The checks are this project's own npm scripts, so the hook follows whatever
 // package.json says they do. They run in parallel and are reported in order.
-import { spawn } from 'node:child_process';
+// With a clean working tree (`git status --porcelain` empty) they are skipped.
+import { spawn, spawnSync } from 'node:child_process';
 
 const CHECKS = ['typecheck', 'lint:check', 'test:unit'];
 
@@ -24,6 +25,16 @@ function readStdin() {
     process.stdin.on('end', () => resolve(data));
     process.stdin.on('error', () => resolve(''));
   });
+}
+
+// True only when git answers and reports nothing to commit. If git fails (not
+// a repository, git missing), the tree counts as dirty and the checks run.
+function isTreeClean(cwd) {
+  const r = spawnSync('git', ['status', '--porcelain'], {
+    cwd,
+    encoding: 'utf8',
+  });
+  return r.status === 0 && r.stdout.trim() === '';
 }
 
 // shell: true because npm is npm.cmd on Windows, which Node will not spawn
@@ -64,6 +75,8 @@ try {
 }
 
 const cwd = process.env.CLAUDE_PROJECT_DIR || payload?.cwd || process.cwd();
+if (isTreeClean(cwd)) process.exit(0);
+
 const results = await Promise.all(CHECKS.map((s) => runScript(s, cwd)));
 const failed = results.filter((r) => r.code !== 0);
 

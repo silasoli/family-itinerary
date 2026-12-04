@@ -24,3 +24,7 @@ npm-debug.log*
 
 # Vercel
 .vercel
+
+# Claude Code (personal, per-machine)
+.claude/settings.local.json
+CLAUDE.local.md
