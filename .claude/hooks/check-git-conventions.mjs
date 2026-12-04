@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // PreToolUse hook for Bash commands. Enforces this repo's git conventions
-// (Conventional Commits in English, branch naming, no commits on main) using
+// (Conventional Commits in English, branch naming, no commits on main, no
+// merge/reset/rebase on main) using
 // Claude Code features only — no husky, no commitlint.
 //
 // Contract: the harness pipes the hook payload as JSON on stdin. We read
@@ -101,19 +102,32 @@ function validateBranchName(name) {
     );
 }
 
-function checkCommit(args, cwd) {
-  // Never commit straight onto main.
-  let branch = '';
+function currentBranch(cwd) {
   try {
-    branch = execSync('git rev-parse --abbrev-ref HEAD', {
+    return execSync('git rev-parse --abbrev-ref HEAD', {
       cwd,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
     }).trim();
   } catch {
-    branch = '';
+    return '';
   }
-  if (branch === 'main')
+}
+
+// History-rewriting / integrating commands that Claude may not run on main.
+const MAIN_PROTECTED = new Set(['merge', 'reset', 'rebase']);
+
+function checkMainProtected(sub, cwd) {
+  if (currentBranch(cwd) === 'main')
+    fail(
+      `git ${sub} on main is not allowed for Claude: changes to main are made only by the human.`,
+      `run it yourself with ! in the prompt, e.g. ! git ${sub} ...`,
+    );
+}
+
+function checkCommit(args, cwd) {
+  // Never commit straight onto main.
+  if (currentBranch(cwd) === 'main')
     fail(
       'Direct commits on main are not allowed.',
       'create a branch first: git switch -c <type>/<slug>, then commit there',
@@ -194,6 +208,8 @@ function checkSegment(tokens, cwd) {
 
   if (sub === 'commit') {
     checkCommit(args, cwd);
+  } else if (MAIN_PROTECTED.has(sub)) {
+    checkMainProtected(sub, cwd);
   } else if (sub === 'checkout') {
     const bi = args.findIndex((a) => a === '-b' || a === '-B');
     if (bi !== -1) validateBranchName(args[bi + 1]);
