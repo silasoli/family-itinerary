@@ -1,7 +1,5 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
-
 # Commands
 
 ```bash
@@ -81,19 +79,7 @@ Update them along with any change to the hook.
 
 ## Commits
 
-- Use [Conventional Commits](https://www.conventionalcommits.org/), written in
-  **English**, on a single line:
+- The message must match
   `^(feat|fix|chore|refactor|test|docs|ci|build|perf)(\([a-z0-9-]+\))?: .{1,72}$`
-- Allowed types: `feat`, `fix`, `chore`, `refactor`, `test`, `docs`, `ci`,
-  `build`, `perf`. An optional scope is `(lowercase-with-dashes)`.
-- The subject after `type: ` is 1–72 characters. Example:
-  `feat(auth): add email otp login`.
-- Pass the message with a single `-m "<message>"`. Other forms (`-F`/`--file`,
-  `-C`/`--reuse-message`, `--amend`, multiple `-m`, combined flags like `-am`)
-  are rejected — use `-m`.
-
-## Attribution
-
-Commit and PR attribution footers are disabled in `.claude/settings.json`
-(`attribution.commit` / `attribution.pr` are empty), so commit messages are
-just the Conventional Commit line with no trailer.
+- Example: `feat(auth): add email otp login`
+- Pass it with a single `-m "<message>"`.
