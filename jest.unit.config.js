@@ -1,0 +1,30 @@
+/** @type {import('jest').Config} */
+module.exports = {
+  displayName: 'unit-tests',
+  rootDir: './',
+  testMatch: ['**/tests/unit/**/*.unit.spec.ts'],
+  preset: 'ts-jest',
+  testEnvironment: 'node',
+  moduleFileExtensions: ['js', 'json', 'ts'],
+  transform: {
+    '^.+\\.(t|j)s$': 'ts-jest',
+  },
+  collectCoverageFrom: [
+    'src/**/*.ts',
+    '!src/**/*.module.ts',
+    '!src/**/constants/**',
+    '!src/**/*.entity.ts',
+    '!src/main.ts',
+    '!src/**/index.ts',
+    '!src/**/dto/**',
+    '!src/**/common/**',
+    '!src/**/auth/decorators/**',
+    '!src/**/interfaces/**',
+  ],
+  coverageDirectory: './coverage/unit',
+  coverageReporters: ['text', 'lcov', 'clover', 'html'],
+  clearMocks: true,
+  verbose: true,
+  detectOpenHandles: true,
+  forceExit: true,
+};
