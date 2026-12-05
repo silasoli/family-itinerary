@@ -38,6 +38,7 @@ const TIMES_REFUSED_DESCRIPTION = [
   'APPT-004: the start or the end does not exist in the trip’s zone (daylight saving).',
   'APPT-002: the end is not after the start.',
   'APPT-003: the appointment falls outside the trip’s dates.',
+  'APPT-005: the appointment would overlap in time an appointment of another trip, each read in its own trip’s zone.',
 ].join(' ');
 
 // The ids are plain strings, checked by the service: ParseUUIDPipe answers in

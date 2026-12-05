@@ -20,4 +20,14 @@ export const TRIP_ERRORS = {
     message:
       'Há compromissos fora das novas datas. Mude ou apague esses compromissos antes.',
   }),
+  DATES_CONFLICT: new BadRequestException({
+    id: 'TRIP-005',
+    message:
+      'Já existe uma viagem nessas datas. Só pode haver uma viagem por vez, e uma só pode começar no dia em que a outra termina.',
+  }),
+  APPOINTMENTS_CROSS_IN_NEW_ZONE: new BadRequestException({
+    id: 'TRIP-006',
+    message:
+      'No novo fuso, um compromisso desta viagem cruzaria o horário de um compromisso de outra viagem. Mude esse compromisso antes.',
+  }),
 };

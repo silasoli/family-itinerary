@@ -1,7 +1,15 @@
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { DataSource, QueryFailedError, Repository } from 'typeorm';
+import {
+  DataSource,
+  LessThanOrEqual,
+  MoreThanOrEqual,
+  Not,
+  QueryFailedError,
+  Repository,
+} from 'typeorm';
 import { AppointmentsService } from '../../../../src/appointments/services/appointments.service';
+import { ITINERARY_WRITE_LOCK } from '../../../../src/common/database/itinerary-lock';
 import { TRIP_ERRORS } from '../../../../src/trips/constants/trips.errors';
 import { CreateTripDto } from '../../../../src/trips/dto/create-trip.dto';
 import { UpdateTripDto } from '../../../../src/trips/dto/update-trip.dto';
@@ -12,6 +20,7 @@ import {
 } from '../../../../src/trips/services/trips.service';
 import { anAppointment } from '../../appointments/helpers/appointments-test-app';
 import {
+  callOrder,
   createMockDataSource,
   locksTaken,
   MockManager,
@@ -19,6 +28,11 @@ import {
 import { aTrip, TRIP_ID } from '../helpers/trips-test-app';
 
 const CREATED_AT = new Date('2026-12-05T18:20:11.512Z');
+
+const LOCK_QUERY = ['SELECT pg_advisory_xact_lock($1)', [ITINERARY_WRITE_LOCK]];
+
+const CARNAVAL_ID = 'b3e1f2a4-7c5d-4e6f-8a9b-0c1d2e3f4a5b';
+const RECIFE_ID = '2c7a9d4e-5b3f-4e1a-8d6c-9f0e1a2b3c4d';
 
 function aCreateDto(overrides: Partial<CreateTripDto> = {}): CreateTripDto {
   return Object.assign(new CreateTripDto(), {
@@ -34,12 +48,17 @@ function aCreateDto(overrides: Partial<CreateTripDto> = {}): CreateTripDto {
 describe('[UNIT] TripsService', () => {
   let service: TripsService;
   let repository: jest.Mocked<Repository<Trip>>;
-  let appointments: jest.Mocked<Pick<AppointmentsService, 'findByTrip'>>;
+  let appointments: jest.Mocked<
+    Pick<AppointmentsService, 'findByTrip' | 'findNeighborAppointments'>
+  >;
   let dataSource: jest.Mocked<DataSource>;
   let manager: MockManager;
 
   beforeEach(async () => {
-    appointments = { findByTrip: jest.fn().mockResolvedValue([]) };
+    appointments = {
+      findByTrip: jest.fn().mockResolvedValue([]),
+      findNeighborAppointments: jest.fn().mockResolvedValue([]),
+    };
     ({ dataSource, manager } = createMockDataSource());
 
     repository = {
@@ -72,10 +91,23 @@ describe('[UNIT] TripsService', () => {
   });
 
   describe('create', () => {
-    it('saves the trip and returns it (US1 scenario 1)', async () => {
+    beforeEach(() => {
+      manager.save.mockImplementation((trip: Trip) =>
+        Promise.resolve(
+          Object.assign(trip, {
+            id: TRIP_ID,
+            createdAt: CREATED_AT,
+            updatedAt: CREATED_AT,
+          }),
+        ),
+      );
+    });
+
+    it('saves the trip in a transaction and returns it (US1 scenario 1)', async () => {
       const trip = await service.create(aCreateDto());
 
-      expect(repository.save).toHaveBeenCalledTimes(1);
+      expect(dataSource.transaction).toHaveBeenCalledTimes(1);
+      expect(manager.save).toHaveBeenCalledTimes(1);
       expect(trip).toEqual(aTrip());
     });
 
@@ -88,12 +120,91 @@ describe('[UNIT] TripsService', () => {
       expect(trip.endDate).toBe('2026-12-24');
     });
 
-    it('refuses an end before the start and saves nothing (US1 scenario 3)', async () => {
+    it('refuses an end before the start before any query (US1 scenario 3)', async () => {
       await expect(
         service.create(aCreateDto({ endDate: '2026-12-16' })),
       ).rejects.toBe(TRIP_ERRORS.END_BEFORE_START);
 
-      expect(repository.save).not.toHaveBeenCalled();
+      expect(dataSource.transaction).not.toHaveBeenCalled();
+      expect(manager.save).not.toHaveBeenCalled();
+    });
+
+    // Today spec, User Story 3, against the example trip, 2026-12-17 to
+    // 2027-01-03.
+    describe('one trip at a time', () => {
+      beforeEach(() => manager.find.mockResolvedValue([aTrip()]));
+
+      it('takes the itinerary lock before reading the other trips', async () => {
+        await service.create(
+          aCreateDto({ startDate: '2027-01-03', endDate: '2027-01-07' }),
+        );
+
+        expect(manager.query).toHaveBeenCalledWith(...LOCK_QUERY);
+        expect(callOrder(manager)).toEqual(['query', 'find', 'create', 'save']);
+      });
+
+      it('reads only the trips that share a date with the new one', async () => {
+        await service.create(
+          aCreateDto({ startDate: '2027-01-03', endDate: '2027-01-07' }),
+        );
+
+        expect(manager.find).toHaveBeenCalledWith(Trip, {
+          where: {
+            startDate: LessThanOrEqual('2027-01-07'),
+            endDate: MoreThanOrEqual('2027-01-03'),
+          },
+        });
+      });
+
+      it.each([
+        ['two shared days (scenario 1)', '2027-01-02', '2027-01-10'],
+        ['dates inside it (scenario 4)', '2026-12-22', '2026-12-23'],
+        ['its dates', '2026-12-17', '2027-01-03'],
+      ])(
+        'refuses %s with TRIP-005 and saves nothing',
+        async (_case, startDate, endDate) => {
+          await expect(
+            service.create(aCreateDto({ startDate, endDate })),
+          ).rejects.toBe(TRIP_ERRORS.DATES_CONFLICT);
+
+          expect(manager.save).not.toHaveBeenCalled();
+        },
+      );
+
+      it.each([
+        ['a start on its last day (scenario 2)', '2027-01-03', '2027-01-07'],
+        ['an end on its first day (scenario 3)', '2026-12-10', '2026-12-17'],
+      ])('saves %s', async (_case, startDate, endDate) => {
+        await service.create(aCreateDto({ startDate, endDate }));
+
+        expect(manager.save).toHaveBeenCalledTimes(1);
+      });
+
+      it('refuses a second trip starting on a day of change (scenario 5)', async () => {
+        manager.find.mockResolvedValue([
+          aTrip(),
+          aTrip({
+            id: RECIFE_ID,
+            name: 'Recife',
+            startDate: '2027-01-03',
+            endDate: '2027-01-07',
+          }),
+        ]);
+
+        await expect(
+          service.create(
+            aCreateDto({ startDate: '2027-01-03', endDate: '2027-01-03' }),
+          ),
+        ).rejects.toBe(TRIP_ERRORS.DATES_CONFLICT);
+      });
+
+      it('saves the dates of a deleted trip, which the read no longer finds (scenario 9)', async () => {
+        manager.find.mockResolvedValue([]);
+
+        await service.create(aCreateDto());
+
+        expect(manager.save).toHaveBeenCalledTimes(1);
+      });
     });
   });
 
@@ -393,6 +504,183 @@ describe('[UNIT] TripsService', () => {
       await expect(
         service.update(TRIP_ID, edit({ name: 'Natal' })),
       ).rejects.toBe(TRIP_ERRORS.NOT_FOUND);
+    });
+
+    // Today spec, User Story 3: "Carnaval" against the example trip.
+    describe('one trip at a time', () => {
+      const carnaval = aTrip({
+        id: CARNAVAL_ID,
+        name: 'Carnaval',
+        startDate: '2027-02-12',
+        endDate: '2027-02-17',
+      });
+
+      beforeEach(() => {
+        manager.findOne
+          .mockReset()
+          .mockResolvedValueOnce(carnaval)
+          .mockResolvedValue(carnaval);
+        manager.find.mockResolvedValue([aTrip()]);
+      });
+
+      it('takes the itinerary lock before locking the trip', async () => {
+        await service.update(CARNAVAL_ID, edit({ name: 'Carnaval 2027' }));
+
+        expect(manager.query).toHaveBeenCalledWith(...LOCK_QUERY);
+        expect(callOrder(manager).slice(0, 2)).toEqual(['query', 'findOne']);
+      });
+
+      it('refuses a start that conflicts with TRIP-005, changing nothing (scenario 6)', async () => {
+        await expect(
+          service.update(CARNAVAL_ID, edit({ startDate: '2027-01-02' })),
+        ).rejects.toBe(TRIP_ERRORS.DATES_CONFLICT);
+
+        expect(manager.update).not.toHaveBeenCalled();
+      });
+
+      it('saves a start on the day the other trip ends (scenario 6)', async () => {
+        await service.update(CARNAVAL_ID, edit({ startDate: '2027-01-03' }));
+
+        expect(manager.update).toHaveBeenCalledWith(
+          Trip,
+          { id: CARNAVAL_ID },
+          { startDate: '2027-01-03' },
+        );
+      });
+
+      it('reads the other trips on the new dates, leaving itself out', async () => {
+        await service.update(CARNAVAL_ID, edit({ startDate: '2027-01-03' }));
+
+        expect(manager.find).toHaveBeenCalledWith(Trip, {
+          where: {
+            id: Not(CARNAVAL_ID),
+            startDate: LessThanOrEqual('2027-02-17'),
+            endDate: MoreThanOrEqual('2027-01-03'),
+          },
+        });
+      });
+
+      it.each([
+        ['the name', { name: 'Carnaval em Olinda' }],
+        ['the destination', { destination: 'Olinda' }],
+        ['the time zone', { timeZone: 'America/Recife' }],
+      ])(
+        'reads no other trip when only %s changes (scenario 8)',
+        async (_case, fields) => {
+          await service.update(CARNAVAL_ID, edit(fields));
+
+          expect(manager.find).not.toHaveBeenCalled();
+        },
+      );
+
+      it('answers TRIP-004 before TRIP-005', async () => {
+        appointments.findByTrip.mockResolvedValue([
+          anAppointment({
+            tripId: CARNAVAL_ID,
+            startDate: '2027-02-16',
+            startTime: '10:00:00',
+            endDate: '2027-02-16',
+            endTime: '12:00:00',
+          }),
+        ]);
+
+        await expect(
+          service.update(
+            CARNAVAL_ID,
+            edit({ startDate: '2027-01-02', endDate: '2027-01-10' }),
+          ),
+        ).rejects.toBe(TRIP_ERRORS.APPOINTMENTS_OUTSIDE_DATES);
+      });
+    });
+
+    // Today spec, User Story 4, scenario 7: "Recife" holds 13:45–14:15 on
+    // 2027-01-03, and the example trip a lunch at 12:30–13:30 in Salvador.
+    describe('appointments of other trips', () => {
+      const recife = aTrip({
+        id: RECIFE_ID,
+        name: 'Recife',
+        startDate: '2027-01-03',
+        endDate: '2027-01-07',
+        timeZone: 'America/Recife',
+      });
+      const transfer = anAppointment({
+        tripId: RECIFE_ID,
+        startDate: '2027-01-03',
+        startTime: '13:45:00',
+        endDate: '2027-01-03',
+        endTime: '14:15:00',
+      });
+      const lunch = anAppointment({
+        title: 'Almoço de despedida',
+        startDate: '2027-01-03',
+        startTime: '12:30:00',
+        endDate: '2027-01-03',
+        endTime: '13:30:00',
+      });
+
+      beforeEach(() => {
+        manager.findOne
+          .mockReset()
+          .mockResolvedValueOnce(recife)
+          .mockResolvedValue(recife);
+        appointments.findByTrip.mockResolvedValue([transfer]);
+        appointments.findNeighborAppointments.mockResolvedValue([
+          { appointment: lunch, timeZone: 'America/Bahia' },
+        ]);
+      });
+
+      it('refuses a zone that makes an appointment cross with TRIP-006, changing nothing (scenario 7)', async () => {
+        await expect(
+          service.update(RECIFE_ID, edit({ timeZone: 'America/Noronha' })),
+        ).rejects.toBe(TRIP_ERRORS.APPOINTMENTS_CROSS_IN_NEW_ZONE);
+
+        expect(manager.update).not.toHaveBeenCalled();
+      });
+
+      it('reads the neighbors of the trip as it would be', async () => {
+        await service.update(
+          RECIFE_ID,
+          edit({ timeZone: 'America/Fortaleza' }),
+        );
+
+        expect(appointments.findNeighborAppointments).toHaveBeenCalledWith(
+          expect.objectContaining({
+            id: RECIFE_ID,
+            timeZone: 'America/Fortaleza',
+          }),
+          manager,
+        );
+        expect(manager.update).toHaveBeenCalledWith(
+          Trip,
+          { id: RECIFE_ID },
+          { timeZone: 'America/Fortaleza' },
+        );
+      });
+
+      it('answers TRIP-005 before TRIP-006', async () => {
+        manager.find.mockResolvedValue([aTrip()]);
+
+        await expect(
+          service.update(
+            RECIFE_ID,
+            edit({ startDate: '2027-01-02', timeZone: 'America/Noronha' }),
+          ),
+        ).rejects.toBe(TRIP_ERRORS.DATES_CONFLICT);
+      });
+
+      it('does not compare them when only the dates change', async () => {
+        await service.update(RECIFE_ID, edit({ endDate: '2027-01-08' }));
+
+        expect(appointments.findNeighborAppointments).not.toHaveBeenCalled();
+      });
+
+      it('does not read them for a trip with no appointments', async () => {
+        appointments.findByTrip.mockResolvedValue([]);
+
+        await service.update(RECIFE_ID, edit({ timeZone: 'America/Noronha' }));
+
+        expect(appointments.findNeighborAppointments).not.toHaveBeenCalled();
+      });
     });
 
     describe('with appointments', () => {

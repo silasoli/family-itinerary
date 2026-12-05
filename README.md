@@ -1,8 +1,8 @@
 # Family Itinerary API
 
 Base API for the **Family Itinerary** app, built with [NestJS](https://nestjs.com/),
-Postgres and TypeORM: passwordless (email OTP) authentication, trips, and
-each trip's appointments, day by day.
+Postgres and TypeORM: passwordless (email OTP) authentication, trips, each
+trip's appointments, day by day, and the app's first screen, Today.
 
 ## Features
 
@@ -96,6 +96,12 @@ its appointments. Changing its time zone keeps every appointment's clock
 time, and its dates can't leave an appointment outside
 ([`specs/002-appointments/contracts/trips-api-changes.md`](specs/002-appointments/contracts/trips-api-changes.md)).
 
+There is one trip at a time: two trips share at most the day one ends and the
+next starts, and never start on the same day (`TRIP-005`). A new time zone is
+refused when it would make an appointment overlap one of another trip
+(`TRIP-006`)
+([`specs/003-today/contracts/itinerary-api-changes.md`](specs/003-today/contracts/itinerary-api-changes.md)).
+
 ### Appointments
 
 Each trip has appointments, with the same session rule as trips: any family
@@ -111,8 +117,24 @@ An appointment has a `type` (`transport`, `lodging`, `meal_or_tour` or
 `free_time`), a title, a `start` and an `end`, and optionally a place, an
 address, a booking code, notes and a link. Times are `YYYY-MM-DDTHH:MM`, the
 clock at the destination, read in the trip's time zone: no offset, no
-seconds. The full contract is in
+seconds. Appointments of different trips never overlap in time, each read in
+its own trip's zone (`APPT-005`). The full contract is in
 [`specs/002-appointments/contracts/appointments-api.md`](specs/002-appointments/contracts/appointments-api.md).
+
+### Today
+
+The app's first screen, with the same session rule.
+
+| Method | Path     | Answer                     |
+| ------ | -------- | -------------------------- |
+| `GET`  | `/today` | `200`, always, every field |
+
+It brings the trip in progress at its destination, or else the next trip to
+start, with today's date and the current time there, today's appointments and
+the next one to start. `status` is `in_progress`, `upcoming` or `none`. The
+optional `at` (`YYYY-MM-DD` or `YYYY-MM-DDTHH:MM`) previews another moment, as
+the clock at every trip's destination. The full contract is in
+[`specs/003-today/contracts/today-api.md`](specs/003-today/contracts/today-api.md).
 
 ### Errors
 
@@ -130,8 +152,11 @@ it is.
 
 The catalog is in
 [`specs/001-trips/contracts/errors.md`](specs/001-trips/contracts/errors.md),
-and the appointment refusals (`APPT-*`, `TRIP-003`, `TRIP-004`) in
-[`specs/002-appointments/contracts/errors.md`](specs/002-appointments/contracts/errors.md).
+the appointment refusals (`APPT-001` to `APPT-004`, `TRIP-003`, `TRIP-004`)
+in
+[`specs/002-appointments/contracts/errors.md`](specs/002-appointments/contracts/errors.md),
+and `TRIP-005`, `TRIP-006` and `APPT-005` in
+[`specs/003-today/contracts/errors.md`](specs/003-today/contracts/errors.md).
 
 ## Migrations
 
@@ -196,12 +221,13 @@ src/
   users/       User entity + service (find-or-create on first login)
   trips/       Trip entity, CRUD service and controller, Brazil time zones
   appointments/ Appointment entity, service and controller, local times,
-               days of a trip
+               days of a trip, no crossing between trips
+  today/       GET /today: the trip of the moment and its day
   mailer/      Nodemailer transporter + EJS login-code template
   health/      GET /health
   database/    TypeORM DataSource for the CLI + migrations
   common/      Env validation, throttler options, error catalog, exception
-               filters, validation decorators
+               filters, validation decorators, clock, itinerary write lock
   bootstrap.ts Shared app config (security, pipes, filters, Swagger)
   main.ts      Local server entry
   serverless.ts Vercel handler

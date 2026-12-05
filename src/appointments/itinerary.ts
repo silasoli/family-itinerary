@@ -111,6 +111,20 @@ function covers(appointment: Appointment, date: string): boolean {
   );
 }
 
+// One day of buildDays, for a date within the trip, without building the
+// others.
+export function appointmentsOn(
+  appointments: Appointment[],
+  date: string,
+): Appointment[] {
+  return appointments
+    .filter(
+      (appointment) =>
+        appointment.startDate <= date && covers(appointment, date),
+    )
+    .sort(compareAppointments);
+}
+
 // A day holds whole appointments, one spanning several days repeated in each,
 // so the app renders a day with no lookup (research R7).
 export function buildDays(

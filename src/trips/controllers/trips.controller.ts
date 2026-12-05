@@ -45,8 +45,11 @@ export class TripsController {
   @ApiOperation({ summary: 'Register a trip' })
   @ApiCreatedResponse({ type: TripResponseDto })
   @ApiBadRequestResponse({
-    description:
-      'VAL-001: every problem with the details, listed together. TRIP-002: the end date is before the start date.',
+    description: [
+      'VAL-001: every problem with the details, listed together.',
+      'TRIP-002: the end date is before the start date.',
+      'TRIP-005: the dates would overlap another trip’s. Two trips share at most the day one ends and the other starts, and never start on the same day.',
+    ].join(' '),
   })
   @HttpCode(201)
   @Post()
@@ -92,6 +95,8 @@ export class TripsController {
       'TRIP-002: the end date would be before the start date.',
       'TRIP-003: the time zone changes, and the start or the end of an appointment does not exist in the new zone (daylight saving).',
       'TRIP-004: a date changes, and an appointment would fall outside the new dates.',
+      'TRIP-005: a date changes, and the dates would overlap another trip’s beyond the day of change, or start on its start date.',
+      'TRIP-006: the time zone changes, and an appointment, read in the new zone, would overlap in time an appointment of another trip.',
     ].join(' '),
   })
   @ApiNotFoundResponse({ description: NOT_FOUND_DESCRIPTION })

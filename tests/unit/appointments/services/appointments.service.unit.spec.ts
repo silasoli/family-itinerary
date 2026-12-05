@@ -1,10 +1,18 @@
 import { Test } from '@nestjs/testing';
-import { DataSource, QueryFailedError } from 'typeorm';
+import {
+  DataSource,
+  In,
+  LessThanOrEqual,
+  MoreThanOrEqual,
+  Not,
+  QueryFailedError,
+} from 'typeorm';
 import { APPOINTMENT_ERRORS } from '../../../../src/appointments/constants/appointments.errors';
 import { CreateAppointmentDto } from '../../../../src/appointments/dto/create-appointment.dto';
 import { UpdateAppointmentDto } from '../../../../src/appointments/dto/update-appointment.dto';
 import { Appointment } from '../../../../src/appointments/entities/appointment.entity';
 import { AppointmentsService } from '../../../../src/appointments/services/appointments.service';
+import { ITINERARY_WRITE_LOCK } from '../../../../src/common/database/itinerary-lock';
 import { TRIP_ERRORS } from '../../../../src/trips/constants/trips.errors';
 import { Trip } from '../../../../src/trips/entities/trip.entity';
 import {
@@ -14,10 +22,21 @@ import {
   TRIP_ID,
 } from '../helpers/appointments-test-app';
 import {
+  exampleAppointments,
+  exampleTrip,
+  farewellLunch,
+  RECIFE_ID,
+  recifeAppointments,
+  recifeTrip,
+} from '../../today/helpers/today-fixtures';
+import {
+  callOrder,
   createMockDataSource,
   locksTaken,
   MockManager,
 } from '../helpers/mock-data-source';
+
+const LOCK_QUERY = ['SELECT pg_advisory_xact_lock($1)', [ITINERARY_WRITE_LOCK]];
 
 function aCreateDto(
   overrides: Partial<CreateAppointmentDto> = {},
@@ -191,6 +210,223 @@ describe('[UNIT] AppointmentsService', () => {
           link: null,
         }),
       );
+    });
+  });
+
+  // Today spec, User Story 4: the example trip, ending 2027-01-03 in
+  // America/Bahia with a farewell lunch, and "Recife", starting that day in
+  // America/Recife.
+  describe('appointments of other trips', () => {
+    const neighbors = (trips: Trip[], appointments: Appointment[]) =>
+      manager.find
+        .mockResolvedValueOnce(trips)
+        .mockResolvedValueOnce(appointments);
+
+    describe('the itinerary lock', () => {
+      it('comes before the trip on create', async () => {
+        manager.findOne.mockResolvedValue(aTrip());
+
+        await service.create(TRIP_ID, aCreateDto());
+
+        expect(manager.query).toHaveBeenCalledWith(...LOCK_QUERY);
+        expect(callOrder(manager).slice(0, 2)).toEqual(['query', 'findOne']);
+      });
+
+      it('comes before the trip on edit', async () => {
+        manager.findOne
+          .mockResolvedValueOnce(aTrip())
+          .mockResolvedValueOnce(anAppointment())
+          .mockResolvedValueOnce(anAppointment());
+
+        await service.update(
+          TRIP_ID,
+          APPOINTMENT_ID,
+          anUpdateDto({ end: '2026-12-17T11:00' }),
+        );
+
+        expect(callOrder(manager).slice(0, 2)).toEqual(['query', 'findOne']);
+      });
+
+      it('is not taken by a delete', async () => {
+        manager.findOne.mockResolvedValue(aTrip());
+
+        await service.remove(TRIP_ID, APPOINTMENT_ID);
+
+        expect(manager.query).not.toHaveBeenCalled();
+      });
+    });
+
+    it('reads the trips within a day of this one, and their appointments', async () => {
+      manager.findOne.mockResolvedValue(recifeTrip());
+      neighbors([exampleTrip()], []);
+
+      await service.create(
+        RECIFE_ID,
+        aCreateDto({ start: '2027-01-04T10:00', end: '2027-01-04T11:00' }),
+      );
+
+      expect(manager.find).toHaveBeenNthCalledWith(1, Trip, {
+        where: {
+          id: Not(RECIFE_ID),
+          startDate: LessThanOrEqual('2027-01-08'),
+          endDate: MoreThanOrEqual('2027-01-02'),
+        },
+      });
+      expect(manager.find).toHaveBeenNthCalledWith(2, Appointment, {
+        where: { tripId: In([TRIP_ID]) },
+      });
+    });
+
+    it('reads no appointment when no trip is near', async () => {
+      manager.findOne.mockResolvedValue(recifeTrip());
+
+      await service.create(
+        RECIFE_ID,
+        aCreateDto({ start: '2027-01-04T10:00', end: '2027-01-04T11:00' }),
+      );
+
+      expect(manager.find).toHaveBeenCalledTimes(1);
+    });
+
+    it('refuses a time over the other trip’s lodging with APPT-005, saving nothing (scenario 5)', async () => {
+      manager.findOne.mockResolvedValue(recifeTrip());
+      neighbors([exampleTrip()], [...exampleAppointments(), farewellLunch()]);
+
+      await expect(
+        service.create(
+          RECIFE_ID,
+          aCreateDto({ start: '2027-01-03T11:30', end: '2027-01-03T12:00' }),
+        ),
+      ).rejects.toBe(APPOINTMENT_ERRORS.CROSSES_OTHER_TRIP);
+
+      expect(manager.save).not.toHaveBeenCalled();
+    });
+
+    it('saves a start when the other trip’s lodging ends (scenario 5)', async () => {
+      manager.findOne.mockResolvedValue(recifeTrip());
+      neighbors([exampleTrip()], [...exampleAppointments(), farewellLunch()]);
+      manager.save.mockResolvedValue(anAppointment());
+
+      await service.create(
+        RECIFE_ID,
+        aCreateDto({ start: '2027-01-03T12:00', end: '2027-01-03T12:20' }),
+      );
+
+      expect(manager.save).toHaveBeenCalledTimes(1);
+    });
+
+    it('answers APPT-003 before APPT-005', async () => {
+      manager.findOne.mockResolvedValue(recifeTrip());
+      neighbors([exampleTrip()], exampleAppointments());
+
+      await expect(
+        service.create(
+          RECIFE_ID,
+          aCreateDto({ start: '2027-01-02T23:00', end: '2027-01-03T12:00' }),
+        ),
+      ).rejects.toBe(APPOINTMENT_ERRORS.OUTSIDE_TRIP);
+    });
+
+    it('refuses an edit over the other trip’s flight with APPT-005, changing nothing (scenario 6)', async () => {
+      const lunch = Object.assign(farewellLunch(), { id: APPOINTMENT_ID });
+      manager.findOne
+        .mockResolvedValueOnce(exampleTrip())
+        .mockResolvedValueOnce(lunch);
+      neighbors([recifeTrip()], recifeAppointments());
+
+      await expect(
+        service.update(
+          TRIP_ID,
+          lunch.id,
+          anUpdateDto({ start: '2027-01-03T14:30', end: '2027-01-03T15:30' }),
+        ),
+      ).rejects.toBe(APPOINTMENT_ERRORS.CROSSES_OTHER_TRIP);
+
+      expect(manager.update).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [
+        'only the end of the farewell lunch, over the flight',
+        exampleTrip,
+        farewellLunch,
+        [recifeTrip(), recifeAppointments()],
+        { end: '2027-01-03T15:30' },
+      ],
+      [
+        'only the start of the flight, over the farewell lunch',
+        recifeTrip,
+        () => recifeAppointments()[0],
+        [exampleTrip(), [...exampleAppointments(), farewellLunch()]],
+        { start: '2027-01-03T13:00' },
+      ],
+    ] as const)(
+      'refuses an edit of %s with APPT-005 (FR-014)',
+      async (_case, trip, appointment, [neighbor, theirs], fields) => {
+        const edited = Object.assign(appointment(), { id: APPOINTMENT_ID });
+        manager.findOne
+          .mockResolvedValueOnce(trip())
+          .mockResolvedValueOnce(edited);
+        neighbors([neighbor], [...theirs]);
+
+        await expect(
+          service.update(trip().id, APPOINTMENT_ID, anUpdateDto(fields)),
+        ).rejects.toBe(APPOINTMENT_ERRORS.CROSSES_OTHER_TRIP);
+
+        expect(manager.update).not.toHaveBeenCalled();
+      },
+    );
+
+    it('reads no other trip for an edit that keeps the times', async () => {
+      const lunch = Object.assign(farewellLunch(), { id: APPOINTMENT_ID });
+      manager.findOne
+        .mockResolvedValueOnce(exampleTrip())
+        .mockResolvedValueOnce(lunch)
+        .mockResolvedValueOnce(lunch);
+
+      await service.update(
+        TRIP_ID,
+        APPOINTMENT_ID,
+        anUpdateDto({ title: 'Almoço de despedida no Pelourinho' }),
+      );
+
+      expect(manager.find).not.toHaveBeenCalled();
+    });
+
+    it('saves an appointment over another of the same trip (scenario 9)', async () => {
+      manager.findOne.mockResolvedValue(exampleTrip());
+      manager.save.mockResolvedValue(anAppointment());
+
+      await service.create(
+        TRIP_ID,
+        aCreateDto({ start: '2026-12-20T10:30', end: '2026-12-20T11:30' }),
+      );
+
+      expect(manager.find).toHaveBeenCalledWith(
+        Trip,
+        expect.objectContaining({
+          where: expect.objectContaining({ id: Not(TRIP_ID) }),
+        }),
+      );
+      expect(manager.save).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('findNeighborAppointments', () => {
+    it('gives each appointment with its own trip’s zone', async () => {
+      manager.find
+        .mockResolvedValueOnce([recifeTrip()])
+        .mockResolvedValueOnce(recifeAppointments());
+
+      const found = await service.findNeighborAppointments(
+        exampleTrip(),
+        manager as never,
+      );
+
+      expect(found.map(({ timeZone }) => timeZone)).toEqual([
+        'America/Recife',
+        'America/Recife',
+      ]);
     });
   });
 

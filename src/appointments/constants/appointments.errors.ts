@@ -19,4 +19,9 @@ export const APPOINTMENT_ERRORS = {
     message:
       'Esse horário não existe no fuso da viagem por causa do horário de verão. Escolha outro.',
   }),
+  CROSSES_OTHER_TRIP: new BadRequestException({
+    id: 'APPT-005',
+    message:
+      'Esse horário cruza com um compromisso de outra viagem. Escolha outro horário.',
+  }),
 };
