@@ -3,6 +3,7 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import hpp from 'hpp';
 import { SwaggerTheme, SwaggerThemeNameEnum } from 'swagger-themes';
+import { isApiDocsEnabled } from './common/config/api-docs.config';
 import { AllExceptionsFilter } from './common/exception-filters/http-exception.filter';
 import { TypeormExceptionFilter } from './common/exception-filters/typeorm-exception.filter';
 
@@ -44,7 +45,8 @@ export function configureApp(app: INestApplication): void {
 
   app.useGlobalFilters(new AllExceptionsFilter(), new TypeormExceptionFilter());
 
-  setupSwagger(app);
+  // The docs are public, so they are only served outside production.
+  if (isApiDocsEnabled()) setupSwagger(app);
 }
 
 function setupSwagger(app: INestApplication): void {

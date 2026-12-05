@@ -11,7 +11,8 @@ passwordless (email OTP) authentication — with **no business rules** yet.
   is created on the first successful login.
 - **Postgres + TypeORM** with explicit migrations (no `synchronize`).
 - Security middleware (helmet, hpp, CORS allow list), request throttling,
-  env-var validation at boot, a health check, and an OpenAPI/Swagger UI.
+  env-var validation at boot, a health check, and an OpenAPI/Swagger UI
+  outside production.
 
 ## Requirements
 
@@ -37,8 +38,9 @@ npm run start:dev      # watch mode
 npm run start          # one-off
 ```
 
-The API listens on `PORT`. Swagger UI is served at `GET /docs` and a health
-check at `GET /health`.
+The API listens on `PORT` and serves a health check at `GET /health`. With
+`API_DOCS_ENABLED=true`, the Swagger UI is served at `GET /docs`. It is never
+served in Vercel's production environment, even with the flag on.
 
 ### Auth flow
 
