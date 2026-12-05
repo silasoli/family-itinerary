@@ -89,6 +89,18 @@ jobs:
       - name: Build project
         run: npm run build
 
+      # A build that lands in the wrong folder (dist/src instead of dist) passes
+      # every other check and only breaks in production: Vercel's api/index.js
+      # cannot find dist/serverless, and the renderer reads the templates next
+      # to its compiled file. Resolved rather than required: loading the app
+      # validates env vars this job does not have.
+      - name: Check build layout
+        run: |
+          node -e "require('module').createRequire(require('path').resolve('api/index.js')).resolve('../dist/serverless')"
+          test -f dist/main.js
+          test -f dist/mailer/services/mail-template-renderer.js
+          test -f dist/mailer/templates/otp-code.ejs
+
       - name: Upload build artifact
         if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4

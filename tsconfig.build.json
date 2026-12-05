@@ -1,4 +1,11 @@
 {
   "extends": "./tsconfig.json",
+  "compilerOptions": {
+    // The build must land in dist/ itself: api/index.js requires
+    // dist/serverless, start:prod runs dist/main, and nest-cli copies the
+    // mail templates to dist/mailer/templates. The inherited "./" (needed by
+    // tsconfig.json, which also covers tests/) would nest it all in dist/src.
+    "rootDir": "./src"
+  },
   "exclude": ["node_modules", "dist", "tests", "**/*.spec.ts"]
 }
