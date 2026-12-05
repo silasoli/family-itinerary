@@ -2,7 +2,9 @@ import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import {
   BlankAsEmpty,
+  BlankAsNull,
   IsCalendarDate,
+  IsLocalDateTime,
   IsSingleLine,
   MaxCodePoints,
   Trim,
@@ -39,7 +41,19 @@ class BlankHolder {
   text: unknown;
 }
 
-async function messagesFor(holder: DateHolder | TextHolder): Promise<string[]> {
+const INVALID_TIME = 'Horário inválido.';
+
+class LocalDateTimeHolder {
+  @IsLocalDateTime({ message: INVALID_TIME })
+  time: unknown;
+}
+
+class NullableHolder {
+  @BlankAsNull()
+  text: unknown;
+}
+
+async function messagesFor(holder: object): Promise<string[]> {
   const errors = await validate(holder);
   return errors.flatMap((error) => Object.values(error.constraints ?? {}));
 }
@@ -163,4 +177,43 @@ describe('[UNIT] BlankAsEmpty', () => {
       expect(plainToInstance(BlankHolder, { text }).text).toBe(text);
     },
   );
+});
+
+describe('[UNIT] IsLocalDateTime', () => {
+  const holder = (time: unknown) =>
+    Object.assign(new LocalDateTimeHolder(), { time });
+
+  it.each(['2026-12-17T08:10', '2028-02-29T23:59', '2027-01-04T00:00'])(
+    'accepts %s',
+    async (time) => {
+      expect(await messagesFor(holder(time))).toEqual([]);
+    },
+  );
+
+  it.each([
+    ['hour 24', '2026-12-17T24:00'],
+    ['minute 60', '2026-12-17T10:60'],
+    ['a day that does not exist', '2027-02-30T10:00'],
+    ['seconds', '2026-12-17T08:10:00'],
+    ['an offset', '2026-12-17T08:10-03:00'],
+    ['UTC', '2026-12-17T08:10Z'],
+    ['a space instead of T', '2026-12-17 08:10'],
+    ['the Brazilian format', '17/12/2026 08:10'],
+    ['whitespace around it', ' 2026-12-17T08:10'],
+    ['a date without time', '2026-12-17'],
+    ['a number', 202612170810],
+    ['null', null],
+  ])('refuses %s', async (_case, time) => {
+    expect(await messagesFor(holder(time))).toEqual([INVALID_TIME]);
+  });
+});
+
+describe('[UNIT] BlankAsNull', () => {
+  it.each(['', ' ', '\t\n'])('turns %j into null', (text) => {
+    expect(plainToInstance(NullableHolder, { text }).text).toBeNull();
+  });
+
+  it.each([null, 'ABC123', 5])('leaves %j as it is', (text) => {
+    expect(plainToInstance(NullableHolder, { text }).text).toBe(text);
+  });
 });

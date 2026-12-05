@@ -60,7 +60,12 @@ npm run migration:run
   TypeScript applies stacked decorators bottom-up: put the presence check
   (`@IsNotEmpty`) closest to the property, or compose the rules with
   `applyDecorators`, which runs them in the order written
-  (`src/trips/dto/trip-fields.ts`).
+  (`src/common/validation/fields.ts`).
+- Appointment times are a `date` plus a `time(0)` column (`startDate` and
+  `startTime`, `endDate` and `endTime`), never `timestamp`: `pg` and TypeORM
+  turn a `timestamp` into a `Date` in the process's zone, which moves the
+  clock time. The API exchanges them as `YYYY-MM-DDTHH:MM`, and they compare
+  as strings (`src/appointments/local-time.ts`).
 
 # Decisions
 
@@ -77,8 +82,8 @@ npm run migration:run
   answers as a wrong code, so the API never reveals who is on it.
 - Errors: each module keeps `constants/<module>.errors.ts` exporting
   `<MODULE>_ERRORS`, prebuilt Nest exceptions with `{ id, message }` (`AUTH-001`,
-  `MAIL-001`...). Throw those (`throw AUTH_ERRORS.INVALID_LOGIN`), never an
-  ad-hoc `new XxxException(...)`. A refusal whose message varies is a catalog
+  `MAIL-001`, `TRIP-001`, `APPT-001`...). Throw those
+  (`throw AUTH_ERRORS.INVALID_LOGIN`), never an ad-hoc `new XxxException(...)`. A refusal whose message varies is a catalog
   function with a fixed id (`COMMON_ERRORS.INVALID_FIELDS(messages)`,
   `VAL-001`). Shared prefixes: `VAL` (field validation), `REQ` (request
   errors), `SRV` (server). `AllExceptionsFilter` gives an error that reaches
@@ -87,6 +92,10 @@ npm run migration:run
 - Trips take only Brazil's 16 IANA time zones
   (`src/trips/constants/brazil-time-zones.ts`), in any letter case, saved as
   IANA spells them. A trip abroad means widening that list and its test.
+- An appointment's start and end are the clock at the destination, read in
+  the trip's current zone. Changing the zone keeps them as written, and is
+  refused (`TRIP-003`) when one no longer exists there because of daylight
+  saving. A trip's dates can't leave an appointment outside (`TRIP-004`).
 - Implementing a feature (Spec Kit `/speckit-implement` or otherwise): write
   the tests from the spec before the code, implement until they pass, then
   have the `reviewer` subagent compare the diff with the feature's `spec.md`

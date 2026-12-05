@@ -1,7 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { isUUID } from 'class-validator';
-import { QueryFailedError, Repository } from 'typeorm';
+import { DataSource, QueryFailedError, Repository } from 'typeorm';
+import {
+  buildDays,
+  TripDay,
+  tripChangeRefusal,
+} from '../../appointments/itinerary';
+import { AppointmentsService } from '../../appointments/services/appointments.service';
 import { TRIP_ERRORS } from '../constants/trips.errors';
 import { CreateTripDto } from '../dto/create-trip.dto';
 import { UpdateTripDto } from '../dto/update-trip.dto';
@@ -16,6 +22,11 @@ const EDITABLE_FIELDS = [
 ] as const;
 
 type TripChanges = Partial<Pick<Trip, (typeof EDITABLE_FIELDS)[number]>>;
+
+export interface TripItinerary {
+  trip: Trip;
+  days: TripDay[];
+}
 
 const CHECK_VIOLATION = '23514';
 
@@ -54,6 +65,8 @@ export class TripsService {
   constructor(
     @InjectRepository(Trip)
     private readonly repository: Repository<Trip>,
+    private readonly appointmentsService: AppointmentsService,
+    private readonly dataSource: DataSource,
   ) {}
 
   public async create(dto: CreateTripDto): Promise<Trip> {
@@ -76,32 +89,66 @@ export class TripsService {
     return trip;
   }
 
-  public async update(id: string, dto: UpdateTripDto): Promise<Trip> {
+  public async findItinerary(id: string): Promise<TripItinerary> {
     const trip = await this.findOne(id);
+    const appointments = await this.appointmentsService.findByTrip(id);
+    return { trip, days: buildDays(trip, appointments) };
+  }
 
-    const changes: TripChanges = {};
-    for (const field of EDITABLE_FIELDS) {
-      const value = dto[field];
-      if (value !== undefined && value !== trip[field]) changes[field] = value;
-    }
+  public async update(id: string, dto: UpdateTripDto): Promise<Trip> {
+    if (!isUUID(id)) throw TRIP_ERRORS.NOT_FOUND;
 
-    const startDate = changes.startDate ?? trip.startDate;
-    const endDate = changes.endDate ?? trip.endDate;
-    if (endDate < startDate) throw TRIP_ERRORS.END_BEFORE_START;
+    return this.dataSource.transaction(async (manager) => {
+      // An exclusive lock: appointment writes share it, so this edit waits for
+      // them to commit and they wait for it. The appointments checked below
+      // stay as they are until the new dates and zone are saved.
+      const trip = await manager.findOne(Trip, {
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!trip) throw TRIP_ERRORS.NOT_FOUND;
 
-    // Nothing written, so "last changed" stays where it was.
-    if (Object.keys(changes).length === 0) return trip;
+      const changes: TripChanges = {};
+      for (const field of EDITABLE_FIELDS) {
+        const value = dto[field];
+        if (value !== undefined && value !== trip[field])
+          changes[field] = value;
+      }
 
-    try {
-      // Only the changed columns: an edit racing on the other date then meets
-      // the check constraint instead of being silently overwritten.
-      await this.repository.update({ id }, changes);
-    } catch (error) {
-      if (violatesEndNotBeforeStart(error)) throw TRIP_ERRORS.END_BEFORE_START;
-      throw error;
-    }
+      const next = { ...trip, ...changes };
+      if (next.endDate < next.startDate) throw TRIP_ERRORS.END_BEFORE_START;
 
-    return this.findOne(id);
+      const changed = {
+        zone: changes.timeZone !== undefined,
+        dates: changes.startDate !== undefined || changes.endDate !== undefined,
+      };
+      if (changed.zone || changed.dates) {
+        const appointments = await this.appointmentsService.findByTrip(
+          id,
+          manager,
+        );
+        const refusal = tripChangeRefusal(appointments, next, changed);
+        if (refusal) throw refusal;
+      }
+
+      // Nothing written, so "last changed" stays where it was.
+      if (Object.keys(changes).length === 0) return trip;
+
+      try {
+        // Only the changed columns: should two edits ever race, the check
+        // constraint keeps the dates in order instead of a silent overwrite.
+        await manager.update(Trip, { id }, changes);
+      } catch (error) {
+        if (violatesEndNotBeforeStart(error)) {
+          throw TRIP_ERRORS.END_BEFORE_START;
+        }
+        throw error;
+      }
+
+      const updated = await manager.findOne(Trip, { where: { id } });
+      if (!updated) throw TRIP_ERRORS.NOT_FOUND;
+      return updated;
+    });
   }
 
   // Appointments (#4) reference trips with ON DELETE CASCADE, so they go too.

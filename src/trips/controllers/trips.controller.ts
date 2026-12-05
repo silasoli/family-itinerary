@@ -22,6 +22,7 @@ import {
 } from '@nestjs/swagger';
 import { AuthJwtGuard } from '../../auth/guards/auth-jwt.guard';
 import { CreateTripDto } from '../dto/create-trip.dto';
+import { TripDetailResponseDto } from '../dto/trip-detail-response.dto';
 import { TripResponseDto } from '../dto/trip-response.dto';
 import { UpdateTripDto } from '../dto/update-trip.dto';
 import { TripsService } from '../services/trips.service';
@@ -65,23 +66,33 @@ export class TripsController {
     return trips.map((trip) => new TripResponseDto(trip));
   }
 
-  @ApiOperation({ summary: 'Open one trip' })
-  @ApiOkResponse({ type: TripResponseDto })
+  @ApiOperation({
+    summary: 'Open one trip, day by day',
+    description:
+      'The trip with every date from its start to its end, each with the appointments that cover it.',
+  })
+  @ApiOkResponse({ type: TripDetailResponseDto })
   @ApiNotFoundResponse({ description: NOT_FOUND_DESCRIPTION })
   @Get(':id')
-  public async findOne(@Param('id') id: string): Promise<TripResponseDto> {
-    return new TripResponseDto(await this.tripsService.findOne(id));
+  public async findOne(
+    @Param('id') id: string,
+  ): Promise<TripDetailResponseDto> {
+    return new TripDetailResponseDto(await this.tripsService.findItinerary(id));
   }
 
   @ApiOperation({
     summary: 'Correct a trip',
     description:
-      'Send only the details to change. An absent detail keeps its value; null, empty or whitespace is refused as missing. An edit that changes nothing returns the trip as it was, updatedAt included.',
+      'Send only the details to change. An absent detail keeps its value; null, empty or whitespace is refused as missing. An edit that changes nothing returns the trip as it was, updatedAt included. A new time zone keeps every appointment’s start and end, now read in that zone.',
   })
   @ApiOkResponse({ type: TripResponseDto })
   @ApiBadRequestResponse({
-    description:
-      'VAL-001: every problem with the details, checked before the trip is looked up. TRIP-002: the end date would be before the start date.',
+    description: [
+      'VAL-001: every problem with the details, checked before the trip is looked up.',
+      'TRIP-002: the end date would be before the start date.',
+      'TRIP-003: the time zone changes, and the start or the end of an appointment does not exist in the new zone (daylight saving).',
+      'TRIP-004: a date changes, and an appointment would fall outside the new dates.',
+    ].join(' '),
   })
   @ApiNotFoundResponse({ description: NOT_FOUND_DESCRIPTION })
   @Patch(':id')
@@ -94,7 +105,7 @@ export class TripsController {
 
   @ApiOperation({
     summary: 'Delete a trip',
-    description: 'For good, with everything that belongs to it.',
+    description: 'For good, with all its appointments.',
   })
   @ApiNoContentResponse({ description: 'Deleted.' })
   @ApiNotFoundResponse({ description: NOT_FOUND_DESCRIPTION })

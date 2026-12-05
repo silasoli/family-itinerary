@@ -9,7 +9,7 @@ import { TripsController } from '../../../../src/trips/controllers/trips.control
 import { Trip } from '../../../../src/trips/entities/trip.entity';
 import { TripsService } from '../../../../src/trips/services/trips.service';
 
-const JWT_SECRET = 'trips-test-secret-with-at-least-32-characters';
+export const JWT_SECRET = 'trips-test-secret-with-at-least-32-characters';
 
 export const MEMBER = {
   id: '3f2504e0-4f89-41d3-9a0c-0305e82c3301',
@@ -69,6 +69,7 @@ export async function createTripsTestApp(): Promise<TripsTestApp> {
     create: jest.fn(),
     findAll: jest.fn(),
     findOne: jest.fn(),
+    findItinerary: jest.fn(),
     update: jest.fn(),
     remove: jest.fn(),
   } as unknown as jest.Mocked<TripsService>;
