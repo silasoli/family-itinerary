@@ -7,6 +7,7 @@ npm install
 cp .env.example .env     # fill it in: boot fails without DATABASE_URL and JWT_SECRET
 docker compose up -d     # local Postgres (docker-compose.yml): start it before start:dev
 docker compose --profile tools up -d   # Postgres + pgAdmin on http://localhost:5050
+npm run migration:run    # creates the tables; once per fresh database
 npm run start:dev
 
 npm run build
@@ -38,8 +39,9 @@ npm run migration:run
 - `scripts/migration.mjs` (`npm run migration`) has its own tests
   (`scripts/migration.test.mjs`, `npm run test:scripts`, run in CI). Update
   them along with any change to the script.
-- No migration exists yet: a fresh database has no tables until the first one
-  is generated and run.
+- A fresh database (local or Neon) has no tables until `npm run migration:run`:
+  the app never creates them. The first migration, `InitSchema`, also creates
+  the `uuid-ossp` extension that the UUID primary keys use.
 - `migration generate` and `migration:run` hit the database in `DATABASE_URL`.
   The local Postgres from `docker compose up -d` has no TLS, so `.env.example`
   sets `DATABASE_SSL=false`. Neon requires TLS: leave `DATABASE_SSL` unset

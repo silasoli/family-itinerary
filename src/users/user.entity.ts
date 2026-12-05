@@ -2,7 +2,6 @@ import {
   Column,
   CreateDateColumn,
   Entity,
-  Index,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
@@ -12,8 +11,8 @@ export class User {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  // Stored lowercased; one account per address.
-  @Index({ unique: true })
+  // Stored lowercased; one account per address. The unique constraint is the
+  // index too: a separate @Index would add a second, identical one.
   @Column({ unique: true })
   email: string;
 

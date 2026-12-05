@@ -39,6 +39,7 @@ it, `docker compose down -v` wipes it.
 
 ```bash
 docker compose up -d   # local Postgres, before the API
+npm run migration:run  # creates the tables, once per fresh database
 npm run start:dev      # watch mode
 # or
 npm run start          # one-off
@@ -78,7 +79,7 @@ Migrations live in `src/database/migrations` and run against the database in
 
 ```bash
 # Generate a migration from the current entities vs. the live schema:
-npm run migration generate InitSchema
+npm run migration generate CreateTrips
 
 # Create an empty migration to write by hand:
 npm run migration create SeedSomething
