@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // PreToolUse hook for Bash commands. Enforces this repo's git conventions
-// (Conventional Commits in English, branch naming, no commits on main, no
+// (Conventional Commits in English, branch naming, the issue reference on a
+// branch that carries an issue number, no commits on main, no
 // merge/reset/rebase on main) using
 // Claude Code features only — no husky, no commitlint.
 //
@@ -9,9 +10,12 @@
 // stderr and exit 2 (which blocks the tool call). Anything else exits 0.
 import { execSync } from 'node:child_process';
 
-const BRANCH_RE = /^(feat|fix|chore|refactor|test|docs)\/[a-z0-9-]+$/;
+// An optional issue number may follow the type, e.g. feat/3-trips.
+const BRANCH_RE = /^(feat|fix|chore|refactor|test|docs)\/(\d+-)?[a-z0-9-]+$/;
+// The 72-character limit covers the whole summary, (#N) included.
 const COMMIT_RE =
   /^(feat|fix|chore|refactor|test|docs|ci|build|perf)(\([a-z0-9-]+\))?: .{1,72}$/;
+const ISSUE_REF_RE = /\(#(\d+)\)$/;
 
 const USE_M =
   'a single -m "<message>" form, e.g. git commit -m "feat: short summary"';
@@ -98,8 +102,15 @@ function validateBranchName(name) {
   if (!BRANCH_RE.test(name))
     fail(
       `Branch name "${name}" does not follow the convention.`,
-      `${BRANCH_RE.source} (e.g. feat/add-login, chore/claude-setup)`,
+      `${BRANCH_RE.source} (e.g. feat/3-trips, feat/add-login, chore/claude-setup)`,
     );
+}
+
+// The issue number a branch carries right after its type (3 in feat/3-trips),
+// or null when it carries none.
+function branchIssueNumber(branch) {
+  const match = BRANCH_RE.exec(branch);
+  return match?.[2] ? Number(match[2].slice(0, -1)) : null;
 }
 
 function currentBranch(cwd) {
@@ -126,8 +137,10 @@ function checkMainProtected(sub, cwd) {
 }
 
 function checkCommit(args, cwd) {
+  const branch = currentBranch(cwd);
+
   // Never commit straight onto main.
-  if (currentBranch(cwd) === 'main')
+  if (branch === 'main')
     fail(
       'Direct commits on main are not allowed.',
       'create a branch first: git switch -c <type>/<slug>, then commit there',
@@ -178,6 +191,17 @@ function checkCommit(args, cwd) {
       `Commit message must follow Conventional Commits in English: "${message}"`,
       `${COMMIT_RE.source} (e.g. feat(auth): add otp login)`,
     );
+
+  // A branch made for an issue references that issue in every commit.
+  const issue = branchIssueNumber(branch);
+  if (issue !== null) {
+    const ref = ISSUE_REF_RE.exec(message);
+    if (!ref || Number(ref[1]) !== issue)
+      fail(
+        `Branch "${branch}" is for issue #${issue}: the commit message must end with (#${issue}).`,
+        `e.g. git commit -m "feat(trips): add trip crud (#${issue})", with the whole summary in 72 characters`,
+      );
+  }
 }
 
 function checkSegment(tokens, cwd) {

@@ -74,8 +74,10 @@ Update them along with any change to the hook.
   stops and asks the human to run it with `!` in the prompt, e.g.
   `! git merge --no-ff <branch>`.
 - Branch names must match:
-  `^(feat|fix|chore|refactor|test|docs)/[a-z0-9-]+$`
-- Examples: `feat/add-itinerary`, `fix/otp-expiry`, `chore/claude-setup`.
+  `^(feat|fix|chore|refactor|test|docs)/(\d+-)?[a-z0-9-]+$`
+- A branch made for a GitHub issue carries its number right after the type:
+  `feat/3-trips` for issue #3.
+- Examples: `feat/3-trips`, `fix/otp-expiry`, `chore/claude-setup`.
 - Create with `git switch -c <name>` / `git checkout -b <name>` /
   `git branch <name> [<start-point>]`.
 
@@ -84,4 +86,15 @@ Update them along with any change to the hook.
 - The message must match
   `^(feat|fix|chore|refactor|test|docs|ci|build|perf)(\([a-z0-9-]+\))?: .{1,72}$`
 - Example: `feat(auth): add email otp login`
+- On a branch with an issue number, the message must end with `(#N)`, the
+  branch's number: `feat(trips): add trip crud (#3)`. The 72-character limit
+  covers the whole summary, `(#N)` included. On a branch without a number,
+  nothing changes.
 - Pass it with a single `-m "<message>"`.
+
+## Issues and the project board
+
+- When work on an issue starts, move its card on the "Family Itinerary"
+  project to "Em andamento".
+- When its PR opens (in English, with `Closes #N` in the description), move
+  the card to "Em revisão".

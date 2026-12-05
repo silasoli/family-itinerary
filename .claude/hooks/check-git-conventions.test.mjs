@@ -49,22 +49,26 @@ function makeRepo(branch) {
 }
 
 let repo;
+// HEAD on a branch made for issue #3.
+let issueRepo;
 
 before(() => {
   repo = makeRepo('feat/x');
+  issueRepo = makeRepo('feat/3-trips');
 });
 
 after(() => {
   rmSync(repo, { recursive: true, force: true });
+  rmSync(issueRepo, { recursive: true, force: true });
 });
 
-function expectPass(command) {
-  const r = runHook(command, repo);
+function expectPass(command, cwd = repo) {
+  const r = runHook(command, cwd);
   assert.equal(r.status, PASS, `expected pass, got stderr:\n${r.stderr}`);
 }
 
-function expectBlock(command, reason) {
-  const r = runHook(command, repo);
+function expectBlock(command, reason, cwd = repo) {
+  const r = runHook(command, cwd);
   assert.equal(r.status, BLOCK, `expected block for: ${command}`);
   assert.match(r.stderr, reason);
 }
@@ -99,14 +103,54 @@ describe('git switch', () => {
   test('git switch -c Bad_Name is blocked', () => {
     expectBlock('git switch -c Bad_Name', /Branch name "Bad_Name"/);
   });
+
+  test('git switch -c feat/3-trips passes (issue number after the type)', () => {
+    expectPass('git switch -c feat/3-trips');
+  });
 });
 
-describe('git commit (on a feat/ branch)', () => {
+describe('git commit (on a feat/ branch without an issue number)', () => {
   test('an invalid message is blocked', () => {
     expectBlock('git commit -m "added stuff"', /Conventional Commits/);
   });
 
-  test('a valid message passes', () => {
+  test('a valid message without an issue reference passes', () => {
     expectPass('git commit -m "feat(auth): add email otp login"');
+  });
+});
+
+describe('git commit (on feat/3-trips, a branch for issue #3)', () => {
+  test('a message ending with (#3) passes', () => {
+    expectPass('git commit -m "feat(trips): add trip crud (#3)"', issueRepo);
+  });
+
+  test('a message without (#3) is blocked', () => {
+    expectBlock(
+      'git commit -m "feat(trips): add trip crud"',
+      /must end with \(#3\)/,
+      issueRepo,
+    );
+  });
+
+  test('a message ending with another issue, (#4), is blocked', () => {
+    expectBlock(
+      'git commit -m "feat(trips): add trip crud (#4)"',
+      /must end with \(#3\)/,
+      issueRepo,
+    );
+  });
+
+  test('a 72-character summary, (#3) included, passes', () => {
+    const summary = `${'a'.repeat(67)} (#3)`;
+    expectPass(`git commit -m "feat(trips): ${summary}"`, issueRepo);
+  });
+
+  test('a 73-character summary, (#3) included, is blocked', () => {
+    const summary = `${'a'.repeat(68)} (#3)`;
+    expectBlock(
+      `git commit -m "feat(trips): ${summary}"`,
+      /Conventional Commits/,
+      issueRepo,
+    );
   });
 });
