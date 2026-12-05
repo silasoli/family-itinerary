@@ -1,6 +1,7 @@
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { QueryFailedError, Repository } from 'typeorm';
+import { DataSource, QueryFailedError, Repository } from 'typeorm';
+import { AppointmentsService } from '../../../../src/appointments/services/appointments.service';
 import { TRIP_ERRORS } from '../../../../src/trips/constants/trips.errors';
 import { CreateTripDto } from '../../../../src/trips/dto/create-trip.dto';
 import { UpdateTripDto } from '../../../../src/trips/dto/update-trip.dto';
@@ -9,6 +10,12 @@ import {
   compareTrips,
   TripsService,
 } from '../../../../src/trips/services/trips.service';
+import { anAppointment } from '../../appointments/helpers/appointments-test-app';
+import {
+  createMockDataSource,
+  locksTaken,
+  MockManager,
+} from '../../appointments/helpers/mock-data-source';
 import { aTrip, TRIP_ID } from '../helpers/trips-test-app';
 
 const CREATED_AT = new Date('2026-12-05T18:20:11.512Z');
@@ -27,8 +34,14 @@ function aCreateDto(overrides: Partial<CreateTripDto> = {}): CreateTripDto {
 describe('[UNIT] TripsService', () => {
   let service: TripsService;
   let repository: jest.Mocked<Repository<Trip>>;
+  let appointments: jest.Mocked<Pick<AppointmentsService, 'findByTrip'>>;
+  let dataSource: jest.Mocked<DataSource>;
+  let manager: MockManager;
 
   beforeEach(async () => {
+    appointments = { findByTrip: jest.fn().mockResolvedValue([]) };
+    ({ dataSource, manager } = createMockDataSource());
+
     repository = {
       create: jest.fn((data: Partial<Trip>) => Object.assign(new Trip(), data)),
       save: jest.fn((trip: Trip) =>
@@ -50,6 +63,8 @@ describe('[UNIT] TripsService', () => {
       providers: [
         TripsService,
         { provide: getRepositoryToken(Trip), useValue: repository },
+        { provide: AppointmentsService, useValue: appointments },
+        { provide: DataSource, useValue: dataSource },
       ],
     }).compile();
 
@@ -187,6 +202,45 @@ describe('[UNIT] TripsService', () => {
     });
   });
 
+  describe('findItinerary', () => {
+    it('answers TRIP-001 for a malformed id without a query (US2 scenario 9)', async () => {
+      await expect(service.findItinerary('abc')).rejects.toBe(
+        TRIP_ERRORS.NOT_FOUND,
+      );
+
+      expect(repository.findOneBy).not.toHaveBeenCalled();
+      expect(appointments.findByTrip).not.toHaveBeenCalled();
+    });
+
+    it('answers TRIP-001 for a trip that does not exist (US2 scenario 9)', async () => {
+      repository.findOneBy.mockResolvedValue(null);
+
+      await expect(service.findItinerary(TRIP_ID)).rejects.toBe(
+        TRIP_ERRORS.NOT_FOUND,
+      );
+
+      expect(appointments.findByTrip).not.toHaveBeenCalled();
+    });
+
+    it('returns the trip with its days (US2 scenario 1)', async () => {
+      const trip = aTrip({ startDate: '2026-12-17', endDate: '2026-12-18' });
+      const flight = anAppointment();
+      repository.findOneBy.mockResolvedValue(trip);
+      appointments.findByTrip.mockResolvedValue([flight]);
+
+      const itinerary = await service.findItinerary(TRIP_ID);
+
+      expect(appointments.findByTrip).toHaveBeenCalledWith(TRIP_ID);
+      expect(itinerary).toEqual({
+        trip,
+        days: [
+          { date: '2026-12-17', appointments: [flight] },
+          { date: '2026-12-18', appointments: [] },
+        ],
+      });
+    });
+  });
+
   describe('update', () => {
     const edit = (fields: Partial<UpdateTripDto>) =>
       Object.assign(new UpdateTripDto(), fields);
@@ -198,47 +252,69 @@ describe('[UNIT] TripsService', () => {
         Object.assign(new Error('database error'), { code, constraint }),
       );
 
+    // Reads in order: the trip under its lock, then the reload. A test that
+    // queues another value sets what the reload returns.
     beforeEach(() => {
-      repository.findOneBy.mockResolvedValueOnce(aTrip());
+      manager.findOne.mockResolvedValueOnce(aTrip()).mockResolvedValue(aTrip());
+    });
+
+    it('reads the trip in a transaction, locked exclusively', async () => {
+      await service.update(TRIP_ID, edit({ name: 'Natal' }));
+
+      expect(dataSource.transaction).toHaveBeenCalledTimes(1);
+      expect(manager.findOne).toHaveBeenNthCalledWith(
+        1,
+        Trip,
+        expect.objectContaining({ where: { id: TRIP_ID } }),
+      );
+      expect(locksTaken(manager)).toEqual([
+        { method: 'findOne', entity: 'Trip', mode: 'pessimistic_write' },
+      ]);
     });
 
     it('changes only what was sent, writing only those columns (US3 scenario 1)', async () => {
       const edited = aTrip({ name: 'Natal em Salvador' });
-      repository.findOneBy.mockResolvedValueOnce(edited);
+      manager.findOne.mockResolvedValueOnce(edited);
 
       await expect(
         service.update(TRIP_ID, edit({ name: 'Natal em Salvador' })),
       ).resolves.toBe(edited);
 
-      expect(repository.update).toHaveBeenCalledWith(
+      expect(manager.update).toHaveBeenCalledWith(
+        Trip,
         { id: TRIP_ID },
         { name: 'Natal em Salvador' },
       );
+      expect(manager.findOne).toHaveBeenNthCalledWith(2, Trip, {
+        where: { id: TRIP_ID },
+      });
     });
 
     it('leaves out the fields sent with their saved values', async () => {
-      repository.findOneBy.mockResolvedValueOnce(aTrip());
+      manager.findOne.mockResolvedValueOnce(aTrip());
 
       await service.update(
         TRIP_ID,
         edit({ name: 'Férias de dezembro', destination: 'Recife' }),
       );
 
-      expect(repository.update).toHaveBeenCalledWith(
+      expect(manager.update).toHaveBeenCalledWith(
+        Trip,
         { id: TRIP_ID },
         { destination: 'Recife' },
       );
     });
 
     it('moves both dates together', async () => {
-      repository.findOneBy.mockResolvedValueOnce(aTrip());
+      manager.findOne.mockResolvedValueOnce(aTrip());
 
       await service.update(
         TRIP_ID,
         edit({ startDate: '2027-02-01', endDate: '2027-02-10' }),
       );
 
-      expect(repository.update).toHaveBeenCalledWith(
+      expect(manager.update).toHaveBeenCalledWith(
+        Trip,
         { id: TRIP_ID },
         { startDate: '2027-02-01', endDate: '2027-02-10' },
       );
@@ -257,7 +333,8 @@ describe('[UNIT] TripsService', () => {
           aTrip(),
         );
 
-        expect(repository.update).not.toHaveBeenCalled();
+        expect(manager.update).not.toHaveBeenCalled();
+        expect(appointments.findByTrip).not.toHaveBeenCalled();
       },
     );
 
@@ -266,27 +343,27 @@ describe('[UNIT] TripsService', () => {
         service.update(TRIP_ID, edit({ startDate: '2027-01-05' })),
       ).rejects.toBe(TRIP_ERRORS.END_BEFORE_START);
 
-      expect(repository.update).not.toHaveBeenCalled();
+      expect(manager.update).not.toHaveBeenCalled();
     });
 
     it('refuses an unknown id with TRIP-001 (US3 scenario 7)', async () => {
-      repository.findOneBy.mockReset().mockResolvedValue(null);
+      manager.findOne.mockReset().mockResolvedValue(null);
 
       await expect(
         service.update(TRIP_ID, edit({ name: 'Natal' })),
       ).rejects.toBe(TRIP_ERRORS.NOT_FOUND);
-      expect(repository.update).not.toHaveBeenCalled();
+      expect(manager.update).not.toHaveBeenCalled();
     });
 
-    it('refuses a malformed id with TRIP-001', async () => {
+    it('refuses a malformed id with TRIP-001 without a query', async () => {
       await expect(
         service.update('not-a-uuid', edit({ name: 'Natal' })),
       ).rejects.toBe(TRIP_ERRORS.NOT_FOUND);
-      expect(repository.update).not.toHaveBeenCalled();
+      expect(dataSource.transaction).not.toHaveBeenCalled();
     });
 
     it('answers TRIP-002 when a racing edit of the other date trips the check', async () => {
-      repository.update.mockRejectedValue(
+      manager.update.mockRejectedValue(
         dbError('23514', 'CHK_trips_end_not_before_start'),
       );
 
@@ -303,19 +380,125 @@ describe('[UNIT] TripsService', () => {
       ],
       ['an error that is not from the database', new Error('boom')],
     ])('rethrows %s', async (_case, error) => {
-      repository.update.mockRejectedValue(error);
+      manager.update.mockRejectedValue(error);
 
       await expect(
         service.update(TRIP_ID, edit({ name: 'Natal' })),
       ).rejects.toBe(error);
     });
 
-    it('answers TRIP-001 when the trip is deleted before it is reloaded', async () => {
-      repository.findOneBy.mockResolvedValueOnce(null);
+    it('answers TRIP-001 when the trip is gone when it is reloaded', async () => {
+      manager.findOne.mockResolvedValueOnce(null);
 
       await expect(
         service.update(TRIP_ID, edit({ name: 'Natal' })),
       ).rejects.toBe(TRIP_ERRORS.NOT_FOUND);
+    });
+
+    describe('with appointments', () => {
+      const tour = anAppointment({
+        startDate: '2026-12-20',
+        startTime: '10:00:00',
+        endDate: '2026-12-20',
+        endTime: '12:00:00',
+      });
+      const onJan2 = anAppointment({
+        startDate: '2027-01-02',
+        startTime: '09:00:00',
+        endDate: '2027-01-02',
+        endTime: '12:00:00',
+      });
+
+      it('loads nothing for an edit of the name', async () => {
+        await service.update(TRIP_ID, edit({ name: 'Natal' }));
+
+        expect(appointments.findByTrip).not.toHaveBeenCalled();
+      });
+
+      it.each([
+        ['the time zone', { timeZone: 'America/Manaus' }],
+        ['the start date', { startDate: '2026-12-16' }],
+        ['the end date', { endDate: '2027-01-04' }],
+      ])(
+        'loads them in the transaction when %s changes',
+        async (_case, fields) => {
+          await service.update(TRIP_ID, edit(fields));
+
+          expect(appointments.findByTrip).toHaveBeenCalledWith(
+            TRIP_ID,
+            manager,
+          );
+        },
+      );
+
+      it('writes only the zone when it changes, leaving the times as they are (US5 scenario 1)', async () => {
+        appointments.findByTrip.mockResolvedValue([tour]);
+
+        await service.update(TRIP_ID, edit({ timeZone: 'America/Manaus' }));
+
+        expect(manager.update).toHaveBeenCalledTimes(1);
+        expect(manager.update).toHaveBeenCalledWith(
+          Trip,
+          { id: TRIP_ID },
+          { timeZone: 'America/Manaus' },
+        );
+      });
+
+      it('answers TRIP-003 before any write (US5 scenario 3)', async () => {
+        manager.findOne.mockReset().mockResolvedValueOnce(
+          aTrip({
+            startDate: '2018-11-01',
+            endDate: '2018-11-10',
+            timeZone: 'America/Bahia',
+          }),
+        );
+        appointments.findByTrip.mockResolvedValue([
+          anAppointment({
+            startDate: '2018-11-04',
+            startTime: '00:30:00',
+            endDate: '2018-11-04',
+            endTime: '02:00:00',
+          }),
+        ]);
+
+        await expect(
+          service.update(TRIP_ID, edit({ timeZone: 'America/Sao_Paulo' })),
+        ).rejects.toBe(TRIP_ERRORS.TIME_MISSING_IN_NEW_ZONE);
+
+        expect(manager.update).not.toHaveBeenCalled();
+      });
+
+      it('answers TRIP-004 before any write (US5 scenario 4)', async () => {
+        appointments.findByTrip.mockResolvedValue([onJan2]);
+
+        await expect(
+          service.update(TRIP_ID, edit({ endDate: '2026-12-31' })),
+        ).rejects.toBe(TRIP_ERRORS.APPOINTMENTS_OUTSIDE_DATES);
+
+        expect(manager.update).not.toHaveBeenCalled();
+      });
+
+      it('saves dates that still hold every appointment (US5 scenario 5)', async () => {
+        appointments.findByTrip.mockResolvedValue([onJan2]);
+
+        await service.update(TRIP_ID, edit({ endDate: '2027-01-02' }));
+
+        expect(manager.update).toHaveBeenCalledWith(
+          Trip,
+          { id: TRIP_ID },
+          { endDate: '2027-01-02' },
+        );
+      });
+
+      it('answers TRIP-002 before looking at the appointments', async () => {
+        appointments.findByTrip.mockResolvedValue([onJan2]);
+
+        await expect(
+          service.update(TRIP_ID, edit({ startDate: '2027-01-05' })),
+        ).rejects.toBe(TRIP_ERRORS.END_BEFORE_START);
+
+        expect(appointments.findByTrip).not.toHaveBeenCalled();
+      });
     });
   });
 

@@ -4,6 +4,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import * as dotenv from 'dotenv';
+import { AppointmentsModule } from './appointments/appointments.module';
 import { AuthModule } from './auth/auth.module';
 import { validateEnv } from './common/config/env.validation';
 import { THROTTLER_OPTIONS } from './common/constants/throttler.options';
@@ -39,6 +40,7 @@ dotenv.config();
     AuthModule,
     MailerModule,
     TripsModule,
+    AppointmentsModule,
   ],
   providers: [
     // Registering the guard is what actually enforces the rate limits. Without

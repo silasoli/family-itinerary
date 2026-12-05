@@ -1,13 +1,14 @@
-import { applyDecorators } from '@nestjs/common';
-import { ApiProperty, ApiPropertyOptions } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsIn, IsNotEmpty, IsString, ValidateIf } from 'class-validator';
+import { IsIn, IsNotEmpty } from 'class-validator';
+import {
+  FieldOptions,
+  requestField,
+  singleLineText,
+  TextMessages,
+} from '../../common/validation/fields';
 import {
   BlankAsEmpty,
   IsCalendarDate,
-  IsSingleLine,
-  MaxCodePoints,
-  Trim,
 } from '../../common/validation/validators';
 import { BRAZIL_TIME_ZONES } from '../constants/brazil-time-zones';
 import { toBrazilTimeZone } from '../time-zones';
@@ -16,50 +17,14 @@ const TEXT_MAX_LENGTH = 100;
 const MIN_YEAR = 2000;
 const MAX_YEAR = 2099;
 
-// Each field's rules, shared by the create and edit DTOs. applyDecorators runs
-// them in the order written, and the global pipe stops at the first that
-// fails, so presence comes first: a missing detail gets one message.
-export interface TripFieldOptions {
-  optional?: boolean;
-}
-
-function tripField(
-  { optional = false }: TripFieldOptions,
-  api: ApiPropertyOptions,
-  ...rules: PropertyDecorator[]
-): PropertyDecorator {
-  return applyDecorators(
-    ApiProperty({ ...api, required: !optional } as ApiPropertyOptions),
-    // An absent field keeps its value in an edit, but null, "" or whitespace
-    // is still refused as missing, which @IsOptional would let through.
-    ...(optional
-      ? [ValidateIf((_object: object, value: unknown) => value !== undefined)]
-      : []),
-    ...rules,
-  );
-}
-
-interface TextMessages {
-  missing: string;
-  notText: string;
-  tooLong: string;
-  multiline: string;
-}
+export type TripFieldOptions = FieldOptions;
 
 function tripText(
   options: TripFieldOptions,
   example: string,
   messages: TextMessages,
 ): PropertyDecorator {
-  return tripField(
-    options,
-    { example, minLength: 1, maxLength: TEXT_MAX_LENGTH },
-    Trim(),
-    IsNotEmpty({ message: messages.missing }),
-    IsString({ message: messages.notText }),
-    MaxCodePoints(TEXT_MAX_LENGTH, { message: messages.tooLong }),
-    IsSingleLine({ message: messages.multiline }),
-  );
+  return singleLineText(options, TEXT_MAX_LENGTH, example, messages);
 }
 
 interface DateMessages {
@@ -73,7 +38,7 @@ function tripDate(
   example: string,
   messages: DateMessages,
 ): PropertyDecorator {
-  return tripField(
+  return requestField(
     options,
     { example, format: 'date', type: String },
     BlankAsEmpty(),
@@ -118,7 +83,7 @@ export const TripEndDate = (options: TripFieldOptions = {}) =>
   });
 
 export const TripTimeZone = (options: TripFieldOptions = {}) =>
-  tripField(
+  requestField(
     options,
     {
       example: 'America/Bahia',

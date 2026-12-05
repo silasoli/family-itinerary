@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { DataSource } from 'typeorm';
+import { Appointment } from '../appointments/entities/appointment.entity';
 import { OtpCode } from '../auth/entities/otp-code.entity';
 import { Trip } from '../trips/entities/trip.entity';
 import { User } from '../users/user.entity';
@@ -11,7 +12,7 @@ import { User } from '../users/user.entity';
 export const AppDataSource = new DataSource({
   type: 'postgres',
   url: process.env.DATABASE_URL,
-  entities: [User, OtpCode, Trip],
+  entities: [User, OtpCode, Trip, Appointment],
   migrations: ['src/database/migrations/*.ts'],
   synchronize: false,
   // Neon requires TLS. Set DATABASE_SSL=false for a local plain Postgres.

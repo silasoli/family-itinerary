@@ -1,8 +1,8 @@
 # Family Itinerary API
 
 Base API for the **Family Itinerary** app, built with [NestJS](https://nestjs.com/),
-Postgres and TypeORM. This is the scaffold only — infrastructure plus
-passwordless (email OTP) authentication — with **no business rules** yet.
+Postgres and TypeORM: passwordless (email OTP) authentication, trips, and
+each trip's appointments, day by day.
 
 ## Features
 
@@ -81,7 +81,7 @@ family member can see and change any trip.
 | -------- | ------------ | --------------------------------------- |
 | `POST`   | `/trips`     | `201` and the trip                      |
 | `GET`    | `/trips`     | `200` and every trip, in the list order |
-| `GET`    | `/trips/:id` | `200` and the trip                      |
+| `GET`    | `/trips/:id` | `200` and the trip, day by day          |
 | `PATCH`  | `/trips/:id` | `200` and the trip after the edit       |
 | `DELETE` | `/trips/:id` | `204`                                   |
 
@@ -89,6 +89,30 @@ A trip has a name, a destination, `startDate` and `endDate` (`YYYY-MM-DD`)
 and `timeZone`, one of Brazil's 16 IANA zones, sent in any letter case. The
 full contract is in
 [`specs/001-trips/contracts/trips-api.md`](specs/001-trips/contracts/trips-api.md).
+
+Opening one trip also returns `days`: every date from `startDate` to
+`endDate`, each with the appointments that cover it. Deleting a trip deletes
+its appointments. Changing its time zone keeps every appointment's clock
+time, and its dates can't leave an appointment outside
+([`specs/002-appointments/contracts/trips-api-changes.md`](specs/002-appointments/contracts/trips-api-changes.md)).
+
+### Appointments
+
+Each trip has appointments, with the same session rule as trips: any family
+member can add, correct and delete any of them.
+
+| Method   | Path                              | Answer                                   |
+| -------- | --------------------------------- | ---------------------------------------- |
+| `POST`   | `/trips/:tripId/appointments`     | `201` and the appointment                |
+| `PATCH`  | `/trips/:tripId/appointments/:id` | `200` and the appointment after the edit |
+| `DELETE` | `/trips/:tripId/appointments/:id` | `204`                                    |
+
+An appointment has a `type` (`transport`, `lodging`, `meal_or_tour` or
+`free_time`), a title, a `start` and an `end`, and optionally a place, an
+address, a booking code, notes and a link. Times are `YYYY-MM-DDTHH:MM`, the
+clock at the destination, read in the trip's time zone: no offset, no
+seconds. The full contract is in
+[`specs/002-appointments/contracts/appointments-api.md`](specs/002-appointments/contracts/appointments-api.md).
 
 ### Errors
 
@@ -105,7 +129,9 @@ it is.
 ```
 
 The catalog is in
-[`specs/001-trips/contracts/errors.md`](specs/001-trips/contracts/errors.md).
+[`specs/001-trips/contracts/errors.md`](specs/001-trips/contracts/errors.md),
+and the appointment refusals (`APPT-*`, `TRIP-003`, `TRIP-004`) in
+[`specs/002-appointments/contracts/errors.md`](specs/002-appointments/contracts/errors.md).
 
 ## Migrations
 
@@ -169,6 +195,8 @@ src/
   auth/        Email OTP + JWT (controller, services, entity, strategy, guard)
   users/       User entity + service (find-or-create on first login)
   trips/       Trip entity, CRUD service and controller, Brazil time zones
+  appointments/ Appointment entity, service and controller, local times,
+               days of a trip
   mailer/      Nodemailer transporter + EJS login-code template
   health/      GET /health
   database/    TypeORM DataSource for the CLI + migrations

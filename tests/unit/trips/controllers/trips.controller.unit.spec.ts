@@ -2,6 +2,7 @@ import type { Server } from 'http';
 import request from 'supertest';
 import { TRIP_ERRORS } from '../../../../src/trips/constants/trips.errors';
 import { TripsService } from '../../../../src/trips/services/trips.service';
+import { anAppointment } from '../../appointments/helpers/appointments-test-app';
 import {
   aTrip,
   createTripsTestApp,
@@ -354,6 +355,18 @@ describe('[UNIT] TripsController', () => {
       ]);
     });
 
+    it('lists trips without their days (US2 scenario 10)', async () => {
+      service.findAll.mockResolvedValue([aTrip()]);
+
+      const response = await request(server)
+        .get('/trips')
+        .set('Authorization', `Bearer ${tokens.valid()}`)
+        .expect(200);
+
+      expect(response.body[0]).not.toHaveProperty('days');
+      expect(service.findItinerary).not.toHaveBeenCalled();
+    });
+
     it('returns an empty list (US2 scenario 5)', async () => {
       service.findAll.mockResolvedValue([]);
 
@@ -389,37 +402,101 @@ describe('[UNIT] TripsController', () => {
   });
 
   describe('GET /trips/:id', () => {
-    it('returns the trip with its time zone (US2 scenario 6)', async () => {
-      service.findOne.mockResolvedValue(aTrip());
+    function get(id = TRIP_ID, token: string | null = tokens.valid()) {
+      const call = request(server).get(`/trips/${id}`);
+      if (token) call.set('Authorization', `Bearer ${token}`);
+      return call;
+    }
 
-      const response = await request(server)
-        .get(`/trips/${TRIP_ID}`)
-        .set('Authorization', `Bearer ${tokens.valid()}`)
-        .expect(200);
+    const THREE_DAYS = aTrip({ endDate: '2026-12-19' });
+    const LODGING = anAppointment({
+      id: 'b1d2c3e4-5f60-4a7b-8c9d-0e1f2a3b4c5d',
+      type: 'lodging',
+      title: 'Pousada do Farol',
+      startDate: '2026-12-17',
+      startTime: '14:00:00',
+      endDate: '2026-12-19',
+      endTime: '12:00:00',
+      bookingCode: null,
+      link: 'https://pousadadofarol.com.br/reserva/8812',
+    });
+    const LODGING_JSON = {
+      id: 'b1d2c3e4-5f60-4a7b-8c9d-0e1f2a3b4c5d',
+      type: 'lodging',
+      title: 'Pousada do Farol',
+      start: '2026-12-17T14:00',
+      end: '2026-12-19T12:00',
+      timeZone: 'America/Bahia',
+      place: null,
+      address: null,
+      bookingCode: null,
+      notes: null,
+      link: 'https://pousadadofarol.com.br/reserva/8812',
+      createdAt: '2026-12-05T19:02:44.120Z',
+      updatedAt: '2026-12-05T19:02:44.120Z',
+    };
 
-      expect(response.body).toEqual(TRIP_JSON);
-      expect(service.findOne).toHaveBeenCalledWith(TRIP_ID);
+    beforeEach(() =>
+      service.findItinerary.mockResolvedValue({
+        trip: THREE_DAYS,
+        days: [
+          { date: '2026-12-17', appointments: [LODGING] },
+          { date: '2026-12-18', appointments: [LODGING] },
+          { date: '2026-12-19', appointments: [] },
+        ],
+      }),
+    );
+
+    it('returns the trip with its days (US2 scenarios 1 and 5)', async () => {
+      const response = await get().expect(200);
+
+      expect(response.body).toEqual({
+        ...TRIP_JSON,
+        endDate: '2026-12-19',
+        days: [
+          { date: '2026-12-17', appointments: [LODGING_JSON] },
+          { date: '2026-12-18', appointments: [LODGING_JSON] },
+          { date: '2026-12-19', appointments: [] },
+        ],
+      });
+      expect(service.findItinerary).toHaveBeenCalledWith(TRIP_ID);
     });
 
-    it('passes a malformed id to the service as it is (US2 scenario 7)', async () => {
-      service.findOne.mockRejectedValue(TRIP_ERRORS.NOT_FOUND);
+    it('returns each appointment with the zone of the trip', async () => {
+      service.findItinerary.mockResolvedValue({
+        trip: aTrip({ endDate: '2026-12-17', timeZone: 'America/Manaus' }),
+        days: [{ date: '2026-12-17', appointments: [LODGING] }],
+      });
 
-      const response = await request(server)
-        .get('/trips/not-a-uuid')
-        .set('Authorization', `Bearer ${tokens.valid()}`)
-        .expect(404);
+      const response = await get().expect(200);
+
+      expect(response.body.timeZone).toBe('America/Manaus');
+      expect(response.body.days[0].appointments[0].timeZone).toBe(
+        'America/Manaus',
+      );
+    });
+
+    it('shows every family member the same trip (US2 scenario 7)', async () => {
+      const mine = await get().expect(200);
+      const theirs = await get(TRIP_ID, tokens.valid(OTHER_MEMBER)).expect(200);
+
+      expect(theirs.body).toEqual(mine.body);
+    });
+
+    it('passes a malformed id to the service as it is (US2 scenario 9)', async () => {
+      service.findItinerary.mockRejectedValue(TRIP_ERRORS.NOT_FOUND);
+
+      const response = await get('not-a-uuid').expect(404);
 
       expect(response.body.error).toEqual(TRIP_NOT_FOUND);
-      expect(service.findOne).toHaveBeenCalledWith('not-a-uuid');
+      expect(service.findItinerary).toHaveBeenCalledWith('not-a-uuid');
     });
 
     it('refuses without a session', async () => {
-      const response = await request(server)
-        .get(`/trips/${TRIP_ID}`)
-        .expect(401);
+      const response = await get(TRIP_ID, null).expect(401);
 
       expect(response.body.error).toEqual(SESSION_REFUSAL);
-      expect(service.findOne).not.toHaveBeenCalled();
+      expect(service.findItinerary).not.toHaveBeenCalled();
     });
   });
 
@@ -602,6 +679,39 @@ describe('[UNIT] TripsController', () => {
 
       expect(response.body.error).toEqual(SESSION_REFUSAL);
       expect(service.update).not.toHaveBeenCalled();
+    });
+    it('changes the time zone of a trip with appointments (US5 scenario 1)', async () => {
+      service.update.mockResolvedValue(aTrip({ timeZone: 'America/Manaus' }));
+
+      const response = await patch({ timeZone: 'america/manaus' }).expect(200);
+
+      expect(response.body.timeZone).toBe('America/Manaus');
+      expect(service.update).toHaveBeenCalledWith(TRIP_ID, {
+        timeZone: 'America/Manaus',
+      });
+    });
+
+    it.each([
+      [
+        'TRIP-003 (US5 scenario 3)',
+        TRIP_ERRORS.TIME_MISSING_IN_NEW_ZONE,
+        { timeZone: 'America/Sao_Paulo' },
+        'TRIP-003',
+        'No novo fuso, o horário de um compromisso não existe por causa do horário de verão. Mude esse compromisso antes.',
+      ],
+      [
+        'TRIP-004 (US5 scenario 4)',
+        TRIP_ERRORS.APPOINTMENTS_OUTSIDE_DATES,
+        { endDate: '2026-12-31' },
+        'TRIP-004',
+        'Há compromissos fora das novas datas. Mude ou apague esses compromissos antes.',
+      ],
+    ])('answers %s', async (_case, refusal, body, id, message) => {
+      service.update.mockRejectedValue(refusal);
+
+      const response = await patch(body).expect(400);
+
+      expect(response.body.error).toEqual({ id, message: [message] });
     });
   });
 

@@ -2,6 +2,7 @@ import { Transform } from 'class-transformer';
 import { ValidateBy, ValidationOptions } from 'class-validator';
 
 const CALENDAR_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const LOCAL_DATE_TIME = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})$/;
 const DAYS_IN_MONTH = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 const LINE_BREAK = /[\r\n\u2028\u2029]/;
 
@@ -22,6 +23,13 @@ export function Trim(): PropertyDecorator {
 export function BlankAsEmpty(): PropertyDecorator {
   return Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' && value.trim() === '' ? '' : value,
+  );
+}
+
+// For optional details, where a blank value means "absent", stored as NULL.
+export function BlankAsNull(): PropertyDecorator {
+  return Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' && value.trim() === '' ? null : value,
   );
 }
 
@@ -53,6 +61,24 @@ export function IsCalendarDate(rule: CalendarDateRule): PropertyDecorator {
           : rule.outOfRangeMessage,
     },
   });
+}
+
+// A clock time with no offset, read later in a zone: an offset or `Z` would let
+// the sender's zone decide the time.
+function isLocalDateTime(value: unknown): boolean {
+  if (typeof value !== 'string') return false;
+  const match = LOCAL_DATE_TIME.exec(value);
+  if (!match) return false;
+
+  const [, date, hour, minute] = match;
+  return calendarYear(date) !== null && +hour <= 23 && +minute <= 59;
+}
+
+export function IsLocalDateTime(options: ValidationOptions): PropertyDecorator {
+  return ValidateBy(
+    { name: 'isLocalDateTime', validator: { validate: isLocalDateTime } },
+    options,
+  );
 }
 
 // Counts code points, like Postgres varchar, where `.length` counts UTF-16 units.
