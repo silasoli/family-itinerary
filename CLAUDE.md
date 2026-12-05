@@ -73,15 +73,32 @@ Update them along with any change to the hook.
   `git commit`); the hook blocks them. When `main` needs one of these, Claude
   stops and asks the human to run it with `!` in the prompt, e.g.
   `! git merge --no-ff <branch>`.
-- Branch names must match:
-  `^(feat|fix|chore|refactor|test|docs)/[a-z0-9-]+$`
-- Examples: `feat/add-itinerary`, `fix/otp-expiry`, `chore/claude-setup`.
+- Every branch starts from a GitHub issue (see below) and carries its number
+  right after the type. Branch names must match:
+  `^(feat|fix|chore|refactor|test|docs)/\d+-[a-z0-9-]+$`
+- Examples: `feat/3-trips` (issue #3), `chore/7-local-postgres` (issue #7).
 - Create with `git switch -c <name>` / `git checkout -b <name>` /
   `git branch <name> [<start-point>]`.
 
 ## Commits
 
 - The message must match
-  `^(feat|fix|chore|refactor|test|docs|ci|build|perf)(\([a-z0-9-]+\))?: .{1,72}$`
-- Example: `feat(auth): add email otp login`
+  `^(feat|fix|chore|refactor|test|docs|ci|build|perf)(\([a-z0-9-]+\))?: .+$`
+  and end with `(#N)`, the issue number of the branch.
+- The whole message, `(#N)` included, is at most 72 characters.
+- Example: `feat(trips): add trip crud (#3)`
+- Branches created before issue numbers became mandatory carry none, and their
+  commits need no `(#N)`.
 - Pass it with a single `-m "<message>"`.
+
+## Issues and the project board
+
+- All work starts from an issue. When a request is not an existing issue,
+  first create one in Brazilian Portuguese with the "tarefa técnica" label,
+  add it to the "Family Itinerary" project as "Em andamento", and use its
+  number in the branch name.
+- When work on an existing issue starts, move its card to "Em andamento".
+- When the PR opens (in English, with `Closes #N` in the description), move
+  the card to "Em revisão".
+- Labels: "funcionalidade" for what the family uses in the app, and
+  "tarefa técnica" for technical work.

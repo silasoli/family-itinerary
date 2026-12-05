@@ -48,23 +48,28 @@ function makeRepo(branch) {
   return dir;
 }
 
+// HEAD on a branch created before issue numbers became mandatory.
 let repo;
+// HEAD on a branch made for issue #3.
+let issueRepo;
 
 before(() => {
   repo = makeRepo('feat/x');
+  issueRepo = makeRepo('feat/3-trips');
 });
 
 after(() => {
   rmSync(repo, { recursive: true, force: true });
+  rmSync(issueRepo, { recursive: true, force: true });
 });
 
-function expectPass(command) {
-  const r = runHook(command, repo);
+function expectPass(command, cwd = repo) {
+  const r = runHook(command, cwd);
   assert.equal(r.status, PASS, `expected pass, got stderr:\n${r.stderr}`);
 }
 
-function expectBlock(command, reason) {
-  const r = runHook(command, repo);
+function expectBlock(command, reason, cwd = repo) {
+  const r = runHook(command, cwd);
   assert.equal(r.status, BLOCK, `expected block for: ${command}`);
   assert.match(r.stderr, reason);
 }
@@ -78,16 +83,20 @@ describe('git branch', () => {
     expectPass('git branch -a');
   });
 
-  test('git branch feat/x passes (valid name)', () => {
-    expectPass('git branch feat/x');
+  test('git branch feat/3-trips passes (valid name)', () => {
+    expectPass('git branch feat/3-trips');
+  });
+
+  test('git branch feat/add-login is blocked (no issue number)', () => {
+    expectBlock('git branch feat/add-login', /Branch name "feat\/add-login"/);
   });
 
   test('git branch main is blocked (invalid name)', () => {
     expectBlock('git branch main', /Branch name "main"/);
   });
 
-  test('git branch feat/x main passes (valid name + start point)', () => {
-    expectPass('git branch feat/x main');
+  test('git branch feat/3-trips main passes (valid name + start point)', () => {
+    expectPass('git branch feat/3-trips main');
   });
 
   test('git branch Nome_Ruim main is blocked (invalid name + start point)', () => {
@@ -99,14 +108,68 @@ describe('git switch', () => {
   test('git switch -c Bad_Name is blocked', () => {
     expectBlock('git switch -c Bad_Name', /Branch name "Bad_Name"/);
   });
+
+  test('git switch -c chore/7-local-postgres passes (issue number)', () => {
+    expectPass('git switch -c chore/7-local-postgres');
+  });
+
+  test('git switch -c chore/local-postgres is blocked (no issue number)', () => {
+    expectBlock(
+      'git switch -c chore/local-postgres',
+      /Branch name "chore\/local-postgres"/,
+    );
+  });
 });
 
-describe('git commit (on a feat/ branch)', () => {
+describe('git checkout', () => {
+  test('git checkout -b fix/otp-expiry is blocked (no issue number)', () => {
+    expectBlock(
+      'git checkout -b fix/otp-expiry',
+      /Branch name "fix\/otp-expiry"/,
+    );
+  });
+});
+
+describe('git commit (on feat/x, created before issue numbers)', () => {
   test('an invalid message is blocked', () => {
     expectBlock('git commit -m "added stuff"', /Conventional Commits/);
   });
 
-  test('a valid message passes', () => {
+  test('a valid message without an issue reference passes', () => {
     expectPass('git commit -m "feat(auth): add email otp login"');
+  });
+});
+
+describe('git commit (on feat/3-trips, a branch for issue #3)', () => {
+  test('a message ending with (#3) passes', () => {
+    expectPass('git commit -m "feat(trips): add trip crud (#3)"', issueRepo);
+  });
+
+  test('a message without (#3) is blocked', () => {
+    expectBlock(
+      'git commit -m "feat(trips): add trip crud"',
+      /must end with \(#3\)/,
+      issueRepo,
+    );
+  });
+
+  test('a message ending with another issue, (#4), is blocked', () => {
+    expectBlock(
+      'git commit -m "feat(trips): add trip crud (#4)"',
+      /must end with \(#3\)/,
+      issueRepo,
+    );
+  });
+
+  test('a 72-character message, (#3) included, passes', () => {
+    const message = `feat(trips): ${'a'.repeat(54)} (#3)`;
+    assert.equal(message.length, 72);
+    expectPass(`git commit -m "${message}"`, issueRepo);
+  });
+
+  test('a 73-character message, (#3) included, is blocked', () => {
+    const message = `feat(trips): ${'a'.repeat(55)} (#3)`;
+    assert.equal(message.length, 73);
+    expectBlock(`git commit -m "${message}"`, /the limit is 72/, issueRepo);
   });
 });
