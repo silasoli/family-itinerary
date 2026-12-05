@@ -42,6 +42,16 @@ export function validateEnv(env: Env): Env {
       'CORS_ORIGINS is empty: no front-end on another domain will be able to call the API.',
     );
 
+  const apiDocs = text(env, 'API_DOCS_ENABLED').toLowerCase();
+  if (apiDocs && apiDocs !== 'true' && apiDocs !== 'false')
+    warnings.push(
+      'API_DOCS_ENABLED must be "true" or "false"; the API docs stay off.',
+    );
+  else if (apiDocs === 'true' && text(env, 'VERCEL_ENV') === 'production')
+    warnings.push(
+      'API_DOCS_ENABLED is ignored in production: the API docs stay off.',
+    );
+
   const logger = new Logger('Env');
   warnings.forEach((warning) => logger.warn(warning));
 
