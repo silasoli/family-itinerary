@@ -6,6 +6,7 @@
 npm install
 cp .env.example .env     # fill it in: boot fails without DATABASE_URL and JWT_SECRET
 docker compose up -d     # local Postgres (docker-compose.yml): start it before start:dev
+docker compose --profile tools up -d   # Postgres + pgAdmin on http://localhost:5050
 npm run start:dev
 
 npm run build
@@ -13,11 +14,13 @@ npm run lint:check
 npm run format:check
 npm run test:unit
 npm run test:hooks
+npm run test:scripts
 
 # one test file
 npx jest --config ./jest.unit.config.js tests/unit/auth/services/otp.service.unit.spec.ts
 
-npm run migration:generate -- src/database/migrations/<Name>
+npm run migration generate <Name>   # PascalCase; written to src/database/migrations
+npm run migration create <Name>     # empty migration
 npm run migration:run
 ```
 
@@ -31,10 +34,13 @@ npm run migration:run
   run `migration:run` against production by hand when shipping one.
 - The CLI DataSource (`src/database/data-source.ts`) lists entities explicitly,
   unlike the app (`autoLoadEntities`). Add a new entity there too, or
-  `migration:generate` won't see it.
+  `migration generate` won't see it.
+- `scripts/migration.mjs` (`npm run migration`) has its own tests
+  (`scripts/migration.test.mjs`, `npm run test:scripts`, run in CI). Update
+  them along with any change to the script.
 - No migration exists yet: a fresh database has no tables until the first one
   is generated and run.
-- `migration:generate` and `migration:run` hit the database in `DATABASE_URL`.
+- `migration generate` and `migration:run` hit the database in `DATABASE_URL`.
   The local Postgres from `docker compose up -d` has no TLS, so `.env.example`
   sets `DATABASE_SSL=false`. Neon requires TLS: leave `DATABASE_SSL` unset
   there.

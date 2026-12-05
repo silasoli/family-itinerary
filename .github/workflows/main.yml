@@ -56,6 +56,9 @@ jobs:
       - name: Run Hook Tests
         run: npm run test:hooks
 
+      - name: Run Script Tests
+        run: npm run test:scripts
+
       - name: Run Unit Tests
         run: npm run test:unit:cov
 
