@@ -46,6 +46,8 @@ npm run migration:run
 
 - Code, comments, logs and commits are in English. Text the end user sees is
   in Brazilian Portuguese: API error messages, DTO validation messages, emails.
+- GitHub issues, sub-issues and the project board are written in Brazilian
+  Portuguese. Code, commits, PRs and docs stay in English.
 - Auth is passwordless: an emailed OTP code exchanged for a JWT. Only addresses
   listed in `ALLOWED_EMAILS` can log in, and the user row is created on the
   first successful login. An address that is not on the list gets the same
