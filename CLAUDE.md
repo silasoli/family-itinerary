@@ -5,6 +5,8 @@
 ```bash
 npm install
 cp .env.example .env     # fill it in: boot fails without DATABASE_URL and JWT_SECRET
+docker compose up -d     # local Postgres (docker-compose.yml): start it before start:dev
+npm run start:dev
 
 npm run build
 npm run lint:check
@@ -21,8 +23,9 @@ npm run migration:run
 
 # Pitfalls
 
-- `test:int` needs a reachable database (`DATABASE_URL`) and does not run in
-  CI. `test:unit` needs neither a database nor SMTP.
+- `test:int` needs a reachable database (`DATABASE_URL`; locally,
+  `docker compose up -d`) and does not run in CI. `test:unit` needs neither a
+  database nor SMTP.
 - `synchronize` is off, both in the app and in the CLI. Every schema change
   needs a migration generated and committed. Deploys never run migrations, so
   run `migration:run` against production by hand when shipping one.
@@ -32,7 +35,9 @@ npm run migration:run
 - No migration exists yet: a fresh database has no tables until the first one
   is generated and run.
 - `migration:generate` and `migration:run` hit the database in `DATABASE_URL`.
-  Neon requires TLS; set `DATABASE_SSL=false` only for a local plain Postgres.
+  The local Postgres from `docker compose up -d` has no TLS, so `.env.example`
+  sets `DATABASE_SSL=false`. Neon requires TLS: leave `DATABASE_SSL` unset
+  there.
 - Vercel runs `src/serverless.ts`, never `main.ts`. App-wide setup (middleware,
   pipes, filters, CORS, Swagger) goes in `configureApp()` in `src/bootstrap.ts`,
   or it silently won't apply in production.

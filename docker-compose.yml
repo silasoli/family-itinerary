@@ -1,0 +1,25 @@
+# Local development database only: the API runs on the host with
+# `npm run start:dev`, and production uses Neon. Start it with
+# `docker compose up -d`. Data lives in the postgres-data volume, so it survives
+# `docker compose down` (add -v to wipe it).
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      # Development-only credentials, matching DATABASE_URL in .env.example.
+      POSTGRES_USER: itinerary
+      POSTGRES_PASSWORD: itinerary
+      POSTGRES_DB: itinerary
+    ports:
+      # Bound to localhost so the dev password is not reachable from the network.
+      - '127.0.0.1:5432:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U itinerary -d itinerary']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  postgres-data:

@@ -17,8 +17,8 @@ passwordless (email OTP) authentication — with **no business rules** yet.
 ## Requirements
 
 - Node.js **22+**
-- A Postgres database (e.g. [Neon](https://neon.tech)) reachable via
-  `DATABASE_URL`
+- Docker, for the local Postgres in `docker-compose.yml` (production uses
+  [Neon](https://neon.tech))
 - SMTP credentials to send login codes
 
 ## Install
@@ -32,7 +32,13 @@ See [`.env.example`](./.env.example) for every variable and what it does.
 
 ## Run locally
 
+Start the database first. `docker-compose.yml` runs only Postgres 16, on
+`localhost:5432`, with development credentials that match `DATABASE_URL` in
+`.env.example`. Its data lives in a named volume: `docker compose down` keeps
+it, `docker compose down -v` wipes it.
+
 ```bash
+docker compose up -d   # local Postgres, before the API
 npm run start:dev      # watch mode
 # or
 npm run start          # one-off
@@ -70,15 +76,16 @@ npm run migration:run
 npm run migration:revert
 ```
 
-> `migration:generate` and `migration:run` need a reachable database. Neon
-> requires TLS (keep `?sslmode=require` in the URL); for a local plain Postgres
-> set `DATABASE_SSL=false`.
+> `migration:generate` and `migration:run` need a reachable database: locally,
+> run `docker compose up -d` first. The local Postgres has no TLS, so
+> `.env.example` sets `DATABASE_SSL=false`. Neon requires TLS (keep
+> `?sslmode=require` in the URL and leave `DATABASE_SSL` unset).
 
 ## Tests, lint and build
 
 ```bash
 npm run test:unit       # unit tests (tests/unit, no DB or SMTP)
-npm run test:int        # integration tests (tests/integration)
+npm run test:int        # integration tests (tests/integration, needs the database)
 npm run lint:check      # eslint, no fixes
 npm run format:check    # prettier, no writes
 npm run build           # compile to dist/
@@ -92,7 +99,8 @@ The app ships as a serverless function. `npm run build` compiles to `dist/`,
 and `api/index.js` loads `dist/serverless.js` (see `vercel.json`).
 
 1. Import the repository in Vercel.
-2. Set the environment variables from `.env.example` in the Vercel dashboard.
+2. Set the environment variables from `.env.example` in the Vercel dashboard,
+   with Neon's pooled `DATABASE_URL` and without `DATABASE_SSL`.
 3. Vercel's native Git integration deploys on push to `main`; `vercel.json`
    handles the build command and routing.
 
