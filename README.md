@@ -32,7 +32,7 @@ See [`.env.example`](./.env.example) for every variable and what it does.
 
 ## Run locally
 
-Start the database first. `docker-compose.yml` runs only Postgres 16, on
+Start the database first. `docker-compose.yml` runs Postgres 16 on
 `localhost:5432`, with development credentials that match `DATABASE_URL` in
 `.env.example`. Its data lives in a named volume: `docker compose down` keeps
 it, `docker compose down -v` wipes it.
@@ -43,6 +43,17 @@ npm run start:dev      # watch mode
 # or
 npm run start          # one-off
 ```
+
+To browse the database, start pgAdmin too, with the `tools` profile:
+
+```bash
+docker compose --profile tools up -d
+```
+
+pgAdmin opens at <http://localhost:5050> without a login, with the local
+database already registered as "itinerary (local)". Its password, `itinerary`,
+is asked on the first connection and can be saved. Both ports listen on
+localhost only.
 
 The API listens on `PORT` and serves a health check at `GET /health`. With
 `API_DOCS_ENABLED=true`, the Swagger UI is served at `GET /docs`. It is never
@@ -67,7 +78,10 @@ Migrations live in `src/database/migrations` and run against the database in
 
 ```bash
 # Generate a migration from the current entities vs. the live schema:
-npm run migration:generate -- src/database/migrations/InitSchema
+npm run migration generate InitSchema
+
+# Create an empty migration to write by hand:
+npm run migration create SeedSomething
 
 # Apply pending migrations:
 npm run migration:run
@@ -76,7 +90,10 @@ npm run migration:run
 npm run migration:revert
 ```
 
-> `migration:generate` and `migration:run` need a reachable database: locally,
+`npm run migration` writes the file in `src/database/migrations` and takes only
+a PascalCase name, passed to the TypeORM CLI without a shell.
+
+> `migration generate` and `migration:run` need a reachable database: locally,
 > run `docker compose up -d` first. The local Postgres has no TLS, so
 > `.env.example` sets `DATABASE_SSL=false`. Neon requires TLS (keep
 > `?sslmode=require` in the URL and leave `DATABASE_SSL` unset).
@@ -86,6 +103,8 @@ npm run migration:revert
 ```bash
 npm run test:unit       # unit tests (tests/unit, no DB or SMTP)
 npm run test:int        # integration tests (tests/integration, needs the database)
+npm run test:hooks      # Claude Code hook tests
+npm run test:scripts    # tests of the scripts in scripts/
 npm run lint:check      # eslint, no fixes
 npm run format:check    # prettier, no writes
 npm run build           # compile to dist/

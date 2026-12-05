@@ -1,7 +1,11 @@
-# Local development database only: the API runs on the host with
-# `npm run start:dev`, and production uses Neon. Start it with
-# `docker compose up -d`. Data lives in the postgres-data volume, so it survives
-# `docker compose down` (add -v to wipe it).
+# Local development only: the API runs on the host with `npm run start:dev`,
+# and production uses Neon.
+#
+#   docker compose up -d                  # the database
+#   docker compose --profile tools up -d  # the database and pgAdmin
+#
+# Data lives in named volumes, so it survives `docker compose down` (add -v to
+# wipe it).
 services:
   postgres:
     image: postgres:16
@@ -21,5 +25,29 @@ services:
       timeout: 5s
       retries: 10
 
+  # Database GUI at http://localhost:5050, started only with --profile tools.
+  # The local database is already registered (docker/pgadmin/servers.json); its
+  # password, "itinerary", is asked once and can be saved.
+  pgadmin:
+    image: dpage/pgadmin4:9
+    profiles: ['tools']
+    environment:
+      # Desktop mode: no pgAdmin login, which is fine on a port bound to
+      # localhost. pgAdmin still refuses to start without the two defaults.
+      PGADMIN_CONFIG_SERVER_MODE: 'False'
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: 'False'
+      PGADMIN_DEFAULT_EMAIL: dev@example.com
+      PGADMIN_DEFAULT_PASSWORD: itinerary
+    ports:
+      - '127.0.0.1:5050:80'
+    volumes:
+      - pgadmin-data:/var/lib/pgadmin
+      # Read on the first start only, while pgadmin-data is empty.
+      - ./docker/pgadmin/servers.json:/pgadmin4/servers.json:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
 volumes:
   postgres-data:
+  pgadmin-data:

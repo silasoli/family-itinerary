@@ -10,8 +10,8 @@
   },
   "scripts": {
     "build": "nest build",
-    "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\" \".claude/hooks/**/*.mjs\"",
-    "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\" \".claude/hooks/**/*.mjs\"",
+    "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\" \".claude/hooks/**/*.mjs\" \"scripts/**/*.mjs\"",
+    "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\" \".claude/hooks/**/*.mjs\" \"scripts/**/*.mjs\"",
     "start": "nest start",
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
@@ -20,6 +20,7 @@
     "lint:check": "eslint \"{src,tests}/**/*.ts\"",
     "typecheck": "tsc --noEmit",
     "typeorm": "typeorm-ts-node-commonjs",
+    "migration": "node scripts/migration.mjs",
     "migration:generate": "npm run typeorm -- migration:generate -d src/database/data-source.ts",
     "migration:run": "npm run typeorm -- migration:run -d src/database/data-source.ts",
     "migration:revert": "npm run typeorm -- migration:revert -d src/database/data-source.ts",
@@ -29,7 +30,8 @@
     "test:int": "jest --config ./jest.integration.config.js --passWithNoTests",
     "test:int:cov": "jest --config ./jest.integration.config.js --coverage --passWithNoTests",
     "test:int:watch": "jest --config ./jest.integration.config.js --watch",
-    "test:hooks": "node --test \".claude/hooks/*.test.mjs\""
+    "test:hooks": "node --test \".claude/hooks/*.test.mjs\"",
+    "test:scripts": "node --test \"scripts/*.test.mjs\""
   },
   "dependencies": {
     "@nestjs/common": "^11.0.1",
