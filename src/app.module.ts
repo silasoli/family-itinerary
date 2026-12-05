@@ -9,6 +9,7 @@ import { validateEnv } from './common/config/env.validation';
 import { THROTTLER_OPTIONS } from './common/constants/throttler.options';
 import { HealthModule } from './health/health.module';
 import { MailerModule } from './mailer/mailer.module';
+import { TripsModule } from './trips/trips.module';
 import { UsersModule } from './users/users.module';
 
 dotenv.config();
@@ -37,6 +38,7 @@ dotenv.config();
     UsersModule,
     AuthModule,
     MailerModule,
+    TripsModule,
   ],
   providers: [
     // Registering the guard is what actually enforces the rate limits. Without

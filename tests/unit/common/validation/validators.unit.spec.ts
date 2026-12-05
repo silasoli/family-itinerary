@@ -1,0 +1,166 @@
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
+import {
+  BlankAsEmpty,
+  IsCalendarDate,
+  IsSingleLine,
+  MaxCodePoints,
+  Trim,
+} from '../../../../src/common/validation/validators';
+
+const INVALID_DATE = 'Data inválida.';
+const OUT_OF_RANGE = 'Ano fora do intervalo.';
+
+class DateHolder {
+  @IsCalendarDate({
+    minYear: 2000,
+    maxYear: 2099,
+    invalidMessage: INVALID_DATE,
+    outOfRangeMessage: OUT_OF_RANGE,
+  })
+  date: unknown;
+}
+
+class TextHolder {
+  @MaxCodePoints(100, { message: 'Longo demais.' })
+  short: unknown;
+
+  @IsSingleLine({ message: 'Uma linha só.' })
+  line: unknown;
+}
+
+class TrimHolder {
+  @Trim()
+  text: unknown;
+}
+
+class BlankHolder {
+  @BlankAsEmpty()
+  text: unknown;
+}
+
+async function messagesFor(holder: DateHolder | TextHolder): Promise<string[]> {
+  const errors = await validate(holder);
+  return errors.flatMap((error) => Object.values(error.constraints ?? {}));
+}
+
+function dateHolder(date: unknown): DateHolder {
+  return Object.assign(new DateHolder(), { date });
+}
+
+function textHolder(values: Partial<TextHolder>): TextHolder {
+  return Object.assign(new TextHolder(), { short: '', line: '' }, values);
+}
+
+describe('[UNIT] IsCalendarDate', () => {
+  it.each(['2026-12-17', '2028-02-29', '2000-01-01', '2099-12-31'])(
+    'accepts %s',
+    async (date) => {
+      expect(await messagesFor(dateHolder(date))).toEqual([]);
+    },
+  );
+
+  it.each([
+    ['a day that does not exist', '2027-02-29'],
+    ['the 30th of February', '2027-02-30'],
+    ['a month that does not exist', '2026-13-01'],
+    ['day zero', '2026-12-00'],
+    ['a date with a time', '2026-12-17T10:00:00Z'],
+    ['the Brazilian format', '17/12/2026'],
+    ['digits without padding', '2026-1-5'],
+    ['an empty text', ''],
+    ['a number', 20261217],
+    ['null', null],
+  ])('refuses %s as invalid', async (_case, date) => {
+    expect(await messagesFor(dateHolder(date))).toEqual([INVALID_DATE]);
+  });
+
+  it.each(['1999-12-31', '2100-01-01', '0099-01-01'])(
+    'refuses %s as out of the year window',
+    async (date) => {
+      expect(await messagesFor(dateHolder(date))).toEqual([OUT_OF_RANGE]);
+    },
+  );
+});
+
+describe('[UNIT] MaxCodePoints', () => {
+  const beach = '🏖️';
+
+  it('accepts 100 characters', async () => {
+    expect(await messagesFor(textHolder({ short: 'a'.repeat(100) }))).toEqual(
+      [],
+    );
+  });
+
+  it('counts characters, not UTF-16 units', async () => {
+    const hundred = beach.repeat(50);
+    expect([...hundred]).toHaveLength(100);
+    expect(hundred.length).toBeGreaterThan(100);
+
+    expect(await messagesFor(textHolder({ short: hundred }))).toEqual([]);
+  });
+
+  it.each([
+    ['101 letters', 'a'.repeat(101)],
+    ['101 characters with emoji', `${beach.repeat(50)}a`],
+  ])('refuses %s', async (_case, short) => {
+    expect(await messagesFor(textHolder({ short }))).toEqual(['Longo demais.']);
+  });
+
+  it('refuses a value that is not text', async () => {
+    expect(await messagesFor(textHolder({ short: 5 }))).toEqual([
+      'Longo demais.',
+    ]);
+  });
+});
+
+describe('[UNIT] IsSingleLine', () => {
+  it.each(['Férias de dezembro', 'Natal\tem família'])(
+    'accepts %j',
+    async (line) => {
+      expect(await messagesFor(textHolder({ line }))).toEqual([]);
+    },
+  );
+
+  it.each([
+    ['a line feed', 'Férias\nde dezembro'],
+    ['a carriage return', 'Férias\rde dezembro'],
+    ['a line separator', 'Férias de dezembro'],
+    ['a paragraph separator', 'Férias de dezembro'],
+  ])('refuses %s inside the text', async (_case, line) => {
+    expect(await messagesFor(textHolder({ line }))).toEqual(['Uma linha só.']);
+  });
+
+  it('refuses a value that is not text', async () => {
+    expect(await messagesFor(textHolder({ line: 5 }))).toEqual([
+      'Uma linha só.',
+    ]);
+  });
+});
+
+describe('[UNIT] Trim', () => {
+  it.each([
+    ['spaces', '  Salvador  ', 'Salvador'],
+    ['tabs and line breaks', '\t\nSalvador\r\n', 'Salvador'],
+    ['only whitespace', '   ', ''],
+  ])('removes %s around the text', (_case, text, expected) => {
+    expect(plainToInstance(TrimHolder, { text }).text).toBe(expected);
+  });
+
+  it.each([null, 5])('leaves %j as it is', (text) => {
+    expect(plainToInstance(TrimHolder, { text }).text).toBe(text);
+  });
+});
+
+describe('[UNIT] BlankAsEmpty', () => {
+  it.each([' ', '\t\n', ''])('turns %j into an empty text', (text) => {
+    expect(plainToInstance(BlankHolder, { text }).text).toBe('');
+  });
+
+  it.each([' 2026-12-17', 'America/Bahia ', null, 5])(
+    'leaves %j as it is',
+    (text) => {
+      expect(plainToInstance(BlankHolder, { text }).text).toBe(text);
+    },
+  );
+});

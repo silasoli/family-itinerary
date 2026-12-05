@@ -9,4 +9,9 @@ export const SERVER_ERRORS = {
     id: 'SRV-002',
     message: 'JWT secret was not configured.',
   }),
+  // Unlike the boot errors above, this one reaches the end user: Portuguese.
+  UNEXPECTED: new InternalServerErrorException({
+    id: 'SRV-003',
+    message: 'Erro interno no servidor.',
+  }),
 };
