@@ -16,7 +16,7 @@ export class AuthJwtStrategy extends PassportStrategy(Strategy) {
   }
 
   public validate(payload: IJwtPayload): ICurrentUser {
-    if (!payload.sub) throw AUTH_ERRORS.MISSING_SUBJECT;
+    if (!payload.sub) throw AUTH_ERRORS.INVALID_SESSION;
     return { id: payload.sub, email: payload.email };
   }
 }

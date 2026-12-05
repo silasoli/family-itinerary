@@ -72,6 +72,41 @@ served in Vercel's production environment, even with the flag on.
 Protect routes with the JWT guard and read the user with the `@CurrentUser()`
 decorator (`src/auth/guards`, `src/auth/decorators`).
 
+### Trips
+
+Every trip endpoint needs `Authorization: Bearer <accessToken>`, and any
+family member can see and change any trip.
+
+| Method   | Path         | Answer                                  |
+| -------- | ------------ | --------------------------------------- |
+| `POST`   | `/trips`     | `201` and the trip                      |
+| `GET`    | `/trips`     | `200` and every trip, in the list order |
+| `GET`    | `/trips/:id` | `200` and the trip                      |
+| `PATCH`  | `/trips/:id` | `200` and the trip after the edit       |
+| `DELETE` | `/trips/:id` | `204`                                   |
+
+A trip has a name, a destination, `startDate` and `endDate` (`YYYY-MM-DD`)
+and `timeZone`, one of Brazil's 16 IANA zones, sent in any letter case. The
+full contract is in
+[`specs/001-trips/contracts/trips-api.md`](specs/001-trips/contracts/trips-api.md).
+
+### Errors
+
+Every refusal has the same body, and the app relies on `error.id`. The text
+of `error.message`, always a list, is in Portuguese and meant to be shown as
+it is.
+
+```json
+{
+  "timestamp": "2026-12-05T18:20:11.512Z",
+  "path": "/trips",
+  "error": { "id": "VAL-001", "message": ["Informe o nome da viagem."] }
+}
+```
+
+The catalog is in
+[`specs/001-trips/contracts/errors.md`](specs/001-trips/contracts/errors.md).
+
 ## Migrations
 
 Migrations live in `src/database/migrations` and run against the database in
@@ -133,10 +168,12 @@ schema change (migrations are not run automatically).
 src/
   auth/        Email OTP + JWT (controller, services, entity, strategy, guard)
   users/       User entity + service (find-or-create on first login)
+  trips/       Trip entity, CRUD service and controller, Brazil time zones
   mailer/      Nodemailer transporter + EJS login-code template
   health/      GET /health
   database/    TypeORM DataSource for the CLI + migrations
-  common/      Env validation, throttler options, exception filters
+  common/      Env validation, throttler options, error catalog, exception
+               filters, validation decorators
   bootstrap.ts Shared app config (security, pipes, filters, Swagger)
   main.ts      Local server entry
   serverless.ts Vercel handler

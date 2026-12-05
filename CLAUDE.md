@@ -54,6 +54,13 @@ npm run migration:run
 - The global `ValidationPipe` uses `whitelist` + `forbidNonWhitelisted`: a DTO
   property without a class-validator decorator is rejected with a 400 when a
   client sends it. Decorate every field a request may carry.
+- The pipe also runs with `transform: true`, so handlers get the DTO instance
+  with its `@Transform`s applied (trimming, for one), and with
+  `stopAtFirstError`, so each field reports only its first failing rule.
+  TypeScript applies stacked decorators bottom-up: put the presence check
+  (`@IsNotEmpty`) closest to the property, or compose the rules with
+  `applyDecorators`, which runs them in the order written
+  (`src/trips/dto/trip-fields.ts`).
 
 # Decisions
 
@@ -71,7 +78,15 @@ npm run migration:run
 - Errors: each module keeps `constants/<module>.errors.ts` exporting
   `<MODULE>_ERRORS`, prebuilt Nest exceptions with `{ id, message }` (`AUTH-001`,
   `MAIL-001`...). Throw those (`throw AUTH_ERRORS.INVALID_LOGIN`), never an
-  ad-hoc `new XxxException(...)`.
+  ad-hoc `new XxxException(...)`. A refusal whose message varies is a catalog
+  function with a fixed id (`COMMON_ERRORS.INVALID_FIELDS(messages)`,
+  `VAL-001`). Shared prefixes: `VAL` (field validation), `REQ` (request
+  errors), `SRV` (server). `AllExceptionsFilter` gives an error that reaches
+  it without an id (unknown route, malformed JSON, throttling, a crash) a
+  `REQ-*` or `SRV-003` entry, so no answer leaves without one.
+- Trips take only Brazil's 16 IANA time zones
+  (`src/trips/constants/brazil-time-zones.ts`), in any letter case, saved as
+  IANA spells them. A trip abroad means widening that list and its test.
 - Implementing a feature (Spec Kit `/speckit-implement` or otherwise): write
   the tests from the spec before the code, implement until they pass, then
   have the `reviewer` subagent compare the diff with the feature's `spec.md`

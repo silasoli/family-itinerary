@@ -10,7 +10,7 @@ export const AUTH_ERRORS = {
     id: 'AUTH-002',
     message: 'Muitas tentativas. Peça um novo código.',
   }),
-  MISSING_SUBJECT: new UnauthorizedException({
+  INVALID_SESSION: new UnauthorizedException({
     id: 'AUTH-003',
     message: 'Sessão inválida. Entre de novo.',
   }),

@@ -6,6 +6,7 @@ import { SwaggerTheme, SwaggerThemeNameEnum } from 'swagger-themes';
 import { isApiDocsEnabled } from './common/config/api-docs.config';
 import { AllExceptionsFilter } from './common/exception-filters/http-exception.filter';
 import { TypeormExceptionFilter } from './common/exception-filters/typeorm-exception.filter';
+import { validationExceptionFactory } from './common/validation/validation-exception.factory';
 
 export function configureApp(app: INestApplication): void {
   app.getHttpAdapter().getInstance().set('trust proxy', 1);
@@ -40,7 +41,16 @@ export function configureApp(app: INestApplication): void {
   });
 
   app.useGlobalPipes(
-    new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }),
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      // Handlers get the DTO instance, so @Transform (trimming) reaches them.
+      transform: true,
+      // One message per field: its first failing rule. Decorators apply
+      // bottom-up, so the presence check goes closest to the property.
+      stopAtFirstError: true,
+      exceptionFactory: validationExceptionFactory,
+    }),
   );
 
   app.useGlobalFilters(new AllExceptionsFilter(), new TypeormExceptionFilter());
