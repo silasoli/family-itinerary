@@ -72,6 +72,10 @@ npm run migration:run
   `<MODULE>_ERRORS`, prebuilt Nest exceptions with `{ id, message }` (`AUTH-001`,
   `MAIL-001`...). Throw those (`throw AUTH_ERRORS.INVALID_LOGIN`), never an
   ad-hoc `new XxxException(...)`.
+- Implementing a feature (Spec Kit `/speckit-implement` or otherwise): write
+  the tests from the spec before the code, implement until they pass, then
+  have the `reviewer` subagent compare the diff with the feature's `spec.md`
+  and CLAUDE.md, fix what it reports and show its report.
 
 # Git
 
