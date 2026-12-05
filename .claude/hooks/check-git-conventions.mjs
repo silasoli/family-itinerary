@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // PreToolUse hook for Bash commands. Enforces this repo's git conventions
-// (Conventional Commits in English, branch naming, the issue reference on a
-// branch that carries an issue number, no commits on main, no
-// merge/reset/rebase on main) using
+// (Conventional Commits in English, branch names that carry an issue number,
+// the issue reference in every commit on such a branch, no commits on main,
+// no merge/reset/rebase on main) using
 // Claude Code features only — no husky, no commitlint.
 //
 // Contract: the harness pipes the hook payload as JSON on stdin. We read
@@ -10,11 +10,14 @@
 // stderr and exit 2 (which blocks the tool call). Anything else exits 0.
 import { execSync } from 'node:child_process';
 
-// An optional issue number may follow the type, e.g. feat/3-trips.
-const BRANCH_RE = /^(feat|fix|chore|refactor|test|docs)\/(\d+-)?[a-z0-9-]+$/;
-// The 72-character limit covers the whole summary, (#N) included.
+// Every new branch carries its issue number right after the type, e.g.
+// chore/7-local-postgres.
+const BRANCH_RE = /^(feat|fix|chore|refactor|test|docs)\/\d+-[a-z0-9-]+$/;
+const BRANCH_ISSUE_RE = /^[a-z]+\/(\d+)-/;
 const COMMIT_RE =
-  /^(feat|fix|chore|refactor|test|docs|ci|build|perf)(\([a-z0-9-]+\))?: .{1,72}$/;
+  /^(feat|fix|chore|refactor|test|docs|ci|build|perf)(\([a-z0-9-]+\))?: .+$/;
+// For the whole message, (#N) included.
+const MAX_COMMIT_LENGTH = 72;
 const ISSUE_REF_RE = /\(#(\d+)\)$/;
 
 const USE_M =
@@ -102,15 +105,16 @@ function validateBranchName(name) {
   if (!BRANCH_RE.test(name))
     fail(
       `Branch name "${name}" does not follow the convention.`,
-      `${BRANCH_RE.source} (e.g. feat/3-trips, feat/add-login, chore/claude-setup)`,
+      `${BRANCH_RE.source} (e.g. feat/3-trips, chore/7-local-postgres): start from an issue and use its number`,
     );
 }
 
-// The issue number a branch carries right after its type (3 in feat/3-trips),
-// or null when it carries none.
+// The issue number a branch carries right after its type (7 in
+// chore/7-local-postgres), or null for a branch created before numbers became
+// mandatory. Those older branches can still commit without a reference.
 function branchIssueNumber(branch) {
-  const match = BRANCH_RE.exec(branch);
-  return match?.[2] ? Number(match[2].slice(0, -1)) : null;
+  if (!BRANCH_RE.test(branch)) return null;
+  return Number(BRANCH_ISSUE_RE.exec(branch)[1]);
 }
 
 function currentBranch(cwd) {
@@ -189,7 +193,13 @@ function checkCommit(args, cwd) {
   if (!COMMIT_RE.test(message))
     fail(
       `Commit message must follow Conventional Commits in English: "${message}"`,
-      `${COMMIT_RE.source} (e.g. feat(auth): add otp login)`,
+      `${COMMIT_RE.source} (e.g. feat(trips): add trip crud (#3))`,
+    );
+
+  if (message.length > MAX_COMMIT_LENGTH)
+    fail(
+      `Commit message is ${message.length} characters long: the limit is ${MAX_COMMIT_LENGTH} for the whole message, (#N) included.`,
+      'a shorter summary, e.g. feat(trips): add trip crud (#3)',
     );
 
   // A branch made for an issue references that issue in every commit.
@@ -199,7 +209,7 @@ function checkCommit(args, cwd) {
     if (!ref || Number(ref[1]) !== issue)
       fail(
         `Branch "${branch}" is for issue #${issue}: the commit message must end with (#${issue}).`,
-        `e.g. git commit -m "feat(trips): add trip crud (#${issue})", with the whole summary in 72 characters`,
+        `e.g. git commit -m "feat(trips): add trip crud (#${issue})"`,
       );
   }
 }
