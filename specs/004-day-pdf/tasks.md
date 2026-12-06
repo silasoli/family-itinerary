@@ -73,7 +73,7 @@ A single NestJS project: `src/` and `tests/unit/` at the repository root, as in 
   - **Service**: injects `TripsService` and `Clock`.
   - **Controller**: `@Controller('trips')`, `@UseGuards(AuthJwtGuard)`, `@ApiTags('Trips')`, `@ApiBearerAuth()` and `@ApiUnauthorizedResponse`.
   - **Module**: in src/pdf/pdf.module.ts, `TripsModule` in `imports`, the controller, and `DayPdfService` and `Clock` as providers.
-- [ ] T010 Create the test helpers in tests/unit/pdf/helpers/ (depends on T009). They are not test files: jest only runs `*.unit.spec.ts`.
+- [x] T010 Create the test helpers in tests/unit/pdf/helpers/ (depends on T009). They are not test files: jest only runs `*.unit.spec.ts`.
   - **tests/unit/pdf/helpers/day-pdf-fixtures.ts**: `exampleTrip()` and the six `exampleAppointments()` of the spec, with the booking codes, place, address, link and two-line notes it lists, as the database returns them; `longDay(count, options)`, appointments on one date with every text at its maximum length of feature #4 and optional emoji. Built with `aTrip` and `anAppointment` of the existing helpers.
   - **tests/unit/pdf/helpers/day-pdf-test-app.ts**: a Nest app with `configureApp()`, the real `DayPdfController`, `AuthJwtGuard`, and `AuthJwtStrategy` with the test `JWT_SECRET`, plus a mocked `DayPdfService`. It reuses `tokens` from tests/unit/trips/helpers/trips-test-app.ts.
 
