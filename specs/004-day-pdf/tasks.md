@@ -123,7 +123,7 @@ A single NestJS project: `src/` and `tests/unit/` at the repository root, as in 
 
 ### Implementation for User Story 1
 
-- [ ] T015 [P] [US1] Create src/pdf/constants/labels.ts with the texts of data-model.md "Type labels" and "Names", and the fixed texts of `DayPdfContent.zoneLine`, `.generatedLine`, `.emptyLine` and the page number.
+- [x] T015 [P] [US1] Create src/pdf/constants/labels.ts with the texts of data-model.md "Type labels" and "Names", and the fixed texts of `DayPdfContent.zoneLine`, `.generatedLine`, `.emptyLine` and the page number.
 - [ ] T016 [US1] Implement src/pdf/day-pdf-content.ts so that T011 passes (depends on T006 and T015):
   - `dayPdfContent` returns data-model.md `DayPdfContent.fileName`, `.documentTitle`, `.tripName`, `.destination`, `.dayLine`, `.positionLine`, `.zoneLine`, `.generatedLine`, `.appointments` and `.emptyLine`, each block with `AppointmentBlock.type`, `.title`, `.times` and `.details`;
   - the day's appointments come from `appointmentsOn` (src/appointments/itinerary.ts), and every family text through `printable`;
