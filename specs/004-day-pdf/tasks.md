@@ -216,7 +216,7 @@ These tests may pass at once: User Story 2 is met by the design of User Story 1 
   - two lodgings that cover one night, in `compareAppointments`' order, and a check-out and a check-in on the same day;
   - a lodging of one day: an item with its start and end, and no band;
   - a check-in among appointments that start at the same time, ordered by end, then title, then registration.
-- [ ] T031 [P] [US3] Change the content tests in tests/unit/pdf/day-pdf-content.unit.spec.ts (US1 scenarios 1 to 4, 6 and 8; US3 scenarios 1, 2, 4, 5, 7 and 9). Change the fixtures in tests/unit/pdf/helpers/day-pdf-fixtures.ts if they need a second lodging or a day use. The tests cover:
+- [x] T031 [P] [US3] Change the content tests in tests/unit/pdf/day-pdf-content.unit.spec.ts (US1 scenarios 1 to 4, 6 and 8; US3 scenarios 1, 2, 4, 5, 7 and 9). Change the fixtures in tests/unit/pdf/helpers/day-pdf-fixtures.ts if they need a second lodging or a day use. The tests cover:
   - `dayLine` "Domingo, 20 de dezembro de 2026" and `positionLine`;
   - `tripLine` "Férias de dezembro · Salvador", and the one left when the name or the destination has nothing printable;
   - the `band` of 2026-12-20, with only the address and booking code, and no `band` on 2027-01-03;

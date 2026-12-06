@@ -35,18 +35,18 @@ Every text is in Brazilian Portuguese and already passed through `printable` (R3
 | `heading` | `Hoje dormimos em`                                                        | Fixed text                                                      |
 | `stays`   | `[{ title: 'Pousada do Farol', details: [Endereço, Código de reserva] }]` | One per lodging that covers the night, in the trip view's order |
 
-Each stay's `details` holds only its address and booking code, those it has, in that order (FR-022).
+Each stay's `details` holds only its address and booking code, those it has, in that order (FR-022). A stay whose title has nothing printable left shows `Hospedagem`.
 
 ### DayItem (each item of `DayPdfContent.items`)
 
-| Field       | Example ("Passeio no Pelourinho" on 2026-12-20) | Rule                                                                                                         |
-| ----------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `type`      | `meal_or_tour`                                  | The saved type. It picks the color; a check-in or check-out is `lodging`                                     |
-| `typeLabel` | `Refeição ou passeio`                           | From the type table below. `Check-in` or `Check-out` for those                                               |
-| `title`     | `Passeio no Pelourinho`                         | The appointment's title. With nothing printable left, the `typeLabel`                                        |
-| `start`     | `{ time: '10:00' }`                             | A `TimeMark`: `HH:MM`, and `date` as `DD/MM` only when it falls on another day than the PDF's                |
-| `end`       | `{ time: '12:00' }`                             | A `TimeMark`. Absent for a check-in or check-out, which have one time                                        |
-| `details`   | `Local`, `Observações`                          | In the order Local, Endereço, Código de reserva, Link, Observações. All a check-in has; none for a check-out |
+| Field       | Example ("Passeio no Pelourinho" on 2026-12-20) | Rule                                                                                                                   |
+| ----------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `type`      | `meal_or_tour`                                  | The saved type. It picks the color; a check-in or check-out is `lodging`                                               |
+| `typeLabel` | `Refeição ou passeio`                           | From the type table below. `Check-in` or `Check-out` for those                                                         |
+| `title`     | `Passeio no Pelourinho`                         | The appointment's title. With nothing printable left, its saved type's label: `Hospedagem` for a check-in or check-out |
+| `start`     | `{ time: '10:00' }`                             | A `TimeMark`: `HH:MM`, and `date` as `DD/MM` only when it falls on another day than the PDF's                          |
+| `end`       | `{ time: '12:00' }`                             | A `TimeMark`. Absent for a check-in or check-out, which have one time                                                  |
+| `details`   | `Local`, `Observações`                          | In the order Local, Endereço, Código de reserva, Link, Observações. All a check-in has; none for a check-out           |
 
 Each detail is a `{ label, value }`. The link's detail also carries `href`, the saved link, so the renderer makes it tappable. Notes keep their line breaks. A detail with nothing printable left is not included.
 
