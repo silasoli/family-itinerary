@@ -99,15 +99,45 @@ describe('[UNIT] printable', () => {
     ['an emoji alone', '🌴'],
     ['a currency sign the font lacks', '₿'],
     ['a control character', '\u0007'],
-  ])('shows %s as one "□"', (_name, character) => {
-    expect(printable(character)).toBe(BOX);
+  ])('leaves out %s, with no "□" (FR-016)', (_name, character) => {
+    expect(printable(character)).toBe('');
+    expect(printable(`Praia ${character} do Forte`)).toBe('Praia do Forte');
   });
 
-  it('keeps the text around a replaced character as typed', () => {
-    expect(printable('Praia 🏖️ do Forte')).toBe(`Praia ${BOX} do Forte`);
-    expect(printable('Família 👨‍👩‍👧🇧🇷!')).toBe(`Família ${BOX}${BOX}!`);
+  it('takes away a space left doubled by a character left out (US3 scenario 9)', () => {
+    expect(printable('Praia 🏖️ do Forte')).toBe('Praia do Forte');
+    expect(printable('Passeio de barco 🚤 na Baía')).toBe(
+      'Passeio de barco na Baía',
+    );
+  });
+
+  it('takes away a space left at the start or end of a line', () => {
+    expect(printable('🎉 Réveillon')).toBe('Réveillon');
+    expect(printable('Jantar ❤️')).toBe('Jantar');
+    expect(printable('Família 👨‍👩‍👧🇧🇷')).toBe('Família');
     expect(printable('Jantar ❤️\nReserva às 20h')).toBe(
-      `Jantar ${BOX}\nReserva às 20h`,
+      'Jantar\nReserva às 20h',
+    );
+    expect(printable('Levar 🧴 protetor\n🏖️ Praia às 9h')).toBe(
+      'Levar protetor\nPraia às 9h',
+    );
+  });
+
+  it('joins the letters around a character left out as typed', () => {
+    expect(printable('Rio🌴Vermelho')).toBe('RioVermelho');
+  });
+
+  it.each(['🎉🎉', '🎉 🎉', '🇧🇷 👍🏽 🌴'])(
+    'gives nothing for %j, made only of characters left out',
+    (text) => {
+      expect(printable(text)).toBe('');
+    },
+  );
+
+  it('keeps the spaces the family typed where nothing is left out', () => {
+    expect(printable('Mesa  12 ')).toBe('Mesa  12 ');
+    expect(printable('  - Protetor solar\n  - Chapéu')).toBe(
+      '  - Protetor solar\n  - Chapéu',
     );
   });
 });

@@ -204,7 +204,7 @@ These tests may pass at once: User Story 2 is met by the design of User Story 1 
 
 ### Tests for User Story 3 (write first, see them fail)
 
-- [ ] T029 [P] [US3] Change the printable tests in tests/unit/pdf/printable-text.unit.spec.ts (US3 scenario 9, FR-016, data-model.md "Printable text"):
+- [x] T029 [P] [US3] Change the printable tests in tests/unit/pdf/printable-text.unit.spec.ts (US3 scenario 9, FR-016, data-model.md "Printable text"):
   - an emoji, a flag, a family, a skin tone, "❤️", "₿" and a control character are left out, with no "□";
   - "Praia 🏖️ do Forte" gives "Praia do Forte", "🎉 Réveillon" gives "Réveillon" and "Jantar ❤️" gives "Jantar". A character left out at the start or end of a line of notes leaves no space there;
   - a text of emoji only gives "";
