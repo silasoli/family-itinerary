@@ -121,6 +121,15 @@ describe('[UNIT] renderDayPdf', () => {
     expect(buffer.subarray(0, 5).toString('latin1')).toBe('%PDF-');
   });
 
+  it('rejects when pdfkit fails while drawing (FR-020)', async () => {
+    const failure = new Error('pdfkit failed');
+    spies.text.mockImplementationOnce(() => {
+      throw failure;
+    });
+
+    await expect(renderDayPdf(contentOf('2026-12-20'))).rejects.toBe(failure);
+  });
+
   it('draws the header and the generation line on the first page (FR-006, FR-012)', async () => {
     const content = contentOf('2026-12-20');
 

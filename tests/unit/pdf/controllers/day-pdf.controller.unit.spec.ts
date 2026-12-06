@@ -174,6 +174,19 @@ describe('[UNIT] DayPdfController', () => {
           ],
         });
       });
+
+      it('answers SRV-003 as JSON, never a broken PDF, when the PDF fails (FR-020)', async () => {
+        service.find.mockRejectedValue(new Error('pdfkit failed'));
+
+        const response = await get().expect(500);
+
+        expect(response.headers['content-type']).toMatch(/^application\/json/);
+        expect(response.headers['content-disposition']).toBeUndefined();
+        expect(response.body.error).toEqual({
+          id: 'SRV-003',
+          message: ['Erro interno no servidor.'],
+        });
+      });
     });
   });
 });

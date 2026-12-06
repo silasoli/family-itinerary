@@ -63,9 +63,31 @@ describe('[UNIT] printable', () => {
     ['variation selector 1', '\uFE00'],
     ['variation selector 16', '\uFE0F'],
     ['variation selector 17', '\u{E0100}'],
+    ['left-to-right mark', '\u200E'],
+    ['right-to-left mark', '\u200F'],
+    ['left-to-right embedding', '\u202A'],
+    ['pop directional formatting', '\u202C'],
+    ['first strong isolate', '\u2068'],
+    ['pop directional isolate', '\u2069'],
+    ['combining grapheme joiner', '\u034F'],
+    ['soft hyphen', '\u00AD'],
   ])('removes a lone %s without a mark', (_name, character) => {
     expect(printable(character)).toBe('');
     expect(printable(`Pelo${character}urinho`)).toBe('Pelourinho');
+  });
+
+  it('removes the bidirectional marks a phone pastes around a number', () => {
+    expect(printable('Ligar \u202A+55 71 3333-4444\u202C')).toBe(
+      'Ligar +55 71 3333-4444',
+    );
+    expect(printable('Recepção \u2068+55 71 3333-4444\u2069 ramal 2')).toBe(
+      'Recepção +55 71 3333-4444 ramal 2',
+    );
+    expect(printable('Mesa\u200F 12')).toBe('Mesa 12');
+  });
+
+  it('keeps the letter before a combining grapheme joiner', () => {
+    expect(printable('Bahia\u034F')).toBe('Bahia');
   });
 
   it.each([

@@ -61,15 +61,14 @@ Each detail is a `{ label, value }`. The link's detail also carries `href`, the 
 
 ## Printable text (research R3)
 
-| Input                                                          | In the PDF   |
-| -------------------------------------------------------------- | ------------ |
-| Letters and symbols in the supported set ("ç", "→", "€", "“")  | As typed     |
-| "e" followed by a combining acute accent                       | "é" (NFC)    |
-| A tab                                                          | A space      |
-| `\r\n`, `\r`, U+2028, U+2029                                   | A line break |
-| A zero-width space, joiner or non-joiner, U+2060, U+FEFF alone | Nothing      |
-| A variation selector alone                                     | Nothing      |
-| "🏖️", "❤️", "👍🏽", "🇧🇷", "👨‍👩‍👧"                                   | One "□" each |
+| Input                                                            | In the PDF   |
+| ---------------------------------------------------------------- | ------------ |
+| Letters and symbols in the supported set ("ç", "→", "€", "“")    | As typed     |
+| "e" followed by a combining acute accent                         | "é" (NFC)    |
+| A tab                                                            | A space      |
+| `\r\n`, `\r`, U+2028, U+2029                                     | A line break |
+| A code point that draws nothing (`Default_Ignorable_Code_Point`) | Nothing      |
+| "🏖️", "❤️", "👍🏽", "🇧🇷", "👨‍👩‍👧"                                     | One "□" each |
 
 ## Layout constants (research R5)
 

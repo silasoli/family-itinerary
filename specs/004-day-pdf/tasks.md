@@ -186,7 +186,7 @@ These tests may pass at once: User Story 2 is met by the design of User Story 1 
 
   Local only: nothing runs against production.
 
-- [ ] T027 Have the `reviewer` subagent compare the diff with specs/004-day-pdf/spec.md and CLAUDE.md. Fix what it reports, rerun T025, and show its report.
+- [x] T027 Have the `reviewer` subagent compare the diff with specs/004-day-pdf/spec.md and CLAUDE.md. Fix what it reports, rerun T025, and show its report.
 - [ ] T028 Commit on `feat/6-day-pdf` with a message ending in `(#6)` and at most 72 characters in total, then:
   1. push;
   2. open the PR in English with `Closes #6`;

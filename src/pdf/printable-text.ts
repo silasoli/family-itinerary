@@ -18,8 +18,10 @@ export const SUPPORTED_CODE_POINTS: ReadonlyArray<readonly [number, number]> = [
   [0x25a1, 0x25a1],
 ];
 
-const IGNORABLE =
-  /[\u200B-\u200D\u2060\uFEFF]|[\uFE00-\uFE0F]|[\u{E0100}-\u{E01EF}]/gu;
+// Code points that draw nothing: zero-width characters, variation selectors
+// and the bidirectional marks a phone pastes around a number. Each one is
+// dropped, never shown as a "□".
+const IGNORABLE = /\p{Default_Ignorable_Code_Point}/gu;
 
 const graphemes = new Intl.Segmenter('pt-BR', { granularity: 'grapheme' });
 

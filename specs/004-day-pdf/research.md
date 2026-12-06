@@ -52,7 +52,7 @@ Phase 0 of the plan for [spec.md](./spec.md). Each decision was checked against 
 1. Normalize to NFC, so "é" typed as "e" plus a combining accent is one code point the font has.
 2. Turn `\r\n` and `\r` into `\n`, a tab into a space, and U+2028 and U+2029 into `\n`.
 3. Split into user-perceived characters (grapheme clusters) with `Intl.Segmenter('pt-BR', { granularity: 'grapheme' })`.
-4. In each cluster, drop the ignorable code points: zero-width characters (U+200B to U+200D, U+2060, U+FEFF) and variation selectors (U+FE00 to U+FE0F, U+E0100 to U+E01EF).
+4. In each cluster, drop every code point with the Unicode property `Default_Ignorable_Code_Point` (`/\p{Default_Ignorable_Code_Point}/gu`): zero-width characters (U+200B to U+200D, U+2060, U+FEFF), variation selectors (U+FE00 to U+FE0F, U+E0100 to U+E01EF), the bidirectional marks (U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069), U+034F and the soft hyphen. They draw nothing, so none of them may become a "□" (T027).
 5. A cluster with nothing left disappears. A cluster whose code points are all in the supported set stays as it is. Any other cluster becomes one "□".
 
 The supported set is a constant, `SUPPORTED_CODE_POINTS`, made of ranges: `\n`, U+0020 to U+007E, U+00A0 to U+017F, General Punctuation from U+2010 to U+205E without its format characters, Currency Symbols, Arrows (U+2190 to U+21FF), and U+25A1. A unit test opens the bundled font with `fontkit` and asserts a glyph for every code point in the set. A sign DejaVu lacks, such as a currency sign newer than its release, is left out of the ranges, and becomes "□" as FR-016 allows. The five signs FR-016 names ("$", "£", "¥", "€", and "R$", made of "R" and "$") must be in the set.
@@ -60,7 +60,7 @@ The supported set is a constant, `SUPPORTED_CODE_POINTS`, made of ranges: `\n`, 
 **Rationale**:
 
 - A family emoji (several code points joined by U+200D), a flag (two regional indicators) or an emoji with a skin tone is one character to the reader, so it becomes one "□", as FR-016 asks.
-- Dropping the ignorable code points before the check keeps "❤️" (U+2764 with U+FE0F) as one "□", and a lone zero-width space leaves no mark.
+- Dropping the ignorable code points before the check keeps "❤️" (U+2764 with U+FE0F) as one "□", and a lone zero-width space leaves no mark. A phone number copied on a phone often comes wrapped in bidirectional marks, and prints without a "□" on each side.
 - A fixed set, tested against the font, keeps the rule deterministic and needs no `fontkit` call at runtime.
 - `Intl.Segmenter` needs full ICU. Node 22's official builds, locally and on Vercel, have it (ICU 78.2 locally).
 
@@ -160,7 +160,7 @@ The supported set is a constant, `SUPPORTED_CODE_POINTS`, made of ranges: `\n`, 
 **Decision**:
 
 - **Content** (`day-pdf-content.unit.spec.ts`): every text of US1, scenarios 1 to 8, and the edge cases on times, details and the file name, checked as strings.
-- **Printable text** (`printable-text.unit.spec.ts`): Portuguese letters and symbols kept, an emoji, a family emoji, a flag, a skin tone, "❤️", a tab, U+2028, a lone zero-width space, a combining accent. A second suite opens the bundled font with `fontkit` (a dev dependency, the major version pdfkit uses) and checks a glyph for every supported code point.
+- **Printable text** (`printable-text.unit.spec.ts`): Portuguese letters and symbols kept, an emoji, a family emoji, a flag, a skin tone, "❤️", a tab, U+2028, a lone zero-width space, the bidirectional marks around a phone number, a combining accent. A second suite opens the bundled font with `fontkit` (a dev dependency, the major version pdfkit uses) and checks a glyph for every supported code point.
 - **Renderer** (`day-pdf-renderer.unit.spec.ts`): the real pdfkit and fonts, with a spy on `PDFDocument.prototype.text` and `fontSize` to record what is drawn on which page and at which size. It checks:
   - the header and the generation line only on page 1;
   - "Página N de M" on every page;
