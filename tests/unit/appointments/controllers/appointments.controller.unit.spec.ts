@@ -470,6 +470,12 @@ describe('[UNIT] AppointmentsController', () => {
           'APPT-004',
           'Esse horário não existe no fuso da viagem por causa do horário de verão. Escolha outro.',
         ],
+        [
+          'APPT-005 (Today US4 scenario 5)',
+          APPOINTMENT_ERRORS.CROSSES_OTHER_TRIP,
+          'APPT-005',
+          'Esse horário cruza com um compromisso de outra viagem. Escolha outro horário.',
+        ],
       ])('answers %s', async (_case, refusal, id, message) => {
         service.create.mockRejectedValue(refusal);
 
@@ -683,6 +689,13 @@ describe('[UNIT] AppointmentsController', () => {
         400,
         'APPT-004',
         'Esse horário não existe no fuso da viagem por causa do horário de verão. Escolha outro.',
+      ],
+      [
+        'APPT-005 (Today US4 scenario 6)',
+        APPOINTMENT_ERRORS.CROSSES_OTHER_TRIP,
+        400,
+        'APPT-005',
+        'Esse horário cruza com um compromisso de outra viagem. Escolha outro horário.',
       ],
     ])('answers %s', async (_case, refusal, status, id, message) => {
       service.update.mockRejectedValue(refusal);

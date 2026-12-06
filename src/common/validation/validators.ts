@@ -26,6 +26,13 @@ export function BlankAsEmpty(): PropertyDecorator {
   );
 }
 
+// For query parameters, where a blank value means the parameter was not sent.
+export function BlankAsAbsent(): PropertyDecorator {
+  return Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' && value.trim() === '' ? undefined : value,
+  );
+}
+
 // For optional details, where a blank value means "absent", stored as NULL.
 export function BlankAsNull(): PropertyDecorator {
   return Transform(({ value }: { value: unknown }) =>
@@ -79,6 +86,32 @@ export function IsLocalDateTime(options: ValidationOptions): PropertyDecorator {
     { name: 'isLocalDateTime', validator: { validate: isLocalDateTime } },
     options,
   );
+}
+
+// The year of a YYYY-MM-DD date, or of a YYYY-MM-DDTHH:MM clock time, that
+// exists, or null.
+function momentYear(value: unknown): number | null {
+  if (typeof value !== 'string') return null;
+  if (CALENDAR_DATE.test(value)) return calendarYear(value);
+  return isLocalDateTime(value) ? calendarYear(value.slice(0, 10)) : null;
+}
+
+// A date, or a date and a time to the minute. A value that is not one gets
+// the format message, even when its year is also out of range.
+export function IsPreviewMoment(rule: CalendarDateRule): PropertyDecorator {
+  return ValidateBy({
+    name: 'isPreviewMoment',
+    validator: {
+      validate: (value: unknown) => {
+        const year = momentYear(value);
+        return year !== null && year >= rule.minYear && year <= rule.maxYear;
+      },
+      defaultMessage: (args) =>
+        momentYear(args?.value) === null
+          ? rule.invalidMessage
+          : rule.outOfRangeMessage,
+    },
+  });
 }
 
 // Counts code points, like Postgres varchar, where `.length` counts UTF-16 units.

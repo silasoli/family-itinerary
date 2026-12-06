@@ -1,10 +1,12 @@
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import {
+  BlankAsAbsent,
   BlankAsEmpty,
   BlankAsNull,
   IsCalendarDate,
   IsLocalDateTime,
+  IsPreviewMoment,
   IsSingleLine,
   MaxCodePoints,
   Trim,
@@ -51,6 +53,21 @@ class LocalDateTimeHolder {
 class NullableHolder {
   @BlankAsNull()
   text: unknown;
+}
+
+class MomentHolder {
+  @IsPreviewMoment({
+    minYear: 2000,
+    maxYear: 2099,
+    invalidMessage: INVALID_DATE,
+    outOfRangeMessage: OUT_OF_RANGE,
+  })
+  at: unknown;
+}
+
+class AbsentHolder {
+  @BlankAsAbsent()
+  at: unknown;
 }
 
 async function messagesFor(holder: object): Promise<string[]> {
@@ -215,5 +232,51 @@ describe('[UNIT] BlankAsNull', () => {
 
   it.each([null, 'ABC123', 5])('leaves %j as it is', (text) => {
     expect(plainToInstance(NullableHolder, { text }).text).toBe(text);
+  });
+});
+
+describe('[UNIT] IsPreviewMoment', () => {
+  const momentMessages = (at: unknown) =>
+    messagesFor(Object.assign(new MomentHolder(), { at }));
+
+  it.each([
+    '2026-12-20',
+    '2026-12-20T12:31',
+    '2028-02-29T23:59',
+    '2000-01-01T00:00',
+    '2099-12-31',
+  ])('accepts %s', async (at) => {
+    expect(await momentMessages(at)).toEqual([]);
+  });
+
+  it.each([
+    ['seconds', '2026-12-20T12:31:00'],
+    ['an offset', '2026-12-20T12:31-03:00'],
+    ['Z', '2026-12-20T12:31Z'],
+    ['another format', '20/12/2026'],
+    ['hour 24', '2026-12-20T24:00'],
+    ['minute 60', '2026-12-20T12:60'],
+    ['a date that does not exist', '2027-02-30'],
+    ['a value that is not text', 20261220],
+    ['a bad time in a year out of range', '1999-12-31T25:00'],
+  ])('refuses %s as invalid (Today US5 scenario 5)', async (_case, at) => {
+    expect(await momentMessages(at)).toEqual([INVALID_DATE]);
+  });
+
+  it.each(['1999-12-31', '2100-01-01', '1999-12-31T23:59'])(
+    'refuses %s as out of range (Today US5 scenario 5)',
+    async (at) => {
+      expect(await momentMessages(at)).toEqual([OUT_OF_RANGE]);
+    },
+  );
+});
+
+describe('[UNIT] BlankAsAbsent', () => {
+  it.each(['', ' ', '\t\n'])('turns %j into absent', (at) => {
+    expect(plainToInstance(AbsentHolder, { at }).at).toBeUndefined();
+  });
+
+  it.each(['2026-12-20', null, 5])('leaves %j as it is', (at) => {
+    expect(plainToInstance(AbsentHolder, { at }).at).toBe(at);
   });
 });

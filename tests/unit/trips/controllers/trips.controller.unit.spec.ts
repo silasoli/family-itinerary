@@ -330,6 +330,60 @@ describe('[UNIT] TripsController', () => {
     });
   });
 
+  describe('one trip at a time (Today US3)', () => {
+    const DATES_CONFLICT = {
+      id: 'TRIP-005',
+      message: [
+        'Já existe uma viagem nessas datas. Só pode haver uma viagem por vez, e uma só pode começar no dia em que a outra termina.',
+      ],
+    };
+
+    it('answers TRIP-005 to a new trip on taken dates (scenario 1)', async () => {
+      service.create.mockRejectedValue(TRIP_ERRORS.DATES_CONFLICT);
+
+      const response = await request(server)
+        .post('/trips')
+        .set('Authorization', `Bearer ${tokens.valid()}`)
+        .send({ ...VALID, startDate: '2027-01-02', endDate: '2027-01-10' })
+        .expect(400);
+
+      expect(response.body.error).toEqual(DATES_CONFLICT);
+    });
+
+    it('answers TRIP-005 to new dates that are taken (scenario 6)', async () => {
+      service.update.mockRejectedValue(TRIP_ERRORS.DATES_CONFLICT);
+
+      const response = await request(server)
+        .patch(`/trips/${TRIP_ID}`)
+        .set('Authorization', `Bearer ${tokens.valid()}`)
+        .send({ startDate: '2027-01-02' })
+        .expect(400);
+
+      expect(response.body.error).toEqual(DATES_CONFLICT);
+    });
+
+    it('answers only VAL-001 to an invalid detail with taken dates (scenario 11)', async () => {
+      service.create.mockReset();
+
+      const response = await request(server)
+        .post('/trips')
+        .set('Authorization', `Bearer ${tokens.valid()}`)
+        .send({
+          ...VALID,
+          name: '',
+          startDate: '2027-01-02',
+          endDate: '2027-01-10',
+        })
+        .expect(400);
+
+      expect(response.body.error).toEqual({
+        id: 'VAL-001',
+        message: [MISSING.name],
+      });
+      expect(service.create).not.toHaveBeenCalled();
+    });
+  });
+
   describe('GET /trips', () => {
     it('returns the trips in the order the service gives (US2 scenario 1)', async () => {
       const later = aTrip({
@@ -705,6 +759,13 @@ describe('[UNIT] TripsController', () => {
         { endDate: '2026-12-31' },
         'TRIP-004',
         'Há compromissos fora das novas datas. Mude ou apague esses compromissos antes.',
+      ],
+      [
+        'TRIP-006 (Today US4 scenario 7)',
+        TRIP_ERRORS.APPOINTMENTS_CROSS_IN_NEW_ZONE,
+        { timeZone: 'America/Noronha' },
+        'TRIP-006',
+        'No novo fuso, um compromisso desta viagem cruzaria o horário de um compromisso de outra viagem. Mude esse compromisso antes.',
       ],
     ])('answers %s', async (_case, refusal, body, id, message) => {
       service.update.mockRejectedValue(refusal);

@@ -9,6 +9,7 @@ export interface MockManager {
   save: jest.Mock;
   update: jest.Mock;
   delete: jest.Mock;
+  query: jest.Mock;
 }
 
 export interface MockDataSource {
@@ -29,6 +30,7 @@ export function createMockDataSource(): MockDataSource {
     save: jest.fn((entity: object) => Promise.resolve(entity)),
     update: jest.fn().mockResolvedValue({ affected: 1 }),
     delete: jest.fn().mockResolvedValue({ affected: 1 }),
+    query: jest.fn().mockResolvedValue([]),
   };
 
   const dataSource = {
@@ -67,4 +69,18 @@ export function locksTaken(manager: MockManager): LockTaken[] {
     )
     .sort((a, b) => a.order - b.order)
     .map(({ method, entity, mode }) => ({ method, entity, mode }));
+}
+
+// The manager's methods in the order they were called, so a test can check
+// that the advisory lock comes before any read.
+export function callOrder(manager: MockManager): string[] {
+  return (Object.keys(manager) as (keyof MockManager)[])
+    .flatMap((method) =>
+      manager[method].mock.invocationCallOrder.map((order) => ({
+        method,
+        order,
+      })),
+    )
+    .sort((a, b) => a.order - b.order)
+    .map(({ method }) => method);
 }

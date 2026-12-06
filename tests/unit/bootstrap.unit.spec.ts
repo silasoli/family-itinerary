@@ -1,9 +1,11 @@
 import {
   Body,
   Controller,
+  Get,
   INestApplication,
   Module,
   Post,
+  Query,
 } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { Transform } from 'class-transformer';
@@ -88,6 +90,11 @@ class EchoController {
   @Post()
   echo(@Body() dto: EchoDto) {
     return { name: dto.name, isDto: dto instanceof EchoDto };
+  }
+
+  @Get()
+  echoQuery(@Query() query: Record<string, unknown>) {
+    return query;
   }
 }
 
@@ -196,5 +203,32 @@ describe('[UNIT] configureApp - validation and errors', () => {
       id: 'REQ-003',
       message: ['Requisição inválida.'],
     });
+  });
+});
+
+describe('[UNIT] configureApp - parameter pollution', () => {
+  let app: INestApplication;
+  let server: Server;
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [EchoModule],
+    }).compile();
+    app = moduleRef.createNestApplication({ logger: false });
+    configureApp(app);
+    await app.init();
+    server = app.getHttpServer() as Server;
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('keeps the last value of a repeated query parameter', async () => {
+    const response = await request(server)
+      .get('/echo?at=2026-12-20&at=2026-12-21&dia=1')
+      .expect(200);
+
+    expect(response.body).toEqual({ at: '2026-12-21', dia: '1' });
   });
 });

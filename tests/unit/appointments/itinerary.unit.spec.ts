@@ -1,6 +1,7 @@
 import { APPOINTMENT_ERRORS } from '../../../src/appointments/constants/appointments.errors';
 import { Appointment } from '../../../src/appointments/entities/appointment.entity';
 import {
+  appointmentsOn,
   appointmentTimesRefusal,
   buildDays,
   compareAppointments,
@@ -344,6 +345,51 @@ describe('[UNIT] buildDays', () => {
       '2027-01-01',
       '2027-01-02',
     ]);
+  });
+});
+
+describe('[UNIT] appointmentsOn', () => {
+  // The example trip's appointments of the Today spec, out of order.
+  const EXAMPLE = [
+    at('Praia do Forte', '2026-12-21T08:00', '2026-12-21T17:00'),
+    at('Jantar na Barra', '2026-12-20T20:00', '2026-12-20T22:00'),
+    at('Pousada do Farol', '2026-12-17T14:00', '2027-01-03T12:00'),
+    at('Almoço no Mercado Modelo', '2026-12-20T12:30', '2026-12-20T14:00'),
+    at('Voo GRU → SSA', '2026-12-17T08:10', '2026-12-17T10:35'),
+    at('Passeio no Pelourinho', '2026-12-20T10:00', '2026-12-20T12:00'),
+  ];
+
+  it('gives each date the same list as the trip view (FR-006)', () => {
+    for (const day of buildDays(TRIP, EXAMPLE)) {
+      expect(appointmentsOn(EXAMPLE, day.date)).toEqual(day.appointments);
+    }
+  });
+
+  it('lists the day in the trip view order (Today US1 scenario 1)', () => {
+    expect(titles(appointmentsOn(EXAMPLE, '2026-12-20'))).toEqual([
+      'Pousada do Farol',
+      'Passeio no Pelourinho',
+      'Almoço no Mercado Modelo',
+      'Jantar na Barra',
+    ]);
+  });
+
+  it('keeps a lodging whole on a day in its middle (Today US1 scenario 7)', () => {
+    const [lodging] = appointmentsOn(EXAMPLE, '2026-12-18');
+
+    expect(lodging).toBe(EXAMPLE[2]);
+  });
+
+  it('leaves an appointment ending at 00:00 on the day before only', () => {
+    const dinner = at('Jantar', '2026-12-17T20:00', '2026-12-18T00:00');
+
+    expect(appointmentsOn([dinner], '2026-12-17')).toEqual([dinner]);
+    expect(appointmentsOn([dinner], '2026-12-18')).toEqual([]);
+  });
+
+  it('gives an empty list for a date with no appointment', () => {
+    expect(appointmentsOn(EXAMPLE, '2026-12-16')).toEqual([]);
+    expect(appointmentsOn([], '2026-12-20')).toEqual([]);
   });
 });
 

@@ -1,5 +1,6 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import type { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
 import hpp from 'hpp';
 import { SwaggerTheme, SwaggerThemeNameEnum } from 'swagger-themes';
@@ -20,6 +21,17 @@ export function configureApp(app: INestApplication): void {
     }),
   );
 
+  // Express 5 parses req.query again at each read, so the last value hpp
+  // keeps of a repeated parameter would be lost: pin one parsed copy first.
+  app.use((req: Request, _res: Response, next: NextFunction) => {
+    Object.defineProperty(req, 'query', {
+      value: req.query,
+      writable: true,
+      enumerable: true,
+      configurable: true,
+    });
+    next();
+  });
   app.use(hpp());
 
   // CORS: only the origins listed in CORS_ORIGINS (comma separated) may call us.

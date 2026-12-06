@@ -66,6 +66,13 @@ npm run migration:run
   turn a `timestamp` into a `Date` in the process's zone, which moves the
   clock time. The API exchanges them as `YYYY-MM-DDTHH:MM`, and they compare
   as strings (`src/appointments/local-time.ts`).
+- Trip and appointment writes (not deletes) call `lockItineraryWrites`
+  (`src/common/database/itinerary-lock.ts`) first, before any row lock: the
+  opposite order can deadlock. It is transaction-scoped, the only kind that
+  works behind Neon's PgBouncer.
+- Express 5 parses `req.query` again at each read, so `configureApp()` pins
+  one copy before `hpp`, or `hpp` could not keep the last value of a repeated
+  parameter.
 
 # Decisions
 
@@ -96,6 +103,13 @@ npm run migration:run
   the trip's current zone. Changing the zone keeps them as written, and is
   refused (`TRIP-003`) when one no longer exists there because of daylight
   saving. A trip's dates can't leave an appointment outside (`TRIP-004`).
+- One trip at a time: two trips share at most the day one ends and the next
+  starts, and never start on the same day (`TRIP-005`). Appointments of
+  different trips never overlap in time, compared as moments in each trip's
+  zone (`APPT-005`, and `TRIP-006` on a zone change).
+- Today (`GET /today`) reads the clock once per request, through the `Clock`
+  provider, and each trip's zone decides its date and current time. Tests
+  replace `Clock` and set `process.env.TZ` far from UTC.
 - Implementing a feature (Spec Kit `/speckit-implement` or otherwise): write
   the tests from the spec before the code, implement until they pass, then
   have the `reviewer` subagent compare the diff with the feature's `spec.md`

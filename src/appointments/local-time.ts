@@ -101,10 +101,23 @@ export function existsInZone(local: string, zone: string): boolean {
   return toMoments(local, zone).length > 0;
 }
 
+// The clock at the destination at a moment. The seconds are dropped, never
+// rounded, so 23:59:59 is still 23:59 of that day.
+export function localAt(moment: Date, zone: string): string {
+  return format(clockAt(moment.getTime(), zone));
+}
+
 // Trip dates are 2000–2099, out of reach of Date.UTC's 0–99 year mapping.
 export function nextDay(date: string): string {
   const [year, month, day] = date.split('-').map(Number);
   return new Date(Date.UTC(year, month - 1, day + 1))
+    .toISOString()
+    .slice(0, 10);
+}
+
+export function previousDay(date: string): string {
+  const [year, month, day] = date.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, day - 1))
     .toISOString()
     .slice(0, 10);
 }

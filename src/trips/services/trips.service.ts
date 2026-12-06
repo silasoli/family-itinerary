@@ -1,17 +1,28 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { isUUID } from 'class-validator';
-import { DataSource, QueryFailedError, Repository } from 'typeorm';
+import {
+  DataSource,
+  EntityManager,
+  LessThanOrEqual,
+  MoreThanOrEqual,
+  Not,
+  QueryFailedError,
+  Repository,
+} from 'typeorm';
+import { crossingRefusal, timesOf } from '../../appointments/crossing';
 import {
   buildDays,
   TripDay,
   tripChangeRefusal,
 } from '../../appointments/itinerary';
 import { AppointmentsService } from '../../appointments/services/appointments.service';
+import { lockItineraryWrites } from '../../common/database/itinerary-lock';
 import { TRIP_ERRORS } from '../constants/trips.errors';
 import { CreateTripDto } from '../dto/create-trip.dto';
 import { UpdateTripDto } from '../dto/update-trip.dto';
 import { END_NOT_BEFORE_START_CHECK, Trip } from '../entities/trip.entity';
+import { datesConflict } from '../trip-dates';
 
 const EDITABLE_FIELDS = [
   'name',
@@ -72,7 +83,12 @@ export class TripsService {
   public async create(dto: CreateTripDto): Promise<Trip> {
     if (dto.endDate < dto.startDate) throw TRIP_ERRORS.END_BEFORE_START;
 
-    return this.repository.save(this.repository.create({ ...dto }));
+    return this.dataSource.transaction(async (manager) => {
+      await lockItineraryWrites(manager);
+      if (await this.datesTaken(manager, dto)) throw TRIP_ERRORS.DATES_CONFLICT;
+
+      return manager.save(manager.create(Trip, { ...dto }));
+    });
   }
 
   public async findAll(): Promise<Trip[]> {
@@ -99,6 +115,8 @@ export class TripsService {
     if (!isUUID(id)) throw TRIP_ERRORS.NOT_FOUND;
 
     return this.dataSource.transaction(async (manager) => {
+      await lockItineraryWrites(manager);
+
       // An exclusive lock: appointment writes share it, so this edit waits for
       // them to commit and they wait for it. The appointments checked below
       // stay as they are until the new dates and zone are saved.
@@ -122,13 +140,29 @@ export class TripsService {
         zone: changes.timeZone !== undefined,
         dates: changes.startDate !== undefined || changes.endDate !== undefined,
       };
-      if (changed.zone || changed.dates) {
-        const appointments = await this.appointmentsService.findByTrip(
-          id,
-          manager,
+      const appointments =
+        changed.zone || changed.dates
+          ? await this.appointmentsService.findByTrip(id, manager)
+          : [];
+      const refusal = tripChangeRefusal(appointments, next, changed);
+      if (refusal) throw refusal;
+
+      if (changed.dates && (await this.datesTaken(manager, next, id)))
+        throw TRIP_ERRORS.DATES_CONFLICT;
+
+      // A new zone moves every appointment of the trip in time. New dates
+      // move none, so they cannot make one cross.
+      if (changed.zone && appointments.length > 0) {
+        const crossing = crossingRefusal(
+          appointments.map(timesOf),
+          next.timeZone,
+          await this.appointmentsService.findNeighborAppointments(
+            next,
+            manager,
+          ),
+          TRIP_ERRORS.APPOINTMENTS_CROSS_IN_NEW_ZONE,
         );
-        const refusal = tripChangeRefusal(appointments, next, changed);
-        if (refusal) throw refusal;
+        if (crossing) throw crossing;
       }
 
       // Nothing written, so "last changed" stays where it was.
@@ -149,6 +183,23 @@ export class TripsService {
       if (!updated) throw TRIP_ERRORS.NOT_FOUND;
       return updated;
     });
+  }
+
+  // Whether another trip's dates conflict with these. The query loads every
+  // trip sharing a date with them, a superset, and the rule decides.
+  private async datesTaken(
+    manager: EntityManager,
+    dates: Pick<Trip, 'startDate' | 'endDate'>,
+    exceptId?: string,
+  ): Promise<boolean> {
+    const others = await manager.find(Trip, {
+      where: {
+        ...(exceptId && { id: Not(exceptId) }),
+        startDate: LessThanOrEqual(dates.endDate),
+        endDate: MoreThanOrEqual(dates.startDate),
+      },
+    });
+    return others.some((other) => datesConflict(dates, other));
   }
 
   // Appointments (#4) reference trips with ON DELETE CASCADE, so they go too.

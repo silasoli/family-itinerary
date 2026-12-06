@@ -1,6 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { isUUID } from 'class-validator';
-import { DataSource, EntityManager, QueryFailedError } from 'typeorm';
+import {
+  DataSource,
+  EntityManager,
+  In,
+  LessThanOrEqual,
+  MoreThanOrEqual,
+  Not,
+  QueryFailedError,
+} from 'typeorm';
+import { lockItineraryWrites } from '../../common/database/itinerary-lock';
 import { TRIP_ERRORS } from '../../trips/constants/trips.errors';
 import { Trip } from '../../trips/entities/trip.entity';
 import { APPOINTMENT_ERRORS } from '../constants/appointments.errors';
@@ -10,8 +19,9 @@ import {
   Appointment,
   END_AFTER_START_CHECK,
 } from '../entities/appointment.entity';
+import { crossingRefusal } from '../crossing';
 import { appointmentTimesRefusal } from '../itinerary';
-import { joinLocal, splitLocal } from '../local-time';
+import { joinLocal, nextDay, previousDay, splitLocal } from '../local-time';
 
 export interface AppointmentInTrip {
   appointment: Appointment;
@@ -79,9 +89,12 @@ export class AppointmentsService {
     if (!isUUID(tripId)) throw TRIP_ERRORS.NOT_FOUND;
 
     return this.dataSource.transaction(async (manager) => {
+      await lockItineraryWrites(manager);
       const trip = await this.lockTrip(manager, tripId);
 
-      const refusal = appointmentTimesRefusal(trip, dto.start, dto.end);
+      const refusal =
+        appointmentTimesRefusal(trip, dto.start, dto.end) ??
+        (await this.crossingOtherTrip(manager, trip, dto.start, dto.end));
       if (refusal) throw refusal;
 
       const appointment = await manager.save(
@@ -108,6 +121,34 @@ export class AppointmentsService {
     return manager.find(Appointment, { where: { tripId } });
   }
 
+  // The appointments of the trips within a day of this one, each with its
+  // trip's zone. Brazil's zones are at most three hours apart, so a day on
+  // each side holds every appointment that could cross one of this trip's.
+  public async findNeighborAppointments(
+    trip: Pick<Trip, 'id' | 'startDate' | 'endDate'>,
+    manager: EntityManager = this.dataSource.manager,
+  ): Promise<AppointmentInTrip[]> {
+    const neighbors = await manager.find(Trip, {
+      where: {
+        id: Not(trip.id),
+        startDate: LessThanOrEqual(nextDay(trip.endDate)),
+        endDate: MoreThanOrEqual(previousDay(trip.startDate)),
+      },
+    });
+    if (neighbors.length === 0) return [];
+
+    const zones = new Map(
+      neighbors.map((neighbor) => [neighbor.id, neighbor.timeZone]),
+    );
+    const appointments = await manager.find(Appointment, {
+      where: { tripId: In([...zones.keys()]) },
+    });
+    return appointments.map((appointment) => ({
+      appointment,
+      timeZone: zones.get(appointment.tripId) as string,
+    }));
+  }
+
   public async update(
     tripId: string,
     id: string,
@@ -116,6 +157,7 @@ export class AppointmentsService {
     if (!isUUID(tripId)) throw TRIP_ERRORS.NOT_FOUND;
 
     return this.dataSource.transaction(async (manager) => {
+      await lockItineraryWrites(manager);
       const trip = await this.lockTrip(manager, tripId);
       const appointment = await this.findInTrip(manager, tripId, id);
 
@@ -123,6 +165,17 @@ export class AppointmentsService {
       const end = dto.end ?? endOf(appointment);
       const refusal = appointmentTimesRefusal(trip, start, end);
       if (refusal) throw refusal;
+
+      // Times kept as they were already passed this check when written.
+      if (start !== startOf(appointment) || end !== endOf(appointment)) {
+        const crossing = await this.crossingOtherTrip(
+          manager,
+          trip,
+          start,
+          end,
+        );
+        if (crossing) throw crossing;
+      }
 
       const changes: Partial<EditableColumns> = {};
       if (dto.type !== undefined && dto.type !== appointment.type) {
@@ -196,6 +249,20 @@ export class AppointmentsService {
     });
     if (!trip) throw TRIP_ERRORS.NOT_FOUND;
     return trip;
+  }
+
+  private async crossingOtherTrip(
+    manager: EntityManager,
+    trip: Trip,
+    start: string,
+    end: string,
+  ) {
+    return crossingRefusal(
+      [{ start, end }],
+      trip.timeZone,
+      await this.findNeighborAppointments(trip, manager),
+      APPOINTMENT_ERRORS.CROSSES_OTHER_TRIP,
+    );
   }
 
   // By trip too, so an appointment of another trip is "not found".
