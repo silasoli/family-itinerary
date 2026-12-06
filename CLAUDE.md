@@ -115,6 +115,15 @@ npm run migration:run
   have the `reviewer` subagent compare the diff with the feature's `spec.md`
   and CLAUDE.md, fix what it reports and show its report.
 
+# Working style
+
+- Every step ends with a summary of at most 10 lines and one question.
+  Details live in the files (spec, plan, tasks), not in the chat.
+- Decisions are asked one at a time with AskUserQuestion, each with a
+  recommended option and a one-line reason. Never ask what you can find in
+  the code.
+- Never run more than one task or one phase without the user's ok.
+
 # Git
 
 These conventions are enforced by a Claude Code `PreToolUse` hook on Bash
