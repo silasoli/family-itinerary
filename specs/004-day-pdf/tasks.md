@@ -210,7 +210,7 @@ These tests may pass at once: User Story 2 is met by the design of User Story 1 
   - a text of emoji only gives "";
   - spaces the family typed elsewhere stay as typed, and so does a "□" the family typed;
   - the ignorables, NFC, tabs, separators and font coverage tests stay.
-- [ ] T030 [P] [US3] Write the tests of `dayItems` in tests/unit/pdf/day-items.unit.spec.ts (US1 scenarios 2, 6 and 8; US3 scenarios 2, 4 to 6 and 8; FR-022, FR-023; data-model.md "Which lodging goes where"):
+- [x] T030 [P] [US3] Write the tests of `dayItems` in tests/unit/pdf/day-items.unit.spec.ts (US1 scenarios 2, 6 and 8; US3 scenarios 2, 4 to 6 and 8; FR-022, FR-023; data-model.md "Which lodging goes where"):
   - the example trip's 17, 18 and 20 December and 3 January, as in the data-model's table;
   - a lodging that ends at 00:00: it covers no night on its last evening, and its check-out is on the day before its end date;
   - two lodgings that cover one night, in `compareAppointments`' order, and a check-out and a check-in on the same day;
