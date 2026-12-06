@@ -246,7 +246,7 @@ These tests may pass at once: User Story 2 is met by the design of User Story 1 
 - [x] T034 [P] [US3] Add the texts and the layout constants (data-model.md "Type labels and colors", "Layout constants"):
   - in src/pdf/constants/labels.ts: `TEXTS.bandHeading`, `TEXTS.checkIn`, `TEXTS.checkOut` and `TEXTS.tripLine`;
   - in src/pdf/constants/layout.ts, new: `FONT_SIZES`, moved from the renderer, `TYPE_COLORS`, `COLORS` and `MEASURES`.
-- [ ] T035 [US3] Implement `dayItems(appointments, date)` in src/pdf/day-items.ts with `appointmentsOn`, `compareAppointments` and `nextDay` (data-model.md "Which lodging goes where"). T030 goes green.
+- [x] T035 [US3] Implement `dayItems(appointments, date)` in src/pdf/day-items.ts with `appointmentsOn`, `compareAppointments` and `nextDay` (data-model.md "Which lodging goes where"). T030 goes green.
 - [ ] T036 [US3] Rebuild `dayPdfContent` in src/pdf/day-pdf-content.ts on `dayItems` (data-model.md `DayPdfContent.dayLine`, `DayPdfContent.tripLine`, `DayPdfContent.band`, `DayPdfContent.items`, `LodgingBand.stays`, `DayItem.typeLabel`, `DayItem.title`, `DayItem.start`, `DayItem.end` and `DayItem.details`). T031 goes green.
 - [ ] T037 [US3] Redraw the PDF in src/pdf/day-pdf-renderer.ts, as plan.md "Drawing a block" says (data-model.md "Layout constants"). T032 goes green, and the service, controller and User Story 2 tests stay green.
 
