@@ -136,7 +136,7 @@ A single NestJS project: `src/` and `tests/unit/` at the repository root, as in 
   3. read `Clock.now()` once and `localAt(now, trip.timeZone)`;
   4. `dayPdfContent`, then `renderDayPdf`;
   5. return `{ fileName, buffer }`.
-- [ ] T020 [US1] Add `GET :id/pdf` to src/pdf/controllers/day-pdf.controller.ts, taking `@Param('id')` and `@Query() query: DayPdfQueryDto`, returning a `StreamableFile` with the type, disposition and length of contracts/day-pdf-api.md and `@Header('Cache-Control', 'no-store')`, so that T014 passes (depends on T018 and T019).
+- [x] T020 [US1] Add `GET :id/pdf` to src/pdf/controllers/day-pdf.controller.ts, taking `@Param('id')` and `@Query() query: DayPdfQueryDto`, returning a `StreamableFile` with the type, disposition and length of contracts/day-pdf-api.md and `@Header('Cache-Control', 'no-store')`, so that T014 passes (depends on T018 and T019).
   - Swagger: `@ApiOperation`, `@ApiProduces('application/pdf')`, a binary `@ApiOkResponse`, `@ApiBadRequestResponse` for `VAL-001` and `PDF-001`, and `@ApiNotFoundResponse` for `TRIP-001`.
 
 **Checkpoint**: the day's PDF downloads, with every US1 scenario passing. This is the MVP.
