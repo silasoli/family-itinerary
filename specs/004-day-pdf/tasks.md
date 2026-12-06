@@ -130,7 +130,7 @@ A single NestJS project: `src/` and `tests/unit/` at the repository root, as in 
   - dates are computed with `Date.UTC`, never with the process's zone (research R4).
 - [x] T017 [US1] Implement src/pdf/day-pdf-renderer.ts so that T012 passes (depends on T002 and T016): `renderDayPdf(content): Promise<Buffer>` and `FONT_SIZES`, with the page, margins and sizes of data-model.md "Layout constants", the fonts loaded by path from `__dirname`, buffered pages for "Página N de M", and the PDF gathered in memory (research R5). A comment says why the bottom margin is set to 0 before drawing a page number.
 - [x] T018 [P] [US1] Create `DayPdfQueryDto` in src/pdf/dto/day-pdf-query.dto.ts with `date`, composed with `requestField`, `BlankAsEmpty`, `IsNotEmpty` and `IsCalendarDate` from 2000 to 2099, as data-model.md `DayPdfQuery.date` sets (research R7).
-- [ ] T019 [US1] Implement `DayPdfService.find(id, date)` in src/pdf/services/day-pdf.service.ts so that T013 passes (depends on T016 and T017):
+- [x] T019 [US1] Implement `DayPdfService.find(id, date)` in src/pdf/services/day-pdf.service.ts so that T013 passes (depends on T016 and T017):
   1. `findWithAppointments(id)`;
   2. `PDF-001` unless `trip.startDate <= date <= trip.endDate` (data-model.md "Validation rules");
   3. read `Clock.now()` once and `localAt(now, trip.timeZone)`;
