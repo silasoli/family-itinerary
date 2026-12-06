@@ -8,6 +8,10 @@
       {
         "include": "mailer/templates/**/*.ejs",
         "outDir": "dist"
+      },
+      {
+        "include": "pdf/fonts/**/*",
+        "outDir": "dist"
       }
     ],
     "watchAssets": true

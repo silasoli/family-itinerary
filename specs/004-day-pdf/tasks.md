@@ -36,7 +36,7 @@ A single NestJS project: `src/` and `tests/unit/` at the repository root, as in 
   - `fontkit`, at the major version `pdfkit` depends on, as a dev dependency, for the coverage test of T004;
   - `@types/pdfkit` as a dev dependency only if `pdfkit` ships no types.
   - Check that `require('pdfkit')` works in the CommonJS build (`npm run build`) and in ts-jest (a throwaway test, not committed). If `pdfkit` 0.21 is ESM only, pin the last version that loads, and record it in research.md R1 (plan, Open Items).
-- [ ] T002 Add DejaVu Sans to src/pdf/fonts/ (research R2):
+- [x] T002 Add DejaVu Sans to src/pdf/fonts/ (research R2):
   - ask the owner before downloading `dejavu-fonts-ttf@2.37.3`, then copy `DejaVuSans.ttf`, `DejaVuSans-Bold.ttf` and the font's license file into src/pdf/fonts/ (the license as `LICENSE`), without keeping the package as a dependency;
   - add `{ "include": "pdf/fonts/**/*", "outDir": "dist" }` to the `assets` of nest-cli.json;
   - check that `npm run build` puts the three files in dist/pdf/fonts/.
