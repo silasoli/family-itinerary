@@ -110,7 +110,7 @@ A single NestJS project: `src/` and `tests/unit/` at the repository root, as in 
   - a long day spans more than one page, and every title and every detail value of the content is drawn (FR-017);
   - SC-001: 10 appointments with every detail filled render in under 2 seconds and under 1 MB;
   - SC-006: 50 appointments at maximum length with emoji render, complete, in under 10 seconds.
-- [ ] T013 [P] [US1] Write tests in tests/unit/pdf/services/day-pdf.service.unit.spec.ts, with `TripsService.findWithAppointments` mocked, `Clock` fixed, `renderDayPdf` mocked with `jest.mock`, and `process.env.TZ` set to `Pacific/Kiritimati` for the suite and restored afterwards:
+- [x] T013 [P] [US1] Write tests in tests/unit/pdf/services/day-pdf.service.unit.spec.ts, with `TripsService.findWithAppointments` mocked, `Clock` fixed, `renderDayPdf` mocked with `jest.mock`, and `process.env.TZ` set to `Pacific/Kiritimati` for the suite and restored afterwards:
   - `find(id, date)` returns `{ fileName, buffer }`, the buffer from `renderDayPdf` and the content it gets equal to `dayPdfContent` for that day;
   - `TRIP-001` from `findWithAppointments` comes out as is, and `PDF-001` is not checked (FR-004, FR-020 order);
   - `2026-12-16` and `2027-01-04` give `PDF-001`, and the renderer is not called; `2026-12-17` and `2027-01-03` render (scenarios 8, 9);
