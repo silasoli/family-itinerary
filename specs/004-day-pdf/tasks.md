@@ -40,7 +40,7 @@ A single NestJS project: `src/` and `tests/unit/` at the repository root, as in 
   - ask the owner before downloading `dejavu-fonts-ttf@2.37.3`, then copy `DejaVuSans.ttf`, `DejaVuSans-Bold.ttf` and the font's license file into src/pdf/fonts/ (the license as `LICENSE`), without keeping the package as a dependency;
   - add `{ "include": "pdf/fonts/**/*", "outDir": "dist" }` to the `assets` of nest-cli.json;
   - check that `npm run build` puts the three files in dist/pdf/fonts/.
-- [ ] T003 Create an empty `PdfModule` in src/pdf/pdf.module.ts and add it to the `imports` of src/app.module.ts.
+- [x] T003 Create an empty `PdfModule` in src/pdf/pdf.module.ts and add it to the `imports` of src/app.module.ts.
 
 ---
 
