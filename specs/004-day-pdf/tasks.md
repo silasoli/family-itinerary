@@ -99,7 +99,7 @@ A single NestJS project: `src/` and `tests/unit/` at the repository root, as in 
   - **Printable** (FR-016): an emoji in a title, a place or the trip's name comes out as "□".
   - **No ids** (FR-018): no string of the content holds the trip's or an appointment's id, or `createdAt`/`updatedAt`.
   - **Zones** (SC-003): the content is the same with `process.env.TZ` set to `Pacific/Kiritimati` and to `Pacific/Pago_Pago`.
-- [ ] T012 [P] [US1] Write tests in tests/unit/pdf/day-pdf-renderer.unit.spec.ts for `renderDayPdf(content)` of src/pdf/day-pdf-renderer.ts, with the real pdfkit and fonts and spies on `PDFDocument.prototype.text`, `fontSize` and `addPage` that record what is drawn on which page and at which size (research R9):
+- [x] T012 [P] [US1] Write tests in tests/unit/pdf/day-pdf-renderer.unit.spec.ts for `renderDayPdf(content)` of src/pdf/day-pdf-renderer.ts, with the real pdfkit and fonts and spies on `PDFDocument.prototype.text`, `fontSize` and `addPage` that record what is drawn on which page and at which size (research R9):
   - the buffer starts with `%PDF-`;
   - page 1 draws the header fields and `generatedLine`; no later page draws any of them (FR-006, FR-012);
   - every page draws "Página N de M" with the right N and M, and nothing else on later pages besides appointment blocks (FR-012);
