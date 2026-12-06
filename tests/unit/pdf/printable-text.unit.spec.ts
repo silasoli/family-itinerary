@@ -32,7 +32,7 @@ describe('[UNIT] printable', () => {
   });
 
   it('composes a letter and a combining accent into one character (NFC)', () => {
-    expect(printable('Café na Barra')).toBe('Café na Barra');
+    expect(printable('Cafe\u0301 na Barra')).toBe('Café na Barra');
   });
 
   it('shows a tab as a space', () => {
@@ -42,8 +42,8 @@ describe('[UNIT] printable', () => {
   it.each([
     ['\\r\\n', '\r\n'],
     ['\\r', '\r'],
-    ['U+2028', ' '],
-    ['U+2029', ' '],
+    ['U+2028', '\u2028'],
+    ['U+2029', '\u2029'],
   ])('turns %s into a line break', (_name, separator) => {
     expect(printable(`Linha 1${separator}Linha 2`)).toBe('Linha 1\nLinha 2');
   });
@@ -55,13 +55,13 @@ describe('[UNIT] printable', () => {
   });
 
   it.each([
-    ['zero-width space', '​'],
-    ['zero-width non-joiner', '‌'],
-    ['zero-width joiner', '‍'],
-    ['word joiner', '⁠'],
-    ['byte order mark', '﻿'],
-    ['variation selector 1', '︀'],
-    ['variation selector 16', '️'],
+    ['zero-width space', '\u200B'],
+    ['zero-width non-joiner', '\u200C'],
+    ['zero-width joiner', '\u200D'],
+    ['word joiner', '\u2060'],
+    ['byte order mark', '\uFEFF'],
+    ['variation selector 1', '\uFE00'],
+    ['variation selector 16', '\uFE0F'],
     ['variation selector 17', '\u{E0100}'],
   ])('removes a lone %s without a mark', (_name, character) => {
     expect(printable(character)).toBe('');
