@@ -153,7 +153,7 @@ A single NestJS project: `src/` and `tests/unit/` at the repository root, as in 
 
 These tests may pass at once: User Story 2 is met by the design of User Story 1 (research R5, R6). A failure is a bug in that code, fixed in T022.
 
-- [ ] T021 [P] [US2] Add tests for User Story 2:
+- [x] T021 [P] [US2] Add tests for User Story 2:
   - **tests/unit/pdf/services/day-pdf.service.unit.spec.ts**:
     - two calls read the trip twice: nothing is cached between requests (scenarios 1, 2, FR-013);
     - when `findWithAppointments` returns a changed appointment on the second call, the second content shows it ("20:30 – 22:00", scenario 1) and an added appointment (scenario 2);

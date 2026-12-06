@@ -76,6 +76,16 @@ describe('[UNIT] DayPdfController', () => {
       expect(service.find).toHaveBeenCalledWith(TRIP_ID, '2026-12-20');
     });
 
+    it('calls the service at each request, and no answer may be kept (US2 scenarios 1 and 3)', async () => {
+      const first = await get().buffer(true).parse(binary).expect(200);
+      const second = await get().buffer(true).parse(binary).expect(200);
+
+      expect(service.find).toHaveBeenCalledTimes(2);
+      for (const response of [first, second]) {
+        expect(response.headers['cache-control']).toBe('no-store');
+      }
+    });
+
     describe('session (US1 scenario 12)', () => {
       it.each([
         ['no token', null],

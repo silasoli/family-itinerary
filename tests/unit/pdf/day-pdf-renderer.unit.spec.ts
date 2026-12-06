@@ -1,3 +1,4 @@
+import fs from 'fs';
 import PDFDocument from 'pdfkit';
 import {
   AppointmentBlock,
@@ -246,6 +247,19 @@ describe('[UNIT] renderDayPdf', () => {
         for (const text of blockTexts(block)) expect(texts).toContain(text);
       }
     });
+  });
+
+  it('never writes to the disk (US2 scenario 3, FR-013)', async () => {
+    const writes = [
+      jest.spyOn(fs, 'writeFile'),
+      jest.spyOn(fs, 'writeFileSync'),
+      jest.spyOn(fs, 'createWriteStream'),
+      jest.spyOn(fs.promises, 'writeFile'),
+    ];
+
+    await renderDayPdf(contentOf('2026-12-20', longDay(10)));
+
+    for (const write of writes) expect(write).not.toHaveBeenCalled();
   });
 
   it('renders 10 appointments with every detail in under 2 seconds and 1 MB (SC-001)', async () => {

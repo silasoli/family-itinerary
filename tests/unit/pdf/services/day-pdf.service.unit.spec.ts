@@ -7,6 +7,7 @@ import { DayPdfService } from '../../../../src/pdf/services/day-pdf.service';
 import { TRIP_ERRORS } from '../../../../src/trips/constants/trips.errors';
 import { TripsService } from '../../../../src/trips/services/trips.service';
 import {
+  appointment,
   exampleAppointments,
   exampleTrip,
   TRIP_ID,
@@ -26,7 +27,7 @@ const NOW = new Date('2026-12-15T13:00:00Z');
 describe('[UNIT] DayPdfService', () => {
   const originalZone = process.env.TZ;
   let service: DayPdfService;
-  let trips: jest.Mocked<Pick<TripsService, 'findWithAppointments'>>;
+  let trips: jest.Mocked<TripsService>;
   let clock: { now: jest.Mock<Date, []> };
 
   beforeAll(() => {
@@ -39,11 +40,17 @@ describe('[UNIT] DayPdfService', () => {
 
   beforeEach(async () => {
     trips = {
+      create: jest.fn(),
+      findAll: jest.fn(),
+      findOne: jest.fn(),
+      findItinerary: jest.fn(),
+      update: jest.fn(),
+      remove: jest.fn(),
       findWithAppointments: jest.fn().mockResolvedValue({
         trip: exampleTrip(),
         appointments: exampleAppointments(),
       }),
-    };
+    } as unknown as jest.Mocked<TripsService>;
     clock = { now: jest.fn(() => NOW) };
     render.mockResolvedValue(PDF);
 
@@ -124,5 +131,66 @@ describe('[UNIT] DayPdfService', () => {
     expect(render.mock.calls[0][0].generatedLine).toBe(
       'Gerado em 15/12/2026 às 10:00',
     );
+  });
+
+  describe('always the itinerary as it is now (User Story 2)', () => {
+    const timesOf = (call: number, title: string) =>
+      render.mock.calls[call][0].appointments.find(
+        (block) => block.title === title,
+      )?.times;
+
+    it('reads the trip again at each request, keeping nothing between them (scenarios 1 and 2, FR-013)', async () => {
+      const changed = exampleAppointments();
+      changed.find((each) => each.title === 'Jantar na Barra')!.startTime =
+        '20:30:00';
+      const added = appointment(
+        'Show no Rio Vermelho',
+        '2026-12-20T22:30',
+        '2026-12-20T23:30',
+      );
+      trips.findWithAppointments
+        .mockResolvedValueOnce({
+          trip: exampleTrip(),
+          appointments: exampleAppointments(),
+        })
+        .mockResolvedValueOnce({
+          trip: exampleTrip(),
+          appointments: [...changed, added],
+        });
+
+      await service.find(TRIP_ID, '2026-12-20');
+      await service.find(TRIP_ID, '2026-12-20');
+
+      expect(trips.findWithAppointments).toHaveBeenCalledTimes(2);
+      expect(timesOf(0, 'Jantar na Barra')).toBe('20:00 – 22:00');
+      expect(timesOf(1, 'Jantar na Barra')).toBe('20:30 – 22:00');
+      expect(timesOf(0, 'Show no Rio Vermelho')).toBeUndefined();
+      expect(timesOf(1, 'Show no Rio Vermelho')).toBe('22:30 – 23:30');
+    });
+
+    it('refuses with TRIP-001 a trip deleted after an earlier PDF (scenario 5)', async () => {
+      await service.find(TRIP_ID, '2026-12-20');
+      trips.findWithAppointments.mockRejectedValueOnce(TRIP_ERRORS.NOT_FOUND);
+
+      await expect(service.find(TRIP_ID, '2026-12-20')).rejects.toBe(
+        TRIP_ERRORS.NOT_FOUND,
+      );
+      expect(render).toHaveBeenCalledTimes(1);
+    });
+
+    it('only reads: no other method of the trips is called (scenario 4, FR-014)', async () => {
+      await service.find(TRIP_ID, '2026-12-20');
+
+      for (const method of [
+        'create',
+        'findAll',
+        'findOne',
+        'findItinerary',
+        'update',
+        'remove',
+      ] as const) {
+        expect(trips[method]).not.toHaveBeenCalled();
+      }
+    });
   });
 });
