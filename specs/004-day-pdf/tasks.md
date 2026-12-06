@@ -227,7 +227,7 @@ These tests may pass at once: User Story 2 is met by the design of User Story 1 
     - a dinner ending at 2026-12-21T00:30, whose `end.date` is "21/12";
   - a title of emoji only shows its type's label, and a detail of emoji only is left out;
   - `emptyLine` on 2026-12-18.
-- [ ] T032 [P] [US3] Rewrite the renderer tests in tests/unit/pdf/day-pdf-renderer.unit.spec.ts (US3 scenarios 1 to 3, 10 and 11; US1 scenario 5; FR-021 to FR-026; data-model.md "Layout constants"), with spies on `text`, `fontSize`, `fillColor`, `rect`, `moveTo` and `switchToPage`:
+- [x] T032 [P] [US3] Rewrite the renderer tests in tests/unit/pdf/day-pdf-renderer.unit.spec.ts (US3 scenarios 1 to 3, 10 and 11; US1 scenario 5; FR-021 to FR-026; data-model.md "Layout constants"), with spies on `text`, `fontSize`, `fillColor`, `rect`, `moveTo` and `switchToPage`:
   - the header's texts, in order, at their sizes, on page 1 only;
   - the band on page 1 only, its background and bar before its text;
   - the times at the left margin, and the type, title and details at the content's `x`;
