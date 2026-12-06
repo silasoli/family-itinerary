@@ -69,7 +69,7 @@ A single NestJS project: `src/` and `tests/unit/` at the repository root, as in 
 - [x] T006 [P] Implement src/pdf/printable-text.ts so that T004 passes: `printable(text)` and the `SUPPORTED_CODE_POINTS` ranges of research R3, trimmed to what the font covers. A comment says why the clusters, not the code points, are replaced.
 - [x] T007 [P] Implement `findWithAppointments` in src/trips/services/trips.service.ts, make `findItinerary` use it, and export `TripsService` from src/trips/trips.module.ts, so that T005 passes. A comment says why the read is `REPEATABLE READ` (FR-013).
 - [x] T008 [P] Create the catalog src/pdf/constants/pdf.errors.ts: `PDF_ERRORS.DAY_NOT_IN_TRIP`, a `BadRequestException` with id `PDF-001` and the message of contracts/errors.md.
-- [ ] T009 Create `DayPdfService` in src/pdf/services/day-pdf.service.ts and `DayPdfController` in src/pdf/controllers/day-pdf.controller.ts, with no routes yet (depends on T003 and T007):
+- [x] T009 Create `DayPdfService` in src/pdf/services/day-pdf.service.ts and `DayPdfController` in src/pdf/controllers/day-pdf.controller.ts, with no routes yet (depends on T003 and T007):
   - **Service**: injects `TripsService` and `Clock`.
   - **Controller**: `@Controller('trips')`, `@UseGuards(AuthJwtGuard)`, `@ApiTags('Trips')`, `@ApiBearerAuth()` and `@ApiUnauthorizedResponse`.
   - **Module**: in src/pdf/pdf.module.ts, `TripsModule` in `imports`, the controller, and `DayPdfService` and `Clock` as providers.
