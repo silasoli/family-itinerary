@@ -89,7 +89,7 @@ A single NestJS project: `src/` and `tests/unit/` at the repository root, as in 
 
 ### Tests for User Story 1 (write first, see them fail)
 
-- [ ] T011 [P] [US1] Write tests in tests/unit/pdf/day-pdf-content.unit.spec.ts for `dayPdfContent(trip, appointments, date, generatedAt)` of src/pdf/day-pdf-content.ts, with the T010 fixtures. Each expectation is the exact string of data-model.md:
+- [x] T011 [P] [US1] Write tests in tests/unit/pdf/day-pdf-content.unit.spec.ts for `dayPdfContent(trip, appointments, date, generatedAt)` of src/pdf/day-pdf-content.ts, with the T010 fixtures. Each expectation is the exact string of data-model.md:
   - **Header** (scenario 1): `DayPdfContent.tripName`, `.destination`, `.dayLine` "domingo, 20 de dezembro de 2026", `.positionLine` "Dia 4 de 18", `.zoneLine` with `America/Bahia`, `.documentTitle`; every weekday from 2026-12-20 to 2026-12-26 and every month name; "Dia 1 de 18" on 2026-12-17 and "Dia 18 de 18" on 2027-01-03 (scenario 8); "Dia 1 de 1" for a one-day trip.
   - **Generation** (scenario 5): `DayPdfContent.generatedLine` "Gerado em 15/12/2026 às 10:00" from `2026-12-15T10:00`.
   - **Appointments** (scenarios 2, 3, 6): `DayPdfContent.appointments` holds Pousada, Passeio, Almoço, Jantar in that order, the same as `appointmentsOn` for that date, and not "Praia do Forte"; on 2026-12-18 only the lodging; overlapping appointments of the trip all listed.
