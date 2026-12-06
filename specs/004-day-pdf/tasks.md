@@ -57,7 +57,7 @@ A single NestJS project: `src/` and `tests/unit/` at the repository root, as in 
   - the text around a replaced character is kept as typed;
   - notes keep their line breaks;
   - a second `describe` opens src/pdf/fonts/DejaVuSans.ttf and DejaVuSans-Bold.ttf with `fontkit` and checks that both have a glyph for every code point of `SUPPORTED_CODE_POINTS`, "□" (U+25A1) included.
-- [ ] T005 [P] Add tests to tests/unit/trips/services/trips.service.unit.spec.ts for `TripsService.findWithAppointments(id)` (research R6, FR-013, data-model.md "Read consistency"), with the mocked data source of tests/unit/appointments/helpers/mock-data-source.ts:
+- [x] T005 [P] Add tests to tests/unit/trips/services/trips.service.unit.spec.ts for `TripsService.findWithAppointments(id)` (research R6, FR-013, data-model.md "Read consistency"), with the mocked data source of tests/unit/appointments/helpers/mock-data-source.ts:
   - it opens one transaction with isolation `REPEATABLE READ`, and reads the trip and then `AppointmentsService.findByTrip(id, manager)` through that transaction's manager;
   - it returns `{ trip, appointments }`;
   - a malformed id gives `TRIP-001` with no query; an unknown id, or a trip deleted before the read, gives `TRIP-001`;
