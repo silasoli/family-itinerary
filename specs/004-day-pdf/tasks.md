@@ -172,7 +172,7 @@ These tests may pass at once: User Story 2 is met by the design of User Story 1 
 
 ## Phase 5: Polish & Cross-Cutting Concerns
 
-- [ ] T023 [P] Update CLAUDE.md:
+- [x] T023 [P] Update CLAUDE.md:
   - **Pitfall**: the PDF fonts reach `dist` only through the `nest-cli.json` assets glob (`pdf/fonts/**/*`), like the email templates. A font anywhere else won't ship.
   - **Decision**: the day's PDF is built with pdfkit and DejaVu Sans, inside the request and never stored. Every family text goes through `printable`, and a character outside the supported set becomes one "□".
 - [ ] T024 [P] Update README.md:
