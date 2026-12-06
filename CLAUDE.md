@@ -110,10 +110,20 @@ npm run migration:run
 - Today (`GET /today`) reads the clock once per request, through the `Clock`
   provider, and each trip's zone decides its date and current time. Tests
   replace `Clock` and set `process.env.TZ` far from UTC.
-- Implementing a feature (Spec Kit `/speckit-implement` or otherwise): write
-  the tests from the spec before the code, implement until they pass, then
-  have the `reviewer` subagent compare the diff with the feature's `spec.md`
-  and CLAUDE.md, fix what it reports and show its report.
+- Implementing a feature: `/next-task` replaces Spec Kit's
+  `/speckit-implement`. Each run does one task of `tasks.md`: tests from the
+  spec before the code, implementation until they pass, and one commit. Once
+  every task is done, have the `reviewer` subagent compare the diff with the
+  feature's `spec.md` and CLAUDE.md, fix what it reports and show its report.
+
+# Working style
+
+- Every step ends with a summary of at most 10 lines and one question.
+  Details live in the files (spec, plan, tasks), not in the chat.
+- Decisions are asked one at a time with AskUserQuestion, each with a
+  recommended option and a one-line reason. Never ask what you can find in
+  the code.
+- Never run more than one task or one phase without the user's ok.
 
 # Git
 
