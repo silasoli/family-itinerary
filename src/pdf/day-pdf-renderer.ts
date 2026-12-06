@@ -1,7 +1,14 @@
 import { join } from 'path';
 import PDFDocument from 'pdfkit';
+import { AppointmentType } from '../appointments/constants/appointment-types';
 import { TEXTS } from './constants/labels';
-import { DayItem, DayPdfContent, PdfDetail, TimeMark } from './day-pdf-content';
+import { COLORS, FONT_SIZES, MEASURES, TYPE_COLORS } from './constants/layout';
+import {
+  DayItem,
+  DayPdfContent,
+  LodgingBand,
+  PdfDetail,
+} from './day-pdf-content';
 
 // The fonts ship next to the compiled file through the nest-cli.json assets,
 // as the mail templates do.
@@ -10,125 +17,298 @@ const FONTS = {
   bold: join(__dirname, 'fonts', 'DejaVuSans-Bold.ttf'),
 };
 
-// None under 10 points, so the page stays readable on a phone (FR-019).
-export const FONT_SIZES = {
-  tripName: 18,
-  header: 12,
-  title: 13,
-  typeAndTimes: 11,
-  label: 10,
-  value: 11,
-  pageNumber: 10,
-} as const;
-
-// A4 portrait, with room for the page number below the content.
-const MARGINS = { top: 48, left: 48, right: 48, bottom: 64 };
-const PAGE_NUMBER_FROM_BOTTOM = 40;
-
 type Doc = PDFKit.PDFDocument;
+
+interface Style {
+  font: keyof typeof FONTS;
+  size: number;
+  color: string;
+}
+
+const STYLES = {
+  dayLine: { font: 'bold', size: FONT_SIZES.dayLine, color: COLORS.text },
+  positionLine: {
+    font: 'bold',
+    size: FONT_SIZES.positionLine,
+    color: COLORS.text,
+  },
+  tripLine: { font: 'regular', size: FONT_SIZES.tripLine, color: COLORS.text },
+  smallPrint: {
+    font: 'regular',
+    size: FONT_SIZES.smallPrint,
+    color: COLORS.smallPrint,
+  },
+  bandHeading: {
+    font: 'regular',
+    size: FONT_SIZES.bandHeading,
+    color: COLORS.text,
+  },
+  bandTitle: { font: 'bold', size: FONT_SIZES.bandTitle, color: COLORS.text },
+  time: { font: 'bold', size: FONT_SIZES.time, color: COLORS.text },
+  otherDate: {
+    font: 'regular',
+    size: FONT_SIZES.otherDate,
+    color: COLORS.text,
+  },
+  title: { font: 'bold', size: FONT_SIZES.title, color: COLORS.text },
+  label: { font: 'bold', size: FONT_SIZES.body, color: COLORS.text },
+  body: { font: 'regular', size: FONT_SIZES.body, color: COLORS.text },
+} satisfies Record<string, Style>;
+
+const typeStyle = (type: AppointmentType): Style => ({
+  font: 'bold',
+  size: FONT_SIZES.typeLabel,
+  color: TYPE_COLORS[type],
+});
+
+interface Columns {
+  left: number;
+  right: number;
+  barX: number;
+  contentX: number;
+  contentWidth: number;
+}
+
+function columnsOf(doc: Doc): Columns {
+  const { margins, timeColumnWidth, columnGap, barWidth } = MEASURES;
+  const right = doc.page.width - margins.right;
+  const barX = margins.left + timeColumnWidth + columnGap;
+  const contentX = barX + barWidth + columnGap;
+  return {
+    left: margins.left,
+    right,
+    barX,
+    contentX,
+    contentWidth: right - contentX,
+  };
+}
+
+// A block's bar on one page. The bars are filled once every page exists,
+// since a block's end, and so its bar's, is known only after its text.
+interface BarSegment {
+  page: number;
+  top: number;
+  bottom: number;
+  color: string;
+}
 
 function write(
   doc: Doc,
-  font: keyof typeof FONTS,
-  size: number,
+  style: Style,
   text: string,
-  options: PDFKit.Mixins.TextOptions = {},
+  x: number,
+  options: PDFKit.Mixins.TextOptions,
+  y = doc.y,
 ): void {
-  doc.font(font).fontSize(size).text(text, options);
+  doc
+    .font(style.font)
+    .fontSize(style.size)
+    .fillColor(style.color)
+    .text(text, x, y, options);
 }
 
-function lineHeight(doc: Doc, font: keyof typeof FONTS, size: number): number {
-  return doc.font(font).fontSize(size).currentLineHeight(true);
+function heightOf(doc: Doc, style: Style, text: string, width: number): number {
+  return doc
+    .font(style.font)
+    .fontSize(style.size)
+    .heightOfString(text, { width });
 }
 
-function drawHeader(doc: Doc, content: DayPdfContent): void {
-  write(doc, 'bold', FONT_SIZES.tripName, content.tripLine);
-  for (const line of [
-    content.dayLine,
-    content.positionLine,
-    content.zoneLine,
-    content.generatedLine,
-  ]) {
-    write(doc, 'regular', FONT_SIZES.header, line);
-  }
-  doc.moveDown();
-}
+// Measured all in bold, wider than the value's regular letters, so the
+// measure never falls short.
+const detailHeight = (doc: Doc, detail: PdfDetail, width: number) =>
+  heightOf(doc, STYLES.label, `${detail.label}: ${detail.value}`, width);
 
-// A title is never left alone at the bottom of a page: an appointment starts
-// on a new page unless its first three lines fit.
-function keepStartTogether(doc: Doc): void {
-  const needed =
-    lineHeight(doc, 'regular', FONT_SIZES.typeAndTimes) +
-    lineHeight(doc, 'bold', FONT_SIZES.title) +
-    lineHeight(doc, 'regular', FONT_SIZES.value);
-  if (doc.y + needed > doc.page.height - doc.page.margins.bottom) {
-    doc.addPage();
-  }
-}
-
-function drawDetails(doc: Doc, details: PdfDetail[]): void {
+function drawDetails(
+  doc: Doc,
+  details: PdfDetail[],
+  x: number,
+  width: number,
+): void {
   for (const detail of details) {
-    write(doc, 'bold', FONT_SIZES.label, `${detail.label}: `, {
+    write(doc, STYLES.label, `${detail.label}: `, x, {
+      width,
       continued: true,
     });
-    write(
-      doc,
-      'regular',
-      FONT_SIZES.value,
-      detail.value,
-      detail.href ? { link: detail.href } : {},
-    );
+    // The value continues the label's line, so it takes no position.
+    doc
+      .font(STYLES.body.font)
+      .text(detail.value, detail.href ? { link: detail.href } : {});
   }
 }
 
-const clockOf = (mark: TimeMark): string =>
-  mark.date ? `${mark.date} ${mark.time}` : mark.time;
+const currentPage = (doc: Doc): number => {
+  const { start, count } = doc.bufferedPageRange();
+  return start + count - 1;
+};
 
-function drawBand(doc: Doc, content: DayPdfContent): void {
-  if (!content.band) return;
-  write(doc, 'regular', FONT_SIZES.header, content.band.heading);
-  for (const stay of content.band.stays) {
-    write(doc, 'bold', FONT_SIZES.title, stay.title);
-    drawDetails(doc, stay.details);
-  }
-  doc.moveDown();
+function drawHeader(doc: Doc, content: DayPdfContent, columns: Columns) {
+  const width = columns.right - columns.left;
+  write(doc, STYLES.dayLine, content.dayLine, columns.left, { width });
+  write(doc, STYLES.positionLine, content.positionLine, columns.left, {
+    width,
+  });
+  write(doc, STYLES.tripLine, content.tripLine, columns.left, { width });
+  write(doc, STYLES.smallPrint, content.zoneLine, columns.left, { width });
+  write(doc, STYLES.smallPrint, content.generatedLine, columns.left, {
+    width,
+  });
+  doc.y += MEASURES.sectionSpace;
 }
 
-function drawBlock(doc: Doc, item: DayItem): void {
-  keepStartTogether(doc);
-  const times = item.end
-    ? `${clockOf(item.start)} – ${clockOf(item.end)}`
-    : clockOf(item.start);
+// The background is filled first and the text written over it, so the band
+// is measured before anything is drawn.
+function drawBand(doc: Doc, band: LodgingBand, columns: Columns): void {
+  const { bandPadding, barWidth, sectionSpace } = MEASURES;
+  const x = columns.left + barWidth + bandPadding;
+  const width = columns.right - bandPadding - x;
+
+  let height =
+    2 * bandPadding + heightOf(doc, STYLES.bandHeading, band.heading, width);
+  for (const stay of band.stays) {
+    height += heightOf(doc, STYLES.bandTitle, stay.title, width);
+    for (const detail of stay.details)
+      height += detailHeight(doc, detail, width);
+  }
+
+  const top = doc.y;
+  doc
+    .rect(columns.left, top, columns.right - columns.left, height)
+    .fill(COLORS.bandBackground);
+  doc.rect(columns.left, top, barWidth, height).fill(TYPE_COLORS.lodging);
+
+  write(doc, STYLES.bandHeading, band.heading, x, { width }, top + bandPadding);
+  for (const stay of band.stays) {
+    write(doc, STYLES.bandTitle, stay.title, x, { width });
+    drawDetails(doc, stay.details, x, width);
+  }
+  doc.y = top + height + sectionSpace;
+}
+
+function timeColumnHeight(doc: Doc, item: DayItem): number {
+  let height = 0;
+  for (const mark of [item.start, item.end]) {
+    if (!mark) continue;
+    if (mark.date)
+      height += heightOf(
+        doc,
+        STYLES.otherDate,
+        mark.date,
+        MEASURES.timeColumnWidth,
+      );
+    height += heightOf(doc, STYLES.time, mark.time, MEASURES.timeColumnWidth);
+  }
+  return height;
+}
+
+// What must fit for a block to start on the current page: its times, type,
+// title and first detail (FR-026).
+function startHeight(doc: Doc, item: DayItem, columns: Columns): number {
+  const width = columns.contentWidth;
+  const [first] = item.details;
+  const content =
+    heightOf(doc, typeStyle(item.type), item.typeLabel, width) +
+    heightOf(doc, STYLES.title, item.title, width) +
+    (first ? detailHeight(doc, first, width) : 0);
+  return Math.max(content, timeColumnHeight(doc, item));
+}
+
+function drawBlock(
+  doc: Doc,
+  item: DayItem,
+  columns: Columns,
+  bars: BarSegment[],
+): void {
+  const { margins, timeColumnWidth } = MEASURES;
+  const limit = doc.page.maxY();
+  // At the top of a page, a start taller than the page has nowhere better
+  // to go.
+  if (doc.y > margins.top && doc.y + startHeight(doc, item, columns) > limit) {
+    doc.addPage();
+  }
+
+  const top = doc.y;
+  const firstPage = currentPage(doc);
+  for (const mark of [item.start, item.end]) {
+    if (!mark) continue;
+    if (mark.date)
+      write(doc, STYLES.otherDate, mark.date, margins.left, {
+        width: timeColumnWidth,
+      });
+    write(doc, STYLES.time, mark.time, margins.left, {
+      width: timeColumnWidth,
+    });
+  }
+  const timesBottom = doc.y;
+
+  const width = columns.contentWidth;
   write(
     doc,
-    'regular',
-    FONT_SIZES.typeAndTimes,
-    `${item.typeLabel} · ${times}`,
+    typeStyle(item.type),
+    item.typeLabel,
+    columns.contentX,
+    { width },
+    top,
   );
-  write(doc, 'bold', FONT_SIZES.title, item.title);
-  drawDetails(doc, item.details);
-  doc.moveDown();
+  write(doc, STYLES.title, item.title, columns.contentX, { width });
+  drawDetails(doc, item.details, columns.contentX, width);
+
+  // pdfkit continues a long text on a new page at the same x, so only the
+  // content can reach later pages; the times stay on the first.
+  const lastPage = currentPage(doc);
+  if (lastPage === firstPage) doc.y = Math.max(doc.y, timesBottom);
+  for (let page = firstPage; page <= lastPage; page++) {
+    bars.push({
+      page,
+      top: page === firstPage ? top : margins.top,
+      bottom: page === lastPage ? doc.y : limit,
+      color: TYPE_COLORS[item.type],
+    });
+  }
 }
 
-function drawPageNumbers(doc: Doc): void {
+function drawSeparator(doc: Doc, columns: Columns): void {
+  const { separatorSpace, separatorWidth } = MEASURES;
+  doc.y += separatorSpace;
+  // Below the content area the next block starts a new page anyway, and the
+  // line would run into the page number's margin.
+  if (doc.y <= doc.page.maxY()) {
+    doc
+      .save()
+      .moveTo(columns.left, doc.y)
+      .lineTo(columns.right, doc.y)
+      .lineWidth(separatorWidth)
+      .strokeColor(COLORS.separator)
+      .stroke()
+      .restore();
+  }
+  doc.y += separatorWidth + separatorSpace;
+}
+
+function finishPages(doc: Doc, bars: BarSegment[], columns: Columns): void {
   const { start, count } = doc.bufferedPageRange();
   for (let index = 0; index < count; index++) {
-    doc.switchToPage(start + index);
+    const page = start + index;
+    doc.switchToPage(page);
+    for (const bar of bars.filter((each) => each.page === page)) {
+      doc
+        .rect(columns.barX, bar.top, MEASURES.barWidth, bar.bottom - bar.top)
+        .fill(bar.color);
+    }
     // pdfkit starts a new page for text below the bottom margin, and the
     // number sits inside it. At 0 the number stays on its own page.
     doc.page.margins.bottom = 0;
-    doc.x = MARGINS.left;
-    doc.y = doc.page.height - PAGE_NUMBER_FROM_BOTTOM;
     write(
       doc,
-      'regular',
-      FONT_SIZES.pageNumber,
+      STYLES.smallPrint,
       TEXTS.pageNumber(index + 1, count),
+      columns.left,
       {
         lineBreak: false,
         align: 'center',
-        width: doc.page.width - MARGINS.left - MARGINS.right,
+        width: columns.right - columns.left,
       },
+      doc.page.height - MEASURES.pageNumberFromBottom,
     );
   }
 }
@@ -140,7 +320,7 @@ export function renderDayPdf(content: DayPdfContent): Promise<Buffer> {
     const doc = new PDFDocument({
       size: 'A4',
       layout: 'portrait',
-      margins: MARGINS,
+      margins: MEASURES.margins,
       bufferPages: true,
       lang: 'pt-BR',
       font: FONTS.regular,
@@ -155,13 +335,21 @@ export function renderDayPdf(content: DayPdfContent): Promise<Buffer> {
     doc.on('error', reject);
 
     try {
-      drawHeader(doc, content);
-      drawBand(doc, content);
+      const columns = columnsOf(doc);
+      const bars: BarSegment[] = [];
+
+      drawHeader(doc, content, columns);
+      if (content.band) drawBand(doc, content.band, columns);
       if (content.emptyLine) {
-        write(doc, 'regular', FONT_SIZES.value, content.emptyLine);
+        write(doc, STYLES.body, content.emptyLine, columns.left, {
+          width: columns.right - columns.left,
+        });
       }
-      for (const item of content.items) drawBlock(doc, item);
-      drawPageNumbers(doc);
+      content.items.forEach((item, index) => {
+        if (index > 0) drawSeparator(doc, columns);
+        drawBlock(doc, item, columns, bars);
+      });
+      finishPages(doc, bars, columns);
       doc.end();
     } catch (error) {
       reject(error instanceof Error ? error : new Error(String(error)));
