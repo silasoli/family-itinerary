@@ -52,7 +52,7 @@ A single NestJS project: `src/` and `tests/unit/` at the repository root, as in 
 
 ### Tests first
 
-- [ ] T004 [P] Write tests in tests/unit/pdf/printable-text.unit.spec.ts for `printable(text)` and `SUPPORTED_CODE_POINTS` of src/pdf/printable-text.ts (research R3, FR-016):
+- [x] T004 [P] Write tests in tests/unit/pdf/printable-text.unit.spec.ts for `printable(text)` and `SUPPORTED_CODE_POINTS` of src/pdf/printable-text.ts (research R3, FR-016):
   - every row of the data-model.md "Printable text" table: letters and symbols kept ("ç", "ã", "º", "ª", "–", "“", "…", "→", "R$", "$", "€", "£", "¥"), NFC ("e" plus U+0301 gives "é"), a tab as a space, `\r\n`, `\r`, U+2028 and U+2029 as `\n`, a lone zero-width space, joiner, non-joiner, U+2060, U+FEFF or variation selector removed, and "🏖️", "❤️", "👍🏽", "🇧🇷" and "👨‍👩‍👧" as one "□" each;
   - the text around a replaced character is kept as typed;
   - notes keep their line breaks;
