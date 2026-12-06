@@ -164,7 +164,7 @@ These tests may pass at once: User Story 2 is met by the design of User Story 1 
 
 ### Implementation for User Story 2
 
-- [ ] T022 [US2] Fix in src/pdf/ whatever T021 shows, if anything. If T021 passed at once, mark this task done with no code change and say so in its report.
+- [x] T022 [US2] Fix in src/pdf/ whatever T021 shows, if anything. If T021 passed at once, mark this task done with no code change and say so in its report.
 
 **Checkpoint**: both stories pass. The feature is complete.
 
