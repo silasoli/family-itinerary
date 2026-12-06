@@ -1,5 +1,3 @@
-const REPLACEMENT = '□';
-
 // Inclusive ranges of the code points the PDF draws as typed. Each one has a
 // glyph in both DejaVu Sans files (checked by a unit test against the fonts).
 // Currency signs newer than the font's release are left out on purpose.
@@ -20,7 +18,8 @@ export const SUPPORTED_CODE_POINTS: ReadonlyArray<readonly [number, number]> = [
 
 // Code points that draw nothing: zero-width characters, variation selectors
 // and the bidirectional marks a phone pastes around a number. Each one is
-// dropped, never shown as a "□".
+// dropped before a cluster is checked, so a heart with a variation selector
+// is judged by the heart alone.
 const IGNORABLE = /\p{Default_Ignorable_Code_Point}/gu;
 
 const graphemes = new Intl.Segmenter('pt-BR', { granularity: 'grapheme' });
@@ -31,24 +30,46 @@ function isSupported(codePoint: number): boolean {
   );
 }
 
-export function printable(text: string): string {
-  const normalized = text
-    .normalize('NFC')
-    .replace(/\r\n?|[\u2028\u2029]/g, '\n')
-    .replace(/\t/g, ' ');
-
-  // A reader sees a family emoji, a flag or a thumbs-up with a skin tone as
-  // one character, though each is several code points. Replacing whole
-  // grapheme clusters gives one "□" for each, as FR-016 asks.
+// A reader sees a family emoji, a flag or a thumbs-up with a skin tone as one
+// character, though each is several code points, so whole grapheme clusters
+// are kept or left out. The spaces around a run of clusters left out become
+// one space between two words, and none at the start or end of a line, so an
+// emoji between two words leaves one space (FR-016). Spaces elsewhere stay as
+// typed.
+function printableLine(line: string): string {
   let result = '';
-  for (const { segment } of graphemes.segment(normalized)) {
+  let spaces = '';
+  let leftOut = false;
+  for (const { segment } of graphemes.segment(line)) {
     const kept = segment.replace(IGNORABLE, '');
     if (kept === '') continue;
-
+    if (kept === ' ') {
+      spaces += kept;
+      continue;
+    }
     const drawable = [...kept].every((character) =>
       isSupported(character.codePointAt(0)!),
     );
-    result += drawable ? kept : REPLACEMENT;
+    if (!drawable) {
+      leftOut = true;
+      continue;
+    }
+
+    if (!leftOut) result += spaces;
+    else if (result !== '' && spaces !== '') result += ' ';
+    result += kept;
+    spaces = '';
+    leftOut = false;
   }
-  return result;
+  return leftOut ? result : result + spaces;
+}
+
+export function printable(text: string): string {
+  return text
+    .normalize('NFC')
+    .replace(/\r\n?|[\u2028\u2029]/g, '\n')
+    .replace(/\t/g, ' ')
+    .split('\n')
+    .map(printableLine)
+    .join('\n');
 }
