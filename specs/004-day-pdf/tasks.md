@@ -31,7 +31,7 @@ A single NestJS project: `src/` and `tests/unit/` at the repository root, as in 
 
 **Purpose**: the dependency, the fonts and the empty module, so that later tasks have something to build on.
 
-- [ ] T001 Add the dependencies to package.json and package-lock.json (research R1, R10):
+- [x] T001 Add the dependencies to package.json and package-lock.json (research R1, R10):
   - `pdfkit` 0.21 as a dependency;
   - `fontkit`, at the major version `pdfkit` depends on, as a dev dependency, for the coverage test of T004;
   - `@types/pdfkit` as a dev dependency only if `pdfkit` ships no types.

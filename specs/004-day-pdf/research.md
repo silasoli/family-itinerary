@@ -6,7 +6,8 @@ Phase 0 of the plan for [spec.md](./spec.md). Each decision was checked against 
 
 **Decision**:
 
-- `pdfkit` 0.21 (MIT, last release November 2026) as a runtime dependency. Its types come with the package if it ships them, else from `@types/pdfkit` as a dev dependency.
+- `pdfkit` 0.20 (`^0.20.2`, MIT) as a runtime dependency, with `@types/pdfkit` 0.17 as a dev dependency, since pdfkit ships no types.
+- **Why not 0.21**: pdfkit 0.21 (November 2026) moved to `fontkit` 3, which is ESM only. Node 22 loads it through `require`, but Jest's CommonJS runtime cannot, so no unit test could load pdfkit. 0.20.2, the last release before it, uses `fontkit` 2, which has a CommonJS build. Checked at install (T001): `require('pdfkit')` writes a PDF in Node, in Jest, and the build passes. Moving to 0.21 means running Jest with ESM support first.
 - It is pure JavaScript, with no native binary, no browser and no external service, so the PDF is made within the API's own request (FR-015, Principles II and VII).
 - It gives what the spec needs without layout code of our own:
   - line wrapping (UAX #14 through `linebreak`), splitting a word longer than the line, such as a link with no spaces (FR-008);

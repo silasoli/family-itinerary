@@ -28,8 +28,8 @@ Decisions and the alternatives rejected are in [research.md](./research.md).
 - NestJS 11 (`@nestjs/common`, `@nestjs/core`, `@nestjs/passport` with `passport-jwt`, `@nestjs/swagger`, `@nestjs/typeorm`);
 - TypeORM 0.3.31 with `pg`;
 - `class-validator` 0.14.4 and `class-transformer` 0.5;
-- **new**: `pdfkit` 0.21 (MIT), which brings `fontkit` and `linebreak`;
-- **new, dev only**: `fontkit` (the font coverage test, R3), and `@types/pdfkit` if `pdfkit` does not ship its types;
+- **new**: `pdfkit` 0.20 (MIT), which brings `fontkit` 2 and `linebreak`. Not 0.21, whose `fontkit` 3 is ESM only and does not load in Jest (research R1);
+- **new, dev only**: `fontkit` 2 (the font coverage test, R3), and `@types/pdfkit` 0.17, since `pdfkit` ships no types;
 - **new asset**: DejaVu Sans 2.37.3, regular and bold, with its license, in `src/pdf/fonts/` (R2).
 
 **Storage**: Postgres, 16 locally through `docker-compose.yml`, Neon in production. No table, column, index or constraint changes, and there is no migration. The PDF is never written to the database or the disk.
@@ -191,7 +191,7 @@ Two points are worth the owner's eye:
 
 ## Open Items
 
-- **pdfkit's module format**: confirm at install that `pdfkit` 0.21 loads through `require` in the CommonJS build and in ts-jest. If it is ESM only, pin the last version that loads, and record it in research R1.
+- **pdfkit's module format**: settled in T001. 0.21 does not load in Jest (its `fontkit` 3 is ESM only), so `pdfkit` is pinned to 0.20 (research R1). Moving to 0.21 later means running Jest with ESM support first.
 - **Obtaining the fonts**: the implementation task downloads `dejavu-fonts-ttf@2.37.3` once, with the owner's ok, to copy the two TTF files and the license.
 - **The app's side**: the APK must download the binary answer and hand it to the phone's viewer or share sheet. The API answers with the file and its name; nothing else is needed from it.
 - **Validate on Vercel**: the fonts and pdfkit are checked locally only (`dist/pdf/fonts`, the quickstart), with no production check before the MVP is ready. The first production deploy, before 2026-12-13, is the first run on the serverless runtime.
