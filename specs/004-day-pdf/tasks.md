@@ -115,7 +115,7 @@ A single NestJS project: `src/` and `tests/unit/` at the repository root, as in 
   - `TRIP-001` from `findWithAppointments` comes out as is, and `PDF-001` is not checked (FR-004, FR-020 order);
   - `2026-12-16` and `2027-01-04` give `PDF-001`, and the renderer is not called; `2026-12-17` and `2027-01-03` render (scenarios 8, 9);
   - `Clock.now` is called once per call; `2026-12-15T13:00:00Z` gives the generation moment `2026-12-15T10:00` in `America/Bahia` (FR-012, SC-003).
-- [ ] T014 [P] [US1] Write `GET /trips/:id/pdf` tests in tests/unit/pdf/controllers/day-pdf.controller.unit.spec.ts with the T010 app:
+- [x] T014 [P] [US1] Write `GET /trips/:id/pdf` tests in tests/unit/pdf/controllers/day-pdf.controller.unit.spec.ts with the T010 app:
   - **Success** (contracts/day-pdf-api.md): `200`, `Content-Type: application/pdf`, `Content-Disposition: attachment; filename="roteiro-salvador-2026-12-20.pdf"`, `Cache-Control: no-store`, `Content-Length`, and a body equal to the service's buffer;
   - **Session** (scenario 12): no token, or an expired or wrongly signed one, gives `401 AUTH-003`, and the service is not called;
   - **Query** (scenario 11, data-model.md `DayPdfQuery.date`): no `date`, `date=`, `date=%20%20`, `20/12/2026`, `2026-12-20T10:00`, `2027-02-30`, `1999-12-31`, `2100-01-01`, and `formato=a4` each give `400 VAL-001` with the message of contracts/errors.md, all problems in one refusal, and the service is not called; `?date=2026-12-19&date=2026-12-20` passes `2026-12-20` to the service;
