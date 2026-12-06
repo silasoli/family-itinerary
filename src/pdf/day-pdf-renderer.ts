@@ -1,7 +1,7 @@
 import { join } from 'path';
 import PDFDocument from 'pdfkit';
 import { TEXTS } from './constants/labels';
-import { AppointmentBlock, DayPdfContent } from './day-pdf-content';
+import { DayItem, DayPdfContent, PdfDetail, TimeMark } from './day-pdf-content';
 
 // The fonts ship next to the compiled file through the nest-cli.json assets,
 // as the mail templates do.
@@ -42,9 +42,8 @@ function lineHeight(doc: Doc, font: keyof typeof FONTS, size: number): number {
 }
 
 function drawHeader(doc: Doc, content: DayPdfContent): void {
-  write(doc, 'bold', FONT_SIZES.tripName, content.tripName);
+  write(doc, 'bold', FONT_SIZES.tripName, content.tripLine);
   for (const line of [
-    content.destination,
     content.dayLine,
     content.positionLine,
     content.zoneLine,
@@ -67,16 +66,8 @@ function keepStartTogether(doc: Doc): void {
   }
 }
 
-function drawBlock(doc: Doc, block: AppointmentBlock): void {
-  keepStartTogether(doc);
-  write(
-    doc,
-    'regular',
-    FONT_SIZES.typeAndTimes,
-    `${block.type} · ${block.times}`,
-  );
-  write(doc, 'bold', FONT_SIZES.title, block.title);
-  for (const detail of block.details) {
+function drawDetails(doc: Doc, details: PdfDetail[]): void {
+  for (const detail of details) {
     write(doc, 'bold', FONT_SIZES.label, `${detail.label}: `, {
       continued: true,
     });
@@ -88,6 +79,34 @@ function drawBlock(doc: Doc, block: AppointmentBlock): void {
       detail.href ? { link: detail.href } : {},
     );
   }
+}
+
+const clockOf = (mark: TimeMark): string =>
+  mark.date ? `${mark.date} ${mark.time}` : mark.time;
+
+function drawBand(doc: Doc, content: DayPdfContent): void {
+  if (!content.band) return;
+  write(doc, 'regular', FONT_SIZES.header, content.band.heading);
+  for (const stay of content.band.stays) {
+    write(doc, 'bold', FONT_SIZES.title, stay.title);
+    drawDetails(doc, stay.details);
+  }
+  doc.moveDown();
+}
+
+function drawBlock(doc: Doc, item: DayItem): void {
+  keepStartTogether(doc);
+  const times = item.end
+    ? `${clockOf(item.start)} – ${clockOf(item.end)}`
+    : clockOf(item.start);
+  write(
+    doc,
+    'regular',
+    FONT_SIZES.typeAndTimes,
+    `${item.typeLabel} · ${times}`,
+  );
+  write(doc, 'bold', FONT_SIZES.title, item.title);
+  drawDetails(doc, item.details);
   doc.moveDown();
 }
 
@@ -137,10 +156,11 @@ export function renderDayPdf(content: DayPdfContent): Promise<Buffer> {
 
     try {
       drawHeader(doc, content);
+      drawBand(doc, content);
       if (content.emptyLine) {
         write(doc, 'regular', FONT_SIZES.value, content.emptyLine);
       }
-      for (const block of content.appointments) drawBlock(doc, block);
+      for (const item of content.items) drawBlock(doc, item);
       drawPageNumbers(doc);
       doc.end();
     } catch (error) {

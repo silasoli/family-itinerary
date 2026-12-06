@@ -134,10 +134,12 @@ describe('[UNIT] DayPdfService', () => {
   });
 
   describe('always the itinerary as it is now (User Story 2)', () => {
-    const timesOf = (call: number, title: string) =>
-      render.mock.calls[call][0].appointments.find(
-        (block) => block.title === title,
-      )?.times;
+    const timesOf = (call: number, title: string) => {
+      const item = render.mock.calls[call][0].items.find(
+        (each) => each.title === title,
+      );
+      return item && `${item.start.time} – ${item.end?.time}`;
+    };
 
     it('reads the trip again at each request, keeping nothing between them (scenarios 1 and 2, FR-013)', async () => {
       const changed = exampleAppointments();

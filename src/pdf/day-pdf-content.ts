@@ -1,5 +1,5 @@
+import { AppointmentType } from '../appointments/constants/appointment-types';
 import { Appointment } from '../appointments/entities/appointment.entity';
-import { appointmentsOn } from '../appointments/itinerary';
 import { Trip } from '../trips/entities/trip.entity';
 import {
   DETAIL_LABELS,
@@ -8,6 +8,7 @@ import {
   TYPE_LABELS,
   WEEKDAYS,
 } from './constants/labels';
+import { DayEntry, dayItems } from './day-items';
 import { printable } from './printable-text';
 
 export interface PdfDetail {
@@ -16,23 +17,43 @@ export interface PdfDetail {
   href?: string;
 }
 
-export interface AppointmentBlock {
-  type: string;
+// `date` is DD/MM, present only when the time falls on another date than the
+// PDF's.
+export interface TimeMark {
+  date?: string;
+  time: string;
+}
+
+export interface DayItem {
+  type: AppointmentType;
+  typeLabel: string;
   title: string;
-  times: string;
+  start: TimeMark;
+  // A check-in or check-out has one time, and no end.
+  end?: TimeMark;
   details: PdfDetail[];
+}
+
+export interface LodgingStay {
+  title: string;
+  details: PdfDetail[];
+}
+
+export interface LodgingBand {
+  heading: string;
+  stays: LodgingStay[];
 }
 
 export interface DayPdfContent {
   fileName: string;
   documentTitle: string;
-  tripName: string;
-  destination: string;
   dayLine: string;
   positionLine: string;
+  tripLine: string;
   zoneLine: string;
   generatedLine: string;
-  appointments: AppointmentBlock[];
+  band?: LodgingBand;
+  items: DayItem[];
   emptyLine?: string;
 }
 
@@ -41,15 +62,21 @@ export type PdfTrip = Pick<
   'name' | 'destination' | 'startDate' | 'endDate' | 'timeZone'
 >;
 
+type DetailField = 'place' | 'address' | 'bookingCode' | 'link' | 'notes';
+
 const DAY_IN_MS = 24 * 60 * 60 * 1000;
 
-const DETAIL_FIELDS = [
+const DETAIL_FIELDS: DetailField[] = [
   'place',
   'address',
   'bookingCode',
   'link',
   'notes',
-] as const;
+];
+
+// The band answers where the family sleeps; the rest of the lodging is on its
+// check-in (FR-022).
+const BAND_FIELDS: DetailField[] = ['address', 'bookingCode'];
 
 // Calendar dates go through Date.UTC only, so the process's zone never moves
 // them. Trip dates are 2000–2099, out of reach of its 0–99 year mapping.
@@ -72,34 +99,76 @@ const fullDate = (date: string): string =>
 
 function dayLineOf(date: string): string {
   const day = utcOf(date);
-  return `${WEEKDAYS[day.getUTCDay()]}, ${day.getUTCDate()} de ${MONTHS[day.getUTCMonth()]} de ${day.getUTCFullYear()}`;
+  return TEXTS.dayLine(
+    WEEKDAYS[day.getUTCDay()],
+    day.getUTCDate(),
+    MONTHS[day.getUTCMonth()],
+    day.getUTCFullYear(),
+  );
 }
 
 // The database returns time(0) as HH:MM:SS.
-function clockOn(day: string, date: string, time: string): string {
+function timeMark(day: string, date: string, time: string): TimeMark {
   const clock = time.slice(0, 5);
-  return date === day ? clock : `${dayAndMonth(date)} ${clock}`;
+  return date === day
+    ? { time: clock }
+    : { date: dayAndMonth(date), time: clock };
 }
 
-function detailsOf(appointment: Appointment): PdfDetail[] {
+// A detail with nothing printable left is left out, like an absent one.
+function detailsOf(
+  appointment: Appointment,
+  fields = DETAIL_FIELDS,
+): PdfDetail[] {
   const details: PdfDetail[] = [];
-  for (const field of DETAIL_FIELDS) {
-    const value = appointment[field];
-    if (!value) continue;
+  for (const field of fields) {
+    const saved = appointment[field];
+    if (!saved) continue;
+    const value = printable(saved);
+    if (value === '') continue;
 
-    const detail = { label: DETAIL_LABELS[field], value: printable(value) };
-    details.push(field === 'link' ? { ...detail, href: value } : detail);
+    const detail = { label: DETAIL_LABELS[field], value };
+    details.push(field === 'link' ? { ...detail, href: saved } : detail);
   }
   return details;
 }
 
-function blockOf(appointment: Appointment, day: string): AppointmentBlock {
-  return {
-    type: TYPE_LABELS[appointment.type],
-    title: printable(appointment.title),
-    times: `${clockOn(day, appointment.startDate, appointment.startTime)} – ${clockOn(day, appointment.endDate, appointment.endTime)}`,
-    details: detailsOf(appointment),
-  };
+// A title of emoji only leaves nothing to print, so its saved type names it.
+// A check-in or check-out falls back on "Hospedagem" too, never on its own
+// label, which would then show twice.
+const titleOf = (appointment: Appointment): string =>
+  printable(appointment.title) || TYPE_LABELS[appointment.type];
+
+function itemOf({ kind, appointment }: DayEntry, day: string): DayItem {
+  const { type, startDate, startTime, endDate, endTime } = appointment;
+  const title = titleOf(appointment);
+  switch (kind) {
+    case 'checkIn':
+      return {
+        type,
+        typeLabel: TEXTS.checkIn,
+        title,
+        start: timeMark(day, startDate, startTime),
+        details: detailsOf(appointment),
+      };
+    case 'checkOut':
+      return {
+        type,
+        typeLabel: TEXTS.checkOut,
+        title,
+        start: timeMark(day, endDate, endTime),
+        details: [],
+      };
+    case 'appointment':
+      return {
+        type,
+        typeLabel: TYPE_LABELS[type],
+        title,
+        start: timeMark(day, startDate, startTime),
+        end: timeMark(day, endDate, endTime),
+        details: detailsOf(appointment),
+      };
+  }
 }
 
 // Plain ASCII, so the Content-Disposition needs no filename* form, which
@@ -123,26 +192,33 @@ export function dayPdfContent(
   generatedAt: string,
 ): DayPdfContent {
   const tripName = printable(trip.name);
-  const blocks = appointmentsOn(appointments, date).map((appointment) =>
-    blockOf(appointment, date),
-  );
+  const { stays, items } = dayItems(appointments, date);
+  const listed = items.map((entry) => itemOf(entry, date));
 
   return {
     fileName: fileNameOf(trip.destination, date),
     documentTitle: TEXTS.documentTitle(tripName, fullDate(date)),
-    tripName,
-    destination: printable(trip.destination),
     dayLine: dayLineOf(date),
     positionLine: TEXTS.positionLine(
       daysFrom(trip.startDate, date) + 1,
       daysFrom(trip.startDate, trip.endDate) + 1,
     ),
+    tripLine: TEXTS.tripLine(tripName, printable(trip.destination)),
     zoneLine: TEXTS.zoneLine(trip.timeZone),
     generatedLine: TEXTS.generatedLine(
       fullDate(generatedAt.slice(0, 10)),
       generatedAt.slice(11, 16),
     ),
-    appointments: blocks,
-    ...(blocks.length === 0 && { emptyLine: TEXTS.emptyLine }),
+    ...(stays.length > 0 && {
+      band: {
+        heading: TEXTS.bandHeading,
+        stays: stays.map((stay) => ({
+          title: titleOf(stay),
+          details: detailsOf(stay, BAND_FIELDS),
+        })),
+      },
+    }),
+    items: listed,
+    ...(listed.length === 0 && { emptyLine: TEXTS.emptyLine }),
   };
 }
