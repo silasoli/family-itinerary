@@ -14,12 +14,12 @@ description: 'Task list for the Day PDF feature (issue #6)'
 - A test that calls a function, method or DTO that does not exist yet fails at compile time. That is its first failure.
 - User Story 2 is mostly met by the design of User Story 1. Its tests may pass at once, and the task says so.
 
-**Organization**: tasks are grouped by user story. Both stories are P1 and required for delivery, in production by 2026-12-12 (spec clarification).
+**Organization**: tasks are grouped by user story. The three stories are P1 and required for delivery, in production by 2026-12-12 (spec clarification). User Story 3, the layout, was added on 2026-12-06, after Phases 1 to 5 were done.
 
 ## Format: `[ID] [P?] [Story] Description`
 
 - **[P]**: can run in parallel (different files, no dependency on an unfinished task)
-- **[Story]**: the user story the task belongs to (US1, US2)
+- **[Story]**: the user story the task belongs to (US1, US2, US3)
 
 ## Path Conventions
 
@@ -196,6 +196,84 @@ These tests may pass at once: User Story 2 is met by the design of User Story 1 
 
 ---
 
+## Phase 6: User Story 3 - A day that reads at a glance (Priority: P1)
+
+**Goal**: the page of User Story 3 and the spec's Layout section (FR-021 to FR-026). It has the day in full as its title, the lodging band, the check-in and check-out in the list, one block per item with a time column and a bar colored by type, the body at 12 points or more, and no emoji and no "□". Added on 2026-12-06, after the owner read the first PDFs (spec, session 2026-12-06; research R11; plan.md, "Layout").
+
+**Independent Test**: generate the PDFs of 2026-12-17, 2026-12-18, 2026-12-20 and 2027-01-03 of the example trip, and of a long day, and check them against User Story 3's scenarios.
+
+### Tests for User Story 3 (write first, see them fail)
+
+- [ ] T029 [P] [US3] Change the printable tests in tests/unit/pdf/printable-text.unit.spec.ts (US3 scenario 9, FR-016, data-model.md "Printable text"):
+  - an emoji, a flag, a family, a skin tone, "❤️", "₿" and a control character are left out, with no "□";
+  - "Praia 🏖️ do Forte" gives "Praia do Forte", "🎉 Réveillon" gives "Réveillon" and "Jantar ❤️" gives "Jantar". A character left out at the start or end of a line of notes leaves no space there;
+  - a text of emoji only gives "";
+  - spaces the family typed elsewhere stay as typed, and so does a "□" the family typed;
+  - the ignorables, NFC, tabs, separators and font coverage tests stay.
+- [ ] T030 [P] [US3] Write the tests of `dayItems` in tests/unit/pdf/day-items.unit.spec.ts (US1 scenarios 2, 6 and 8; US3 scenarios 2, 4 to 6 and 8; FR-022, FR-023; data-model.md "Which lodging goes where"):
+  - the example trip's 17, 18 and 20 December and 3 January, as in the data-model's table;
+  - a lodging that ends at 00:00: it covers no night on its last evening, and its check-out is on the day before its end date;
+  - two lodgings that cover one night, in `compareAppointments`' order, and a check-out and a check-in on the same day;
+  - a lodging of one day: an item with its start and end, and no band;
+  - a check-in among appointments that start at the same time, ordered by end, then title, then registration.
+- [ ] T031 [P] [US3] Change the content tests in tests/unit/pdf/day-pdf-content.unit.spec.ts (US1 scenarios 1 to 4, 6 and 8; US3 scenarios 1, 2, 4, 5, 7 and 9). Change the fixtures in tests/unit/pdf/helpers/day-pdf-fixtures.ts if they need a second lodging or a day use. The tests cover:
+  - `dayLine` "Domingo, 20 de dezembro de 2026" and `positionLine`;
+  - `tripLine` "Férias de dezembro · Salvador", and the one left when the name or the destination has nothing printable;
+  - the `band` of 2026-12-20, with only the address and booking code, and no `band` on 2027-01-03;
+  - the `type`, `typeLabel`, `title`, `start`, `end` and `details` of `items`, for:
+    - the tour;
+    - the check-in, with every detail and no `end`;
+    - the check-out, with no detail and no `end`;
+    - a dinner ending at 2026-12-21T00:30, whose `end.date` is "21/12";
+  - a title of emoji only shows its type's label, and a detail of emoji only is left out;
+  - `emptyLine` on 2026-12-18.
+- [ ] T032 [P] [US3] Rewrite the renderer tests in tests/unit/pdf/day-pdf-renderer.unit.spec.ts (US3 scenarios 1 to 3, 10 and 11; US1 scenario 5; FR-021 to FR-026; data-model.md "Layout constants"), with spies on `text`, `fontSize`, `fillColor`, `rect`, `moveTo` and `switchToPage`:
+  - the header's texts, in order, at their sizes, on page 1 only;
+  - the band on page 1 only, its background and bar before its text;
+  - the times at the left margin, and the type, title and details at the content's `x`;
+  - the type written in its type's color, and each block's bar in it. A check-in or check-out uses the lodging color;
+  - one line between blocks, and none after the last;
+  - the body at 12 points or more, and only the zone line, the generation line and the page numbers at 10;
+  - on a long day:
+    - a block starts on a new page unless its start fits;
+    - a block across pages keeps its `x` and gets a bar segment on each page;
+    - every page is numbered;
+  - the link still tappable, nothing written to disk, and SC-001 and SC-006 still met.
+
+### Implementation for User Story 3
+
+- [ ] T033 [US3] Leave out the clusters the font cannot draw in src/pdf/printable-text.ts, with the spaces they leave (data-model.md "Printable text"; research R3, R11). T029 goes green.
+- [ ] T034 [P] [US3] Add the texts and the layout constants (data-model.md "Type labels and colors", "Layout constants"):
+  - in src/pdf/constants/labels.ts: `TEXTS.bandHeading`, `TEXTS.checkIn`, `TEXTS.checkOut` and `TEXTS.tripLine`;
+  - in src/pdf/constants/layout.ts, new: `FONT_SIZES`, moved from the renderer, `TYPE_COLORS`, `COLORS` and `MEASURES`.
+- [ ] T035 [US3] Implement `dayItems(appointments, date)` in src/pdf/day-items.ts with `appointmentsOn`, `compareAppointments` and `nextDay` (data-model.md "Which lodging goes where"). T030 goes green.
+- [ ] T036 [US3] Rebuild `dayPdfContent` in src/pdf/day-pdf-content.ts on `dayItems` (data-model.md `DayPdfContent.dayLine`, `DayPdfContent.tripLine`, `DayPdfContent.band`, `DayPdfContent.items`, `LodgingBand.stays`, `DayItem.typeLabel`, `DayItem.title`, `DayItem.start`, `DayItem.end` and `DayItem.details`). T031 goes green.
+- [ ] T037 [US3] Redraw the PDF in src/pdf/day-pdf-renderer.ts, as plan.md "Drawing a block" says (data-model.md "Layout constants"). T032 goes green, and the service, controller and User Story 2 tests stay green.
+
+**Checkpoint**: `npm run test:unit` is green, and the PDFs of the example days read as User Story 3 says.
+
+---
+
+## Phase 7: Polish for the layout
+
+- [ ] T038 [P] Update CLAUDE.md's decision on the day's PDF: a character outside the supported set is left out, never a "□". Update README.md where it describes the PDF's look or the "□".
+- [ ] T039 Run the checks of T025 again: the package.json scripts `typecheck`, `lint:check`, `format:check`, `test:unit`, `test:hooks`, `test:scripts` and `build`, then check dist/pdf/fonts/. All must pass.
+- [ ] T040 Update the expected outcomes of [quickstart.md](./quickstart.md) for the band, the check-in and check-out, and no "□". Then run it again, against the local Docker Postgres and the built API, and delete the test rows:
+  - render the pages of the PDFs of 2026-12-17, 2026-12-18, 2026-12-20, 2027-01-03 and the long day as images, show them to the owner, and wait for the owner's ok on the layout;
+  - time SC-001 and SC-006 again.
+
+  Local only: nothing runs against production.
+
+- [ ] T041 Have the `reviewer` subagent compare the diff since T028 with specs/004-day-pdf/spec.md and CLAUDE.md. Fix what it reports, rerun T039, and show its report.
+- [ ] T042 Commit on `feat/6-day-pdf` with a message ending in `(#6)` and at most 72 characters in total, then:
+  1. push, which updates PR #24;
+  2. add the new layout to the PR's description, with the counts of T039;
+  3. move the issue #6 card to "Em revisão".
+
+  The PR still has to be merged by the owner by 2026-12-12.
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase dependencies
@@ -205,6 +283,8 @@ These tests may pass at once: User Story 2 is met by the design of User Story 1 
 - **User Story 1 (Phase 3)**: depends on Foundational.
 - **User Story 2 (Phase 4)**: depends on User Story 1, whose code it checks.
 - **Polish (Phase 5)**: depends on both stories.
+- **User Story 3 (Phase 6)**: depends on the code of User Stories 1 and 2, which it redraws.
+- **Polish for the layout (Phase 7)**: depends on User Story 3.
 
 ### Task dependencies
 
@@ -213,6 +293,8 @@ These tests may pass at once: User Story 2 is met by the design of User Story 1 
 - T003 and T007 → T009 → T010.
 - T010 → T011, T013 and T014. T006 and T015 → T016 → T017 and T019. T018 and T019 → T020.
 - T020 → T021 → T022.
+- T029 → T033. T030 → T035. T031, T034 and T035 → T036. T032, T034 and T036 → T037.
+- T037 → T039 → T040 → T041 → T042. T038 is independent.
 
 ### Within each story
 
@@ -227,6 +309,10 @@ The tests (all [P]) come first and must fail. Then the constants and pure functi
   - its test tasks T011, T012, T013 and T014;
   - T015 and T018 alongside the content and renderer work.
 - **Polish**: T023 and T024.
+- **User Story 3**:
+  - its test tasks T029, T030, T031 and T032;
+  - T033 and T034 alongside the other work.
+- **Polish for the layout**: T038 alongside T039.
 
 ## Parallel Example: User Story 1
 
@@ -257,11 +343,12 @@ Task: "T008 PDF_ERRORS in src/pdf/constants/pdf.errors.ts"
 2. Phase 3 (US1). Stop and validate: the day's PDF downloads and reads right, with quickstart sections 4, 5 and 7.
 3. Phase 4 (US2): mostly a check of US1's design.
 4. Phase 5, then the PR. The spec requires both stories for delivery.
+5. Phase 6 (US3) and Phase 7: the layout the owner asked for after reading the first PDFs. Stop at T040 for the owner's ok on the pages before the PR is updated.
 
 ### Incremental delivery
 
 - Each story ends at a checkpoint with `npm run test:unit` green. It can be checked locally with the matching quickstart section.
-- There is a single PR at the end (T028), because the feature is one issue (#6).
+- There is a single PR, #24, opened in T028 and updated in T042, because the feature is one issue (#6).
 - No migration: the PR can merge any day, but it has to reach production by 2026-12-12 (Principle III).
 
 ## Notes
@@ -269,8 +356,8 @@ Task: "T008 PDF_ERRORS in src/pdf/constants/pdf.errors.ts"
 - [P] tasks touch different files and depend on no unfinished task.
 - Every test task cites the spec scenarios or requirements it covers.
 - Every implementing task cites data-model.md for what it builds:
-  - `DayPdfContent.<field>` and `AppointmentBlock.<field>`;
+  - `DayPdfContent.<field>` and `AppointmentBlock.<field>` (replaced by `DayItem.<field>` and `LodgingBand.<field>` in User Story 3);
   - `DayPdfQuery.date` and the day's rule in "Validation rules";
-  - "Printable text", "Type labels", "Names" and "Layout constants".
+  - "Printable text", "Type labels" (now "Type labels and colors"), "Names", "Which lodging goes where" and "Layout constants".
 - The plan's Open Items stay open, as the owner's call: pdfkit's module format (checked in T001), the fonts' download (asked in T002), the app's side, and the first run on Vercel.
 - Do not read `.env`. Local runs use the Docker Postgres and explicit environment variables (CLAUDE.md and project memory).

@@ -45,7 +45,9 @@ Phase 0 of the plan for [spec.md](./spec.md). Each decision was checked against 
 - **Noto Sans**: rejected. Its base font lacks most of the Arrows block, so it would need a second font and a fallback rule.
 - **Reading the font from `node_modules` at runtime**: rejected. The function includes `dist/**` only, and file tracing of a path built at runtime is not guaranteed.
 
-## R3. Printable text: one "□" per character the font cannot draw
+## R3. Printable text: every character the font cannot draw is left out
+
+> Changed on 2026-12-06 (R11): a cluster the font cannot draw was first replaced by one "□". The owner wants no emoji and no "□" in the PDF, so step 5 now leaves it out.
 
 **Decision**: a pure function `printable(text)` in `src/pdf/printable-text.ts`, applied to every text that comes from the family (trip name and destination, appointment title and details):
 
@@ -53,9 +55,9 @@ Phase 0 of the plan for [spec.md](./spec.md). Each decision was checked against 
 2. Turn `\r\n` and `\r` into `\n`, a tab into a space, and U+2028 and U+2029 into `\n`.
 3. Split into user-perceived characters (grapheme clusters) with `Intl.Segmenter('pt-BR', { granularity: 'grapheme' })`.
 4. In each cluster, drop every code point with the Unicode property `Default_Ignorable_Code_Point` (`/\p{Default_Ignorable_Code_Point}/gu`): zero-width characters (U+200B to U+200D, U+2060, U+FEFF), variation selectors (U+FE00 to U+FE0F, U+E0100 to U+E01EF), the bidirectional marks (U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069), U+034F and the soft hyphen. They draw nothing, so none of them may become a "□" (T027).
-5. A cluster with nothing left disappears. A cluster whose code points are all in the supported set stays as it is. Any other cluster becomes one "□".
+5. A cluster with nothing left disappears. A cluster whose code points are all in the supported set stays as it is. Any other cluster is left out too, and a space it leaves doubled, or at the start or end of a line, goes with it (R11).
 
-The supported set is a constant, `SUPPORTED_CODE_POINTS`, made of ranges: `\n`, U+0020 to U+007E, U+00A0 to U+017F, General Punctuation from U+2010 to U+205E without its format characters, Currency Symbols, Arrows (U+2190 to U+21FF), and U+25A1. A unit test opens the bundled font with `fontkit` and asserts a glyph for every code point in the set. A sign DejaVu lacks, such as a currency sign newer than its release, is left out of the ranges, and becomes "□" as FR-016 allows. The five signs FR-016 names ("$", "£", "¥", "€", and "R$", made of "R" and "$") must be in the set.
+The supported set is a constant, `SUPPORTED_CODE_POINTS`, made of ranges: `\n`, U+0020 to U+007E, U+00A0 to U+017F, General Punctuation from U+2010 to U+205E without its format characters, Currency Symbols, Arrows (U+2190 to U+21FF), and U+25A1. A unit test opens the bundled font with `fontkit` and asserts a glyph for every code point in the set. A sign DejaVu lacks, such as a currency sign newer than its release, is left out of the ranges, and is left out of the text as FR-016 allows. The five signs FR-016 names ("$", "£", "¥", "€", and "R$", made of "R" and "$") must be in the set.
 
 **Rationale**:
 
@@ -68,7 +70,7 @@ The supported set is a constant, `SUPPORTED_CODE_POINTS`, made of ranges: `\n`, 
 
 - **Let pdfkit draw the missing glyph**: rejected. It draws the font's `.notdef` box per code point, so a family emoji would show several boxes, and some readers show nothing.
 - **Asking the font at runtime** (`fontkit`'s `hasGlyphForCodePoint`): rejected. It works, but it reaches into pdfkit's internals or adds a runtime dependency, for a set that does not change between requests.
-- **Removing unsupported characters**: rejected by FR-016, which asks for a visible mark.
+- **Removing unsupported characters**: first rejected, when FR-016 asked for a visible mark. Chosen on 2026-12-06 (R11).
 
 ## R4. The content of the PDF is built by a pure function
 
@@ -89,6 +91,8 @@ The supported set is a constant, `SUPPORTED_CODE_POINTS`, made of ranges: `\n`, 
 - **Letters beyond `a` to `z` in the file name**: rejected. A non-ASCII name needs the `filename*` form of `Content-Disposition`, which some download managers ignore. "ß", "æ" or "ø" become hyphens. No Brazilian destination is affected.
 
 ## R5. The layout
+
+> Replaced on 2026-12-06 by R11 for the sizes, the header, the band and the blocks. The page, the page numbers, the output and the metadata below still hold.
 
 **Decision**: `renderDayPdf(content)` in `src/pdf/day-pdf-renderer.ts` returns a `Promise<Buffer>`.
 
@@ -185,3 +189,41 @@ The supported set is a constant, `SUPPORTED_CODE_POINTS`, made of ranges: `\n`, 
 **Decision**: the feature only reads. No table, column or index changes, and no new environment variable. The changes outside `src/pdf/` are `nest-cli.json` (the fonts as assets), `package.json` (`pdfkit`, and `fontkit` and maybe `@types/pdfkit` as dev dependencies), `TripsModule` (exports `TripsService`), `TripsService` (R6) and `AppModule`.
 
 **Rationale**: with no migration, nothing has to run against production by hand. The feature still reaches production by 2026-12-12 (Principle III, spec clarification).
+
+## R11. The layout, redrawn (2026-12-06)
+
+The owner read the first PDFs and found them hard to scan: every line had nearly the same size, the lodging was repeated as a block on every day of the stay, and an emoji left a "□". The spec's Layout section (FR-021 to FR-026) and User Story 3 describe the new page. The endpoint, the service, the snapshot read and the refusals do not change.
+
+**Decision**:
+
+- **Which lodging goes where** (FR-022, FR-023), in a new pure file, `src/pdf/day-items.ts`:
+  - a lodging covers the night of day D when `appointmentsOn` lists it on D and on the next day: its start date is D or before, and its end is after `nextDay(D)T00:00`;
+  - the lodgings that cover the night form the band, in `appointmentsOn`'s order;
+  - a lodging that covers at least one night is never an item. It gives a check-in item on its start date and a check-out item on the last day `appointmentsOn` lists it (its end date, or the day before when it ends at 00:00);
+  - the items are sorted with `compareAppointments` (`src/appointments/itinerary.ts`), a check-in or check-out counting as starting and ending at its one time, so the order rule stays the trip view's.
+- **Content** (`dayPdfContent`): the day line gets a capital first letter, the trip's name and destination become one line joined by " · ", and the blocks carry their times as separate marks (`{ date?, time }`) for the time column, and the type that decides their color. A title with nothing printable left shows its type's label.
+- **Printable text** (R3): a cluster the font cannot draw is left out. A space it leaves doubled, or at the start or end of a line, goes with it. No "□" is ever added.
+- **Drawing** (`renderDayPdf`), with every measure and color in `src/pdf/constants/layout.ts`:
+  - the header of FR-021, then the band: a light rectangle in the lodging color, measured with `heightOfString` before it is filled, and its bar;
+  - each block: the times written at the left margin, the content at an `x` past the time column and the bar, with an explicit `width`;
+  - the bar segments of each block, one per page it spans, are recorded while drawing and filled at the end, with the page numbers, through `switchToPage`;
+  - a thin line between one block and the next;
+  - a block starts on a new page unless its times, type, title and first detail fit, measured with `heightOfString`.
+- **Sizes** (FR-025): the body at 12 points or more, titles and times larger, and only the zone line, the generation line and the page numbers at 10.
+- **Colors**: one per type, each with a contrast of at least 4.5:1 on white, so the type's label can be written in it. The type is always written, so color only helps.
+
+**Rationale**:
+
+- The band answers "where do we sleep tonight" once, at the top, and the list keeps only what happens at a time: the check-in and check-out are the moments the family acts on.
+- A time column read from top to bottom gives the day's rhythm at a glance, as on a printed agenda.
+- Measures and colors in one constants file keep the renderer's tests exact, as `FONT_SIZES` already does.
+- Leaving an emoji out loses only decoration: the family types emoji as ornaments, never as the only word for something.
+
+**Alternatives considered**:
+
+- **The lodging as a block on every day**: the first layout. Rejected by the owner: it repeats itself on every day of the stay.
+- **Every detail of the lodging in the band**: rejected by the owner, who listed its address and booking code. The rest is on its check-in.
+- **Color only, with no type label**: rejected by the owner. It is lost in a black-and-white print.
+- **An emoji font**: rejected. A color emoji font weighs about 10 MB, pdfkit draws no color glyphs, and the owner wants no emoji.
+- **One "□" per character**: the first rule. Rejected by the owner.
+- **Moving the PDF to HTML and a headless browser**: rejected. It needs Chromium in the serverless function, far beyond its size limit (Principle VII).

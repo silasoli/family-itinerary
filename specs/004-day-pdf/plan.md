@@ -12,8 +12,8 @@ The feature adds a `pdf` module and changes the trips module a little:
 
 - **Endpoint**: `GET /trips/:id/pdf`, guarded, with one required query parameter `date` validated by a query DTO, so any other parameter is refused (research R7).
 - **Generation**: `pdfkit`, chosen by the owner, with DejaVu Sans embedded as a subset, inside the request, with no external service (R1, R2).
-- **Content**: a pure function builds every text of the PDF from the trip, `appointmentsOn` and one `Clock` reading, and a pure `printable` turns the characters the font lacks into one "□" each (R3, R4).
-- **Layout**: A4 portrait, the header and generation moment on page 1 only, "Página N de M" on every page, no text under 10 points (R5).
+- **Content**: a pure function builds every text of the PDF from the trip, `appointmentsOn` and one `Clock` reading, and a pure `printable` leaves out the characters the font lacks (R3, R4, R11).
+- **Layout**: redrawn on 2026-12-06 (User Story 3, R11, and the Layout section below): the day in full as the page's title, the lodging band, one block per item with a time column and a bar colored by type, the body at 12 points or more, "Página N de M" on every page.
 - **Consistency**: the trip and its appointments are read in one `REPEATABLE READ` transaction, also for the trip view (R6).
 - **Schema**: unchanged, no migration (R10).
 
@@ -86,7 +86,7 @@ No deviation. Notes for the PR:
 - **The trips code changes**: `TripsService.findWithAppointments` reads the trip and its appointments in one `REPEATABLE READ` transaction, `findItinerary` uses it, and `TripsModule` exports `TripsService`. Their tests change with them.
 - **CLAUDE.md** gains:
   - a pitfall: the PDF fonts reach `dist` only through the `nest-cli.json` assets glob (`pdf/fonts/**/*`), like the email templates;
-  - a decision: the day's PDF is built with pdfkit and DejaVu Sans, every family text goes through `printable`, and a character outside the supported set becomes one "□".
+  - a decision: the day's PDF is built with pdfkit and DejaVu Sans, and every family text goes through `printable`. A character outside the supported set first became one "□"; since the layout of 2026-12-06 it is left out (T038 updates the decision).
 - **README**: the `pdf` module and `GET /trips/:id/pdf`.
 
 ## Project Structure
@@ -116,13 +116,15 @@ src/
 │   ├── pdf.module.ts                               # imports TripsModule; DayPdfService, Clock
 │   ├── constants/
 │   │   ├── pdf.errors.ts                           # PDF_ERRORS.DAY_NOT_IN_TRIP (PDF-001)
-│   │   └── labels.ts                               # type labels, weekdays, months, fixed texts
+│   │   ├── labels.ts                               # type labels, weekdays, months, fixed texts
+│   │   └── layout.ts                               # FONT_SIZES, colors, measures (US3, R11)
 │   ├── controllers/day-pdf.controller.ts           # GET /trips/:id/pdf, guarded, Swagger-documented, StreamableFile
 │   ├── dto/day-pdf-query.dto.ts                    # date: required, IsCalendarDate 2000–2099
 │   ├── services/day-pdf.service.ts                 # snapshot read, PDF-001, one Clock reading, content, render
+│   ├── day-items.ts                                # dayItems: band lodgings, check-in, check-out (pure, US3)
 │   ├── day-pdf-content.ts                          # dayPdfContent, file name (pure)
 │   ├── printable-text.ts                           # printable, SUPPORTED_CODE_POINTS (pure)
-│   ├── day-pdf-renderer.ts                         # renderDayPdf: pdfkit, FONT_SIZES, page numbers
+│   ├── day-pdf-renderer.ts                         # renderDayPdf: header, band, blocks, bars, page numbers
 │   └── fonts/
 │       ├── DejaVuSans.ttf
 │       ├── DejaVuSans-Bold.ttf
@@ -137,9 +139,10 @@ package.json                                        # + pdfkit; dev: fontkit (an
 
 tests/unit/
 ├── pdf/
-│   ├── day-pdf-content.unit.spec.ts                # every text of US1, times, details, file name
+│   ├── day-items.unit.spec.ts                      # the night rule, check-in, check-out, order (US3)
+│   ├── day-pdf-content.unit.spec.ts                # every text of US1 and US3, times, details, file name
 │   ├── printable-text.unit.spec.ts                 # graphemes, ignorables, NFC; font coverage with fontkit
-│   ├── day-pdf-renderer.unit.spec.ts               # pages, header on page 1, page numbers, sizes, SC-001, SC-006
+│   ├── day-pdf-renderer.unit.spec.ts               # header, band, columns, colors, bars, sizes, pages, SC-001, SC-006
 │   ├── helpers/
 │   │   ├── day-pdf-fixtures.ts                     # the spec's example trip and appointments
 │   │   └── day-pdf-test-app.ts                     # real controller, guard and strategy; mocked service
@@ -161,7 +164,7 @@ Done in [research.md](./research.md). No `NEEDS CLARIFICATION` was left. Main de
 
 - **R1. pdfkit**, chosen by the owner over `pdf-lib` (the Força e Luz API's): wrapping, page breaks, links and font subsets are built in.
 - **R2. DejaVu Sans**, regular and bold, committed with its license and shipped as build assets.
-- **R3. Printable text**: NFC, tabs and separators, ignorable code points dropped, one "□" per grapheme cluster outside a fixed set tested against the font.
+- **R3. Printable text**: NFC, tabs and separators, ignorable code points dropped, and each grapheme cluster outside a fixed set tested against the font left out (first one "□", changed by R11).
 - **R4. Content**: a pure function, with `appointmentsOn`, fixed Portuguese names, `localAt` for "Gerado em", and the file name rule.
 - **R5. Layout**: A4 portrait, `FONT_SIZES` of at least 10, page numbers drawn after the content with buffered pages, the whole PDF in memory before the answer.
 - **R6. Snapshot**: `findWithAppointments` in a `REPEATABLE READ` transaction, also behind the trip view.
@@ -169,6 +172,7 @@ Done in [research.md](./research.md). No `NEEDS CLARIFICATION` was left. Main de
 - **R8. Clock**: one reading, for the generation moment only.
 - **R9. Tests**: pure functions as strings, the real renderer with spies, services and HTTP without a database.
 - **R10. No migration**, no new environment variable.
+- **R11. The layout, redrawn** (2026-12-06): the lodging band and its check-in and check-out, the time column, the colors by type, the body at 12 points, and no "□".
 
 ## Phase 1: Design
 
@@ -189,6 +193,76 @@ Two points are worth the owner's eye:
 - **A new runtime dependency** (Principle VII): `pdfkit` and its own dependencies add a few megabytes to the function, far below Vercel's limit, and the fonts add about 1.4 MB.
 - **The trip view now reads in a transaction** (R6): one more round trip to open and close it, for a guarantee the PDF needs and the trip view gains.
 
+## Layout (User Story 3, 2026-12-06)
+
+The owner read the first PDFs and found them hard to scan (spec, session 2026-12-06). The redesign changes the printable text, the content and the renderer, and adds one pure file. The endpoint, `DayPdfService`, the snapshot read, the refusals and the contract stay as they are, and so do the tests of the service, the controller and User Story 2. Decisions and alternatives are in research R11, measures and colors in data-model.md, "Layout constants".
+
+### The page
+
+```text
+Domingo, 20 de dezembro de 2026                       22 bold
+Dia 4 de 18                                           14 bold
+Férias de dezembro · Salvador                         13
+Horários no fuso do destino: America/Bahia            10, gray
+Gerado em 15/12/2026 às 10:00                         10, gray
+
+┃ Hoje dormimos em                                    band: light violet, violet bar
+┃ Pousada do Farol                                    14 bold
+┃ Endereço: Rua da Paciência, 100, Rio Vermelho       12
+┃ Código de reserva: RES-7781                         12
+
+10:00  ┃ Refeição ou passeio                          12 bold, orange
+12:00  ┃ Passeio no Pelourinho                        15 bold
+       ┃ Local: Largo do Pelourinho                   12
+       ┃ Observações: Levar protetor solar.
+       ┃ Encontro na frente da igreja.
+──────────────────────────────────────────────────    0.75, light gray
+12:30  ┃ Refeição ou passeio
+14:00  ┃ Almoço no Mercado Modelo
+──────────────────────────────────────────────────
+20:00  ┃ Refeição ou passeio
+22:00  ┃ Jantar na Barra
+
+                     Página 1 de 1                    10, gray
+```
+
+The times are 16 points, bold. A time on another date has its `DD/MM` above it at 12 points. A check-in or check-out has one time, and "Check-in" or "Check-out" as its type, in the lodging color.
+
+### Changes, file by file
+
+| File                                | Change                                                                                                                                                                      |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/pdf/printable-text.ts`         | A cluster the font cannot draw is left out, not replaced by "□". A space it leaves doubled, or at the start or end of a line, goes with it (R3, R11).                       |
+| `src/pdf/day-items.ts` (new)        | `dayItems(appointments, date)`: the lodgings that cover the night, and the list's items, each an appointment, a check-in or a check-out, sorted with `compareAppointments`. |
+| `src/pdf/constants/labels.ts`       | `TEXTS.bandHeading`, `TEXTS.checkIn`, `TEXTS.checkOut` and `TEXTS.tripLine`; the day line with a capital letter.                                                            |
+| `src/pdf/constants/layout.ts` (new) | `FONT_SIZES`, moved from the renderer, `TYPE_COLORS`, `COLORS` and `MEASURES`.                                                                                              |
+| `src/pdf/day-pdf-content.ts`        | The new `DayPdfContent`: `tripLine`, `band`, `items` with their `TimeMark`s and type, and the title that falls back on the type's label.                                    |
+| `src/pdf/day-pdf-renderer.ts`       | The header, the band, the blocks with their time column, bar and separator, the page-break rule. The page numbers and the output stay as they are.                          |
+
+`src/appointments/itinerary.ts` is not changed: `appointmentsOn`, `compareAppointments` and `nextDay` (from `local-time.ts`) are already exported.
+
+### Drawing a block
+
+1. Measure its start with `heightOfString`: the time column, and the type, title and first detail at the content's width. If the larger one does not fit above the bottom margin, add a page.
+2. Write the times at the left margin, 64 points wide. Write the type in its color, the title and the details at the content's `x`, with an explicit `width`. pdfkit keeps that `x` when the text continues on a new page; a renderer test checks it.
+3. Record a bar segment for each page the block spans: from its top, or the page's top margin, to its bottom, or the page's bottom margin.
+4. Draw the line to the next block, unless it is the last one.
+
+After the content, each page is visited once with `switchToPage`: its bar segments are filled, then its page number is written. The band is measured the same way, then its background and bar are filled before its text is written.
+
+### Tests
+
+The approach of R9 holds: pure functions checked as values, the real pdfkit and fonts behind spies.
+
+- `printable-text`: clusters left out, the spaces around them, nothing left, and the ignorables and font coverage as before.
+- `day-items` (new): the night rule, several lodgings in one night, the trip's last day, an end at 00:00, a lodging of one day, the order with check-ins and check-outs.
+- `day-pdf-content`: the new fields, the example trip's 17, 18 and 20 December and 3 January, a time on another date, the title fallback.
+- `day-pdf-renderer`: spies on `text` (with its `x` and options), `fontSize`, `fillColor`, `rect`, `moveTo` and `switchToPage`. They check the header's order and sizes, the band on page 1 only, the columns' `x`, the colors by type, one line between blocks, a block across pages with its `x` and a bar on each page, the sizes of FR-025, and SC-001 and SC-006 again.
+
+### The owner's check
+
+The tests check positions, sizes and colors, not whether the page reads well. T040 renders the PDFs of 17, 18 and 20 December, 3 January and a long day to images and shows them to the owner. The PR is updated only after the owner approves them.
+
 ## Open Items
 
 - **pdfkit's module format**: settled in T001. 0.21 does not load in Jest (its `fontkit` 3 is ESM only), so `pdfkit` is pinned to 0.20 (research R1). Moving to 0.21 later means running Jest with ESM support first.
@@ -196,6 +270,7 @@ Two points are worth the owner's eye:
 - **The app's side**: the APK must download the binary answer and hand it to the phone's viewer or share sheet. The API answers with the file and its name; nothing else is needed from it.
 - **Validate on Vercel**: the fonts and pdfkit are checked locally only (`dist/pdf/fonts`, the quickstart), with no production check before the MVP is ready. The first production deploy, before 2026-12-13, is the first run on the serverless runtime.
 - **Ship before 2026-12-13**: no migration is needed, but from that date only fixes ship (Principle III).
+- **The redesign and the deadline**: User Story 3 adds about a day of work before 2026-12-12. If it slips, the owner decides whether the first layout ships first, with the redesign as a fix after it.
 
 ## Complexity Tracking
 
