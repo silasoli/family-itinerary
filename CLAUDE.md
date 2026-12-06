@@ -118,7 +118,8 @@ npm run migration:run
 - The day's PDF (`GET /trips/:id/pdf?date=`) is built with pdfkit and DejaVu
   Sans inside the request, and never stored. Every text from the family goes
   through `printable` (`src/pdf/printable-text.ts`): a character outside the
-  supported set becomes one "□".
+  supported set, emoji included, is left out with the space it would double,
+  never drawn as a "□".
 - Implementing a feature: `/next-task` replaces Spec Kit's
   `/speckit-implement`. Each run does one task of `tasks.md`: tests from the
   spec before the code, implementation until they pass, and one commit. Once

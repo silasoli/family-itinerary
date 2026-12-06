@@ -145,9 +145,13 @@ One day of a trip as a PDF, with the same session rule.
 | ------ | -------------------------------- | ----------------------------------- |
 | `GET`  | `/trips/:id/pdf?date=YYYY-MM-DD` | `200` and the PDF, as an attachment |
 
-The PDF is in Portuguese: the trip, the day and its place in the trip, then
-the day's appointments in the trip view's order, their times as the clock at
-the destination, and every detail they have. It is made at each request and
+The PDF is in Portuguese, on A4. It opens with the day, its place in the trip
+and the trip, then, on a night spent in a lodging, a band that says where the
+family sleeps. Below come the day's appointments in the trip view's order, each
+with its times as the clock at the destination, its type and every detail it
+has. A lodging that covers a night enters the list only as its check-in and
+check-out. A character the font can't draw, such as an emoji, is left out. It
+is made at each request and
 never stored (`Cache-Control: no-store`), and named
 `roteiro-<destination>-YYYY-MM-DD.pdf`. A day outside the trip is refused with
 `PDF-001`. The full contract is in
