@@ -179,7 +179,7 @@ These tests may pass at once: User Story 2 is met by the design of User Story 1 
   - a "Day PDF" section with `GET /trips/:id/pdf?date=`, its answer and a link to specs/004-day-pdf/contracts/day-pdf-api.md;
   - `PDF-001` among the refusals;
   - src/pdf/ in the project structure, and DejaVu Sans with its license among the third-party files.
-- [ ] T025 Run the package.json scripts `typecheck`, `lint:check`, `format:check`, `test:unit`, `test:hooks`, `test:scripts` and `build` from the repository root, and check dist/pdf/fonts/. All must pass.
+- [x] T025 Run the package.json scripts `typecheck`, `lint:check`, `format:check`, `test:unit`, `test:hooks`, `test:scripts` and `build` from the repository root, and check dist/pdf/fonts/. All must pass.
 - [ ] T026 Run [quickstart.md](./quickstart.md) against the local Docker Postgres and the built API, then delete the test rows:
   - sections 1–8: the PDF of 2026-12-20 opened in a reader and on a phone, the first and last day, the empty day, the long day with emoji, the change shown on the next download, every refusal, and the trip view;
   - time the 10-appointment day (SC-001) and the 50-appointment day (SC-006).
