@@ -243,7 +243,7 @@ These tests may pass at once: User Story 2 is met by the design of User Story 1 
 ### Implementation for User Story 3
 
 - [x] T033 [US3] Leave out the clusters the font cannot draw in src/pdf/printable-text.ts, with the spaces they leave (data-model.md "Printable text"; research R3, R11). T029 goes green.
-- [ ] T034 [P] [US3] Add the texts and the layout constants (data-model.md "Type labels and colors", "Layout constants"):
+- [x] T034 [P] [US3] Add the texts and the layout constants (data-model.md "Type labels and colors", "Layout constants"):
   - in src/pdf/constants/labels.ts: `TEXTS.bandHeading`, `TEXTS.checkIn`, `TEXTS.checkOut` and `TEXTS.tripLine`;
   - in src/pdf/constants/layout.ts, new: `FONT_SIZES`, moved from the renderer, `TYPE_COLORS`, `COLORS` and `MEASURES`.
 - [ ] T035 [US3] Implement `dayItems(appointments, date)` in src/pdf/day-items.ts with `appointmentsOn`, `compareAppointments` and `nextDay` (data-model.md "Which lodging goes where"). T030 goes green.

@@ -45,6 +45,14 @@ export const DETAIL_LABELS = {
 } as const;
 
 export const TEXTS = {
+  dayLine: (weekday: string, day: number, month: string, year: number) =>
+    `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)}, ${day} de ${month} de ${year}`,
+  // A name or destination left empty by `printable` leaves only the other.
+  tripLine: (name: string, destination: string) =>
+    [name, destination].filter((part) => part !== '').join(' · '),
+  bandHeading: 'Hoje dormimos em',
+  checkIn: 'Check-in',
+  checkOut: 'Check-out',
   zoneLine: (zone: string) => `Horários no fuso do destino: ${zone}`,
   generatedLine: (date: string, time: string) => `Gerado em ${date} às ${time}`,
   emptyLine: 'Nenhum compromisso neste dia.',
