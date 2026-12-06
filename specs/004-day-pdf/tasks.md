@@ -258,7 +258,7 @@ These tests may pass at once: User Story 2 is met by the design of User Story 1 
 
 - [x] T038 [P] Update CLAUDE.md's decision on the day's PDF: a character outside the supported set is left out, never a "□". Update README.md where it describes the PDF's look or the "□".
 - [x] T039 Run the checks of T025 again: the package.json scripts `typecheck`, `lint:check`, `format:check`, `test:unit`, `test:hooks`, `test:scripts` and `build`, then check dist/pdf/fonts/. All must pass.
-- [ ] T040 Update the expected outcomes of [quickstart.md](./quickstart.md) for the band, the check-in and check-out, and no "□". Then run it again, against the local Docker Postgres and the built API, and delete the test rows:
+- [x] T040 Update the expected outcomes of [quickstart.md](./quickstart.md) for the band, the check-in and check-out, and no "□". Then run it again, against the local Docker Postgres and the built API, and delete the test rows:
   - render the pages of the PDFs of 2026-12-17, 2026-12-18, 2026-12-20, 2027-01-03 and the long day as images, show them to the owner, and wait for the owner's ok on the layout;
   - time SC-001 and SC-006 again.
 
