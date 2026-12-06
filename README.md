@@ -2,7 +2,8 @@
 
 Base API for the **Family Itinerary** app, built with [NestJS](https://nestjs.com/),
 Postgres and TypeORM: passwordless (email OTP) authentication, trips, each
-trip's appointments, day by day, and the app's first screen, Today.
+trip's appointments, day by day, the app's first screen, Today, and a day of
+a trip as a PDF.
 
 ## Features
 
@@ -136,6 +137,22 @@ optional `at` (`YYYY-MM-DD` or `YYYY-MM-DDTHH:MM`) previews another moment, as
 the clock at every trip's destination. The full contract is in
 [`specs/003-today/contracts/today-api.md`](specs/003-today/contracts/today-api.md).
 
+### Day PDF
+
+One day of a trip as a PDF, with the same session rule.
+
+| Method | Path                             | Answer                              |
+| ------ | -------------------------------- | ----------------------------------- |
+| `GET`  | `/trips/:id/pdf?date=YYYY-MM-DD` | `200` and the PDF, as an attachment |
+
+The PDF is in Portuguese: the trip, the day and its place in the trip, then
+the day's appointments in the trip view's order, their times as the clock at
+the destination, and every detail they have. It is made at each request and
+never stored (`Cache-Control: no-store`), and named
+`roteiro-<destination>-YYYY-MM-DD.pdf`. A day outside the trip is refused with
+`PDF-001`. The full contract is in
+[`specs/004-day-pdf/contracts/day-pdf-api.md`](specs/004-day-pdf/contracts/day-pdf-api.md).
+
 ### Errors
 
 Every refusal has the same body, and the app relies on `error.id`. The text
@@ -155,8 +172,10 @@ The catalog is in
 the appointment refusals (`APPT-001` to `APPT-004`, `TRIP-003`, `TRIP-004`)
 in
 [`specs/002-appointments/contracts/errors.md`](specs/002-appointments/contracts/errors.md),
-and `TRIP-005`, `TRIP-006` and `APPT-005` in
-[`specs/003-today/contracts/errors.md`](specs/003-today/contracts/errors.md).
+`TRIP-005`, `TRIP-006` and `APPT-005` in
+[`specs/003-today/contracts/errors.md`](specs/003-today/contracts/errors.md),
+and `PDF-001` (a day outside the trip) in
+[`specs/004-day-pdf/contracts/errors.md`](specs/004-day-pdf/contracts/errors.md).
 
 ## Migrations
 
@@ -223,6 +242,8 @@ src/
   appointments/ Appointment entity, service and controller, local times,
                days of a trip, no crossing between trips
   today/       GET /today: the trip of the moment and its day
+  pdf/         GET /trips/:id/pdf: one day as a PDF (content, pdfkit renderer,
+               printable text, DejaVu Sans fonts)
   mailer/      Nodemailer transporter + EJS login-code template
   health/      GET /health
   database/    TypeORM DataSource for the CLI + migrations
@@ -232,3 +253,9 @@ src/
   main.ts      Local server entry
   serverless.ts Vercel handler
 ```
+
+## Third-party files
+
+- `src/pdf/fonts/`: DejaVu Sans 2.37.3, regular and bold, embedded in the day
+  PDF. Bitstream Vera license, with DejaVu's changes in the public domain:
+  see [`src/pdf/fonts/LICENSE`](src/pdf/fonts/LICENSE).

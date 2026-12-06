@@ -175,7 +175,7 @@ These tests may pass at once: User Story 2 is met by the design of User Story 1 
 - [x] T023 [P] Update CLAUDE.md:
   - **Pitfall**: the PDF fonts reach `dist` only through the `nest-cli.json` assets glob (`pdf/fonts/**/*`), like the email templates. A font anywhere else won't ship.
   - **Decision**: the day's PDF is built with pdfkit and DejaVu Sans, inside the request and never stored. Every family text goes through `printable`, and a character outside the supported set becomes one "□".
-- [ ] T024 [P] Update README.md:
+- [x] T024 [P] Update README.md:
   - a "Day PDF" section with `GET /trips/:id/pdf?date=`, its answer and a link to specs/004-day-pdf/contracts/day-pdf-api.md;
   - `PDF-001` among the refusals;
   - src/pdf/ in the project structure, and DejaVu Sans with its license among the third-party files.
