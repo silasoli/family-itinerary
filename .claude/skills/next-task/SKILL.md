@@ -44,6 +44,11 @@ Then ask for the ok, and wait. Touch no file before the user agrees.
   until they pass.
 - Docs or configuration only: no tests.
 - Do only this task. If it needs something another task owns, stop and say so.
+- If the task cannot be done as the plan says (another version, another
+  approach, another file), stop before going that way. Explain the deviation
+  in at most 2 lines and ask for the ok with AskUserQuestion. If the user
+  agrees, record the reason in `plan.md`, next to what it changes, with the
+  task id, and commit it with the task. If not, stop.
 
 ## 4. Check, mark and commit
 
