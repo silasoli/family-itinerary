@@ -9,5 +9,6 @@ import { TripsService } from './services/trips.service';
   imports: [TypeOrmModule.forFeature([Trip]), AppointmentsModule],
   controllers: [TripsController],
   providers: [TripsService],
+  exports: [TripsService],
 })
 export class TripsModule {}
