@@ -27,4 +27,5 @@ npm-debug.log*
 
 # Claude Code (personal, per-machine)
 .claude/settings.local.json
+.claude/worktrees/
 CLAUDE.local.md
