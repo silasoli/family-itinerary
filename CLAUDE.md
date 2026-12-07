@@ -51,6 +51,11 @@ npm run migration:run
   or it silently won't apply in production.
 - Email templates reach `dist` only through the `nest-cli.json` assets glob
   (`mailer/templates/**/*.ejs`). A template anywhere else won't ship.
+- The PDF fonts reach `dist` the same way, through `pdf/fonts/**/*`. A font
+  anywhere else won't ship.
+- `pdfkit` stays on 0.20: 0.21 needs `fontkit` 3, which is ESM only, and
+  Jest's CommonJS runtime can't load it. Moving up means running Jest with ESM
+  first.
 - The global `ValidationPipe` uses `whitelist` + `forbidNonWhitelisted`: a DTO
   property without a class-validator decorator is rejected with a 400 when a
   client sends it. Decorate every field a request may carry.
@@ -110,6 +115,11 @@ npm run migration:run
 - Today (`GET /today`) reads the clock once per request, through the `Clock`
   provider, and each trip's zone decides its date and current time. Tests
   replace `Clock` and set `process.env.TZ` far from UTC.
+- The day's PDF (`GET /trips/:id/pdf?date=`) is built with pdfkit and DejaVu
+  Sans inside the request, and never stored. Every text from the family goes
+  through `printable` (`src/pdf/printable-text.ts`): a character outside the
+  supported set, emoji included, is left out with the space it would double,
+  never drawn as a "□".
 - Implementing a feature: `/next-task` replaces Spec Kit's
   `/speckit-implement`. Each run does one task of `tasks.md`: tests from the
   spec before the code, implementation until they pass, and one commit. Once

@@ -313,18 +313,81 @@ describe('[UNIT] TripsService', () => {
     });
   });
 
+  // Day PDF spec, FR-013: the trip and its appointments come from one
+  // snapshot, so a change shows completely or not at all.
+  describe('findWithAppointments', () => {
+    it('reads the trip, then its appointments, in one REPEATABLE READ transaction', async () => {
+      manager.findOne.mockResolvedValue(aTrip());
+
+      await service.findWithAppointments(TRIP_ID);
+
+      expect(dataSource.transaction).toHaveBeenCalledTimes(1);
+      expect(dataSource.transaction.mock.calls[0][0]).toBe('REPEATABLE READ');
+      expect(manager.findOne).toHaveBeenCalledWith(Trip, {
+        where: { id: TRIP_ID },
+      });
+      expect(appointments.findByTrip).toHaveBeenCalledWith(TRIP_ID, manager);
+      expect(manager.findOne.mock.invocationCallOrder[0]).toBeLessThan(
+        appointments.findByTrip.mock.invocationCallOrder[0],
+      );
+      expect(repository.findOneBy).not.toHaveBeenCalled();
+    });
+
+    it('returns the trip and its appointments', async () => {
+      const trip = aTrip();
+      const flight = anAppointment();
+      manager.findOne.mockResolvedValue(trip);
+      appointments.findByTrip.mockResolvedValue([flight]);
+
+      await expect(service.findWithAppointments(TRIP_ID)).resolves.toEqual({
+        trip,
+        appointments: [flight],
+      });
+    });
+
+    it('answers TRIP-001 for a malformed id without a query (US1 scenario 10)', async () => {
+      await expect(service.findWithAppointments('abc')).rejects.toBe(
+        TRIP_ERRORS.NOT_FOUND,
+      );
+
+      expect(dataSource.transaction).not.toHaveBeenCalled();
+      expect(manager.findOne).not.toHaveBeenCalled();
+      expect(appointments.findByTrip).not.toHaveBeenCalled();
+    });
+
+    it('answers TRIP-001 for an unknown trip, or one deleted before the read (US1 scenario 10, US2 scenario 5)', async () => {
+      manager.findOne.mockResolvedValue(null);
+
+      await expect(service.findWithAppointments(TRIP_ID)).rejects.toBe(
+        TRIP_ERRORS.NOT_FOUND,
+      );
+
+      expect(appointments.findByTrip).not.toHaveBeenCalled();
+    });
+
+    it('takes no lock', async () => {
+      manager.findOne.mockResolvedValue(aTrip());
+
+      await service.findWithAppointments(TRIP_ID);
+
+      expect(manager.query).not.toHaveBeenCalled();
+      expect(locksTaken(manager)).toEqual([]);
+    });
+  });
+
   describe('findItinerary', () => {
     it('answers TRIP-001 for a malformed id without a query (US2 scenario 9)', async () => {
       await expect(service.findItinerary('abc')).rejects.toBe(
         TRIP_ERRORS.NOT_FOUND,
       );
 
-      expect(repository.findOneBy).not.toHaveBeenCalled();
+      expect(dataSource.transaction).not.toHaveBeenCalled();
+      expect(manager.findOne).not.toHaveBeenCalled();
       expect(appointments.findByTrip).not.toHaveBeenCalled();
     });
 
     it('answers TRIP-001 for a trip that does not exist (US2 scenario 9)', async () => {
-      repository.findOneBy.mockResolvedValue(null);
+      manager.findOne.mockResolvedValue(null);
 
       await expect(service.findItinerary(TRIP_ID)).rejects.toBe(
         TRIP_ERRORS.NOT_FOUND,
@@ -336,12 +399,13 @@ describe('[UNIT] TripsService', () => {
     it('returns the trip with its days (US2 scenario 1)', async () => {
       const trip = aTrip({ startDate: '2026-12-17', endDate: '2026-12-18' });
       const flight = anAppointment();
-      repository.findOneBy.mockResolvedValue(trip);
+      manager.findOne.mockResolvedValue(trip);
       appointments.findByTrip.mockResolvedValue([flight]);
 
       const itinerary = await service.findItinerary(TRIP_ID);
 
-      expect(appointments.findByTrip).toHaveBeenCalledWith(TRIP_ID);
+      expect(dataSource.transaction.mock.calls[0][0]).toBe('REPEATABLE READ');
+      expect(appointments.findByTrip).toHaveBeenCalledWith(TRIP_ID, manager);
       expect(itinerary).toEqual({
         trip,
         days: [

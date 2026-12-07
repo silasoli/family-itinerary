@@ -16,6 +16,7 @@ import {
   TripDay,
   tripChangeRefusal,
 } from '../../appointments/itinerary';
+import { Appointment } from '../../appointments/entities/appointment.entity';
 import { AppointmentsService } from '../../appointments/services/appointments.service';
 import { lockItineraryWrites } from '../../common/database/itinerary-lock';
 import { TRIP_ERRORS } from '../constants/trips.errors';
@@ -37,6 +38,11 @@ type TripChanges = Partial<Pick<Trip, (typeof EDITABLE_FIELDS)[number]>>;
 export interface TripItinerary {
   trip: Trip;
   days: TripDay[];
+}
+
+export interface TripWithAppointments {
+  trip: Trip;
+  appointments: Appointment[];
 }
 
 const CHECK_VIOLATION = '23514';
@@ -106,9 +112,27 @@ export class TripsService {
   }
 
   public async findItinerary(id: string): Promise<TripItinerary> {
-    const trip = await this.findOne(id);
-    const appointments = await this.appointmentsService.findByTrip(id);
+    const { trip, appointments } = await this.findWithAppointments(id);
     return { trip, days: buildDays(trip, appointments) };
+  }
+
+  // At READ COMMITTED each query sees what was committed before it started,
+  // so a write between the two reads could show half of a change, or a
+  // deleted trip with no appointments. REPEATABLE READ takes one snapshot at
+  // the first query and keeps it, and a read takes no lock (FR-013).
+  public async findWithAppointments(id: string): Promise<TripWithAppointments> {
+    if (!isUUID(id)) throw TRIP_ERRORS.NOT_FOUND;
+
+    return this.dataSource.transaction('REPEATABLE READ', async (manager) => {
+      const trip = await manager.findOne(Trip, { where: { id } });
+      if (!trip) throw TRIP_ERRORS.NOT_FOUND;
+
+      const appointments = await this.appointmentsService.findByTrip(
+        id,
+        manager,
+      );
+      return { trip, appointments };
+    });
   }
 
   public async update(id: string, dto: UpdateTripDto): Promise<Trip> {
