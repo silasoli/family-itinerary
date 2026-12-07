@@ -22,6 +22,8 @@ export const SUPPORTED_CODE_POINTS: ReadonlyArray<readonly [number, number]> = [
 // is judged by the heart alone.
 const IGNORABLE = /\p{Default_Ignorable_Code_Point}/gu;
 
+const SPACE = /^\p{Space_Separator}$/u;
+
 const graphemes = new Intl.Segmenter('pt-BR', { granularity: 'grapheme' });
 
 function isSupported(codePoint: number): boolean {
@@ -35,16 +37,19 @@ function isSupported(codePoint: number): boolean {
 // are kept or left out. The spaces around a run of clusters left out become
 // one space between two words, and none at the start or end of a line, so an
 // emoji between two words leaves one space (FR-016). Spaces elsewhere stay as
-// typed.
-function printableLine(line: string): string {
+// typed. A line with nothing but clusters left out, and spaces, gives null:
+// it goes with its break, so no blank line marks where they were.
+function printableLine(line: string): string | null {
   let result = '';
   let spaces = '';
   let leftOut = false;
   for (const { segment } of graphemes.segment(line)) {
     const kept = segment.replace(IGNORABLE, '');
     if (kept === '') continue;
-    if (kept === ' ') {
-      spaces += kept;
+    // A no-break space parts two words like a plain one, and a space the
+    // font lacks, such as a thin space, still parts them.
+    if (SPACE.test(kept)) {
+      spaces += isSupported(kept.codePointAt(0)!) ? kept : ' ';
       continue;
     }
     const drawable = [...kept].every((character) =>
@@ -61,6 +66,7 @@ function printableLine(line: string): string {
     spaces = '';
     leftOut = false;
   }
+  if (leftOut && result === '') return null;
   return leftOut ? result : result + spaces;
 }
 
@@ -71,5 +77,6 @@ export function printable(text: string): string {
     .replace(/\t/g, ' ')
     .split('\n')
     .map(printableLine)
+    .filter((line) => line !== null)
     .join('\n');
 }

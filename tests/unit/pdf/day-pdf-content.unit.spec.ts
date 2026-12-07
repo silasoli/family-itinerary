@@ -526,6 +526,23 @@ describe('[UNIT] dayPdfContent', () => {
       expect(content.items[0].details).toHaveLength(1);
     });
 
+    it('leaves out notes whose every line had nothing printable, and a line left empty', () => {
+      const content = contentOf('2026-12-20', [
+        appointment('Jantar na Barra', '2026-12-20T20:00', '2026-12-20T22:00', {
+          place: 'Barra',
+          notes: '🏖️\n🎉',
+        }),
+        appointment('Praia do Forte', '2026-12-20T08:00', '2026-12-20T12:00', {
+          notes: '🎉\nLevar protetor',
+        }),
+      ]);
+
+      expect(content.items.map((item) => item.details)).toEqual([
+        [{ label: 'Observações', value: 'Levar protetor' }],
+        [{ label: 'Local', value: 'Barra' }],
+      ]);
+    });
+
     it('leaves out a stay’s detail with nothing printable', () => {
       const house = lodging(
         'Casa da avó',

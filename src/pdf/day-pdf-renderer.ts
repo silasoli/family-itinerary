@@ -156,33 +156,60 @@ function drawHeader(doc: Doc, content: DayPdfContent, columns: Columns) {
   doc.y += MEASURES.sectionSpace;
 }
 
-// The background is filled first and the text written over it, so the band
-// is measured before anything is drawn.
+// The background is filled first and the text written over it, so each part
+// of the band is measured before anything is drawn. A band too long for the
+// first page goes on at the top of the next, with its own background and
+// bar, and a lodging never split between two pages (FR-022).
 function drawBand(doc: Doc, band: LodgingBand, columns: Columns): void {
-  const { bandPadding, barWidth, sectionSpace } = MEASURES;
+  const { margins, bandPadding, barWidth, sectionSpace } = MEASURES;
   const x = columns.left + barWidth + bandPadding;
   const width = columns.right - bandPadding - x;
+  const heights = band.stays.map(
+    (stay) =>
+      heightOf(doc, STYLES.bandTitle, stay.title, width) +
+      stay.details.reduce(
+        (sum, detail) => sum + detailHeight(doc, detail, width),
+        0,
+      ),
+  );
 
-  let height =
-    2 * bandPadding + heightOf(doc, STYLES.bandHeading, band.heading, width);
-  for (const stay of band.stays) {
-    height += heightOf(doc, STYLES.bandTitle, stay.title, width);
-    for (const detail of stay.details)
-      height += detailHeight(doc, detail, width);
+  let next = 0;
+  while (next < band.stays.length) {
+    const top = doc.y;
+    const heading =
+      next === 0 ? heightOf(doc, STYLES.bandHeading, band.heading, width) : 0;
+    const room = doc.page.maxY() - top - 2 * bandPadding - heading;
+    let end = next;
+    let stays = 0;
+    while (end < heights.length && stays + heights[end] <= room)
+      stays += heights[end++];
+    if (end === next) {
+      // The next lodging goes to a new page, unless it is already at the top
+      // of one: taller than a page, it has nowhere better to go.
+      if (top > margins.top) {
+        doc.addPage();
+        continue;
+      }
+      stays += heights[end++];
+    }
+
+    const box = heading + stays + 2 * bandPadding;
+    doc
+      .rect(columns.left, top, columns.right - columns.left, box)
+      .fill(COLORS.bandBackground);
+    doc.rect(columns.left, top, barWidth, box).fill(TYPE_COLORS.lodging);
+
+    doc.y = top + bandPadding;
+    if (next === 0) write(doc, STYLES.bandHeading, band.heading, x, { width });
+    for (const stay of band.stays.slice(next, end)) {
+      write(doc, STYLES.bandTitle, stay.title, x, { width });
+      drawDetails(doc, stay.details, x, width);
+    }
+    doc.y = top + box;
+    next = end;
+    if (next < band.stays.length) doc.addPage();
   }
-
-  const top = doc.y;
-  doc
-    .rect(columns.left, top, columns.right - columns.left, height)
-    .fill(COLORS.bandBackground);
-  doc.rect(columns.left, top, barWidth, height).fill(TYPE_COLORS.lodging);
-
-  write(doc, STYLES.bandHeading, band.heading, x, { width }, top + bandPadding);
-  for (const stay of band.stays) {
-    write(doc, STYLES.bandTitle, stay.title, x, { width });
-    drawDetails(doc, stay.details, x, width);
-  }
-  doc.y = top + height + sectionSpace;
+  doc.y += sectionSpace;
 }
 
 function timeColumnHeight(doc: Doc, item: DayItem): number {

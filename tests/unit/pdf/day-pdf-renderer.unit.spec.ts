@@ -21,7 +21,7 @@ const ONE_MB = 1024 * 1024;
 
 // data-model.md, "Layout constants".
 const PAGE_HEIGHT = 841.89;
-const MARGIN = { left: 48, right: 48, bottom: 64 };
+const MARGIN = { top: 48, left: 48, right: 48, bottom: 64 };
 const CONTENT_BOTTOM = PAGE_HEIGHT - MARGIN.bottom;
 const TIME_COLUMN = { x: 48, width: 64 };
 const BAR = { x: 122, width: 4 };
@@ -535,6 +535,103 @@ describe('[UNIT] renderDayPdf', () => {
     });
   });
 
+  describe('a band too long for the first page (FR-022)', () => {
+    let content: DayPdfContent;
+    let result: Drawing;
+    let band: Drawn[];
+
+    // Nine lodgings that cover the same night, with the longest address and
+    // booking code, and one appointment.
+    beforeEach(async () => {
+      content = contentOf('2026-12-20', [
+        ...Array.from({ length: 9 }, (_, index) =>
+          appointment(
+            `Hotel ${index + 1}`,
+            '2026-12-19T14:00',
+            '2026-12-22T12:00',
+            {
+              id: appointmentId(300 + index),
+              type: 'lodging',
+              address: `Rua ${index + 1} `.repeat(40).slice(0, 200),
+              bookingCode: `R${index + 1}`.repeat(50),
+            },
+          ),
+        ),
+        appointment(
+          'Passeio no Pelourinho',
+          '2026-12-20T10:00',
+          '2026-12-20T12:00',
+          { id: appointmentId(320) },
+        ),
+      ]);
+      await renderDayPdf(content);
+      result = drawing();
+      const start = headerTexts(content).length;
+      band = body(result).slice(start, start + bandTexts(content).length);
+    });
+
+    const staysOf = (texts: Drawn[]): Drawn[][] => {
+      let index = 1;
+      return content.band!.stays.map(({ details }) => {
+        const count = 1 + 2 * details.length;
+        const stay = texts.slice(index, index + count);
+        index += count;
+        return stay;
+      });
+    };
+
+    it('draws every stay in order, going on to the next page', () => {
+      expect(band.map((each) => each.text)).toEqual(bandTexts(content));
+      expect(pagesOf(band)).toEqual(new Set([0, 1]));
+    });
+
+    it('never splits a stay between two pages', () => {
+      for (const stay of staysOf(band)) expect(pagesOf(stay).size).toBe(1);
+    });
+
+    it('fills its background and its bar on each of its pages, inside the margins and under its text', () => {
+      for (const page of [0, 1]) {
+        const texts = band.filter((each) => pagesOf([each]).has(page));
+        const extent = extentOn(texts, page);
+        const first = Math.min(...texts.map((each) => each.order));
+        const before = result.fills.filter(
+          (fill) => fill.page === page && fill.order < first,
+        );
+        const background = before
+          .filter((fill) => fill.color === BAND_BACKGROUND)
+          .flatMap((fill) => fill.rects);
+        const bar = before
+          .filter((fill) => fill.color === TYPE_COLORS.lodging)
+          .flatMap((fill) => fill.rects)
+          .filter((rect) => Math.abs(rect.x - MARGIN.left) < 0.5);
+
+        for (const rects of [background, bar]) {
+          expect(rects).toHaveLength(1);
+          expect(covers(rects[0], extent)).toBe(true);
+          expect(rects[0].y).toBeGreaterThanOrEqual(MARGIN.top - 0.5);
+          expect(rects[0].y + rects[0].height).toBeLessThanOrEqual(
+            CONTENT_BOTTOM + 0.5,
+          );
+        }
+      }
+      expect(
+        result.fills.filter((fill) => fill.color === BAND_BACKGROUND),
+      ).toHaveLength(2);
+    });
+
+    it('starts the list right below the band, on the band’s last page', () => {
+      const [block] = blocksOf(result, content);
+      const background = result.fills
+        .filter((fill) => fill.page === 1 && fill.color === BAND_BACKGROUND)
+        .flatMap((fill) => fill.rects)[0];
+
+      expect(pagesOf(block.texts)).toEqual(new Set([1]));
+      const top = extentOn(block.texts, 1).top;
+      expect(top).toBeGreaterThan(background.y + background.height);
+      expect(top).toBeLessThan(background.y + background.height + 40);
+    });
+  });
+
   describe('the blocks (FR-024, US3 scenario 3)', () => {
     let content: DayPdfContent;
     let result: Drawing;
@@ -850,12 +947,54 @@ describe('[UNIT] renderDayPdf', () => {
   });
 
   describe('page breaks between short blocks (FR-026)', () => {
+    let result: Drawing;
     let blocks: Block[];
 
     beforeEach(async () => {
-      const content = contentOf('2026-12-20', shortDay(40));
+      const day = shortDay(40);
+      // A one-line note on the first block brings a later block's end within
+      // a gap of the bottom margin, where the next line has no room.
+      day[0].notes = 'Levar protetor solar.';
+      const content = contentOf('2026-12-20', day);
       await renderDayPdf(content);
-      blocks = blocksOf(drawing(), content);
+      result = drawing();
+      blocks = blocksOf(result, content);
+    });
+
+    it('draws each line between blocks inside the content area, and none above a page’s first block (FR-024)', () => {
+      const lines = result.strokes
+        .filter((stroke) => stroke.color === SEPARATOR.color)
+        .map((stroke) => ({ page: stroke.page, y: stroke.points[0][1] }));
+
+      for (const { y } of lines) {
+        expect(y).toBeGreaterThan(MARGIN.top);
+        expect(y).toBeLessThanOrEqual(CONTENT_BOTTOM);
+      }
+      let crossings = 0;
+      for (let index = 1; index < blocks.length; index++) {
+        const [previousPage] = pagesOf(blocks[index - 1].texts);
+        const [page] = pagesOf(blocks[index].texts);
+        const previous = extentOn(blocks[index - 1].texts, previousPage);
+        const next = extentOn(blocks[index].texts, page);
+        const below = lines.filter(
+          (line) =>
+            line.page === previousPage &&
+            line.y > previous.textBottom &&
+            (page !== previousPage || line.y < next.top),
+        );
+        const above = lines.filter(
+          (line) => line.page === page && line.y < next.top,
+        );
+
+        if (page === previousPage) {
+          expect(below).toHaveLength(1);
+        } else {
+          crossings++;
+          expect(below.length).toBeLessThanOrEqual(1);
+          expect(above).toEqual([]);
+        }
+      }
+      expect(crossings).toBeGreaterThan(0);
     });
 
     it('never splits a block that fits on a page', () => {

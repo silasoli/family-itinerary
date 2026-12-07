@@ -100,6 +100,9 @@ Every color has a contrast of at least 4.5:1 on white, so the type's label is wr
 | A code point that draws nothing (`Default_Ignorable_Code_Point`)           | Nothing                                                        |
 | An emoji or any cluster the font cannot draw: "🏖️", "❤️", "👍🏽", "🇧🇷", "👨‍👩‍👧" | Nothing, and a space left doubled or at a line's edge goes too |
 | "Praia 🏖️ do Forte"                                                        | "Praia do Forte"                                               |
+| A no-break space (U+00A0, U+202F)                                          | As typed; next to a cluster left out, a space like any other   |
+| A space the font lacks, such as a thin space (U+2009)                      | A space                                                        |
+| A line with nothing but spaces left once its clusters are left out         | Gone, with its line break                                      |
 
 ## Layout constants (research R11, in `src/pdf/constants/layout.ts`)
 
@@ -125,7 +128,7 @@ Every color has a contrast of at least 4.5:1 on white, so the type's label is wr
 
 - **Colors**: the type colors above; text `#1A1A1A`; small print `#555555`; the line between blocks `#D4D4D4`, 0.75 points; the band's background `#F3EEFC`.
 - **Spacing**: 10 points above and below the line between blocks; 10 points of padding inside the band; 16 points between the header and the band, and between the band and the list.
-- **Page 1**: the header, the band, then the items or the empty line. **Every page**: "Página N de M" at the bottom. **Later pages**: items only.
+- **Page 1**: the header, the band, then the items or the empty line. **Every page**: "Página N de M" at the bottom. **Later pages**: items only, after the rest of a band too long for page 1, which goes on at the top of page 2 with its background and bar, each lodging whole.
 - **Page breaks**: a block starts on a new page unless its times, type, title and first detail fit. A longer block continues on the next page, in its column, with a bar segment on each page it spans.
 
 ## Read consistency (research R6)

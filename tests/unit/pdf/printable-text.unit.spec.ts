@@ -134,6 +134,40 @@ describe('[UNIT] printable', () => {
     },
   );
 
+  it('takes away a line left empty by characters left out, with its break', () => {
+    expect(printable('🏖️\n🎉')).toBe('');
+    expect(printable('🎉\nLevar protetor')).toBe('Levar protetor');
+    expect(printable('Levar protetor\n 🧴 \nChapéu')).toBe(
+      'Levar protetor\nChapéu',
+    );
+    expect(printable('Reserva às 20h\n🎉')).toBe('Reserva às 20h');
+  });
+
+  it('keeps the empty lines the family typed', () => {
+    expect(printable('Linha 1\n\nLinha 3')).toBe('Linha 1\n\nLinha 3');
+    expect(printable('Linha 1\n   \nLinha 3')).toBe('Linha 1\n   \nLinha 3');
+  });
+
+  it.each([
+    ['no-break space', ' '],
+    ['narrow no-break space', ' '],
+    ['thin space', ' '],
+    ['ideographic space', '　'],
+  ])(
+    'counts a %s as a space around a character left out (FR-016)',
+    (_name, space) => {
+      expect(printable(`Praia${space}🏖️ do Forte`)).toBe('Praia do Forte');
+      expect(printable(`Praia 🏖️${space}do Forte`)).toBe('Praia do Forte');
+      expect(printable(`🎉${space}Réveillon${space}🎉`)).toBe('Réveillon');
+    },
+  );
+
+  it('keeps a no-break space as typed, and shows a space the font lacks as a plain one', () => {
+    expect(printable('R$ 100')).toBe('R$ 100');
+    expect(printable('10 h')).toBe('10 h');
+    expect(printable('Praia do　Forte')).toBe('Praia do Forte');
+  });
+
   it('keeps the spaces the family typed where nothing is left out', () => {
     expect(printable('Mesa  12 ')).toBe('Mesa  12 ');
     expect(printable('  - Protetor solar\n  - Chapéu')).toBe(

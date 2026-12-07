@@ -31,6 +31,7 @@ After the first PDFs were read, the owner found the layout poor and asked for a 
 - Q: Does a block still name its type, next to the colored bar? → A: Yes, above the title, in the bar's color, so a black-and-white print keeps it.
 - Q: How small may the text be? → A: The body is at least 12 points.
 - Q: What happens to emoji and other characters the font cannot draw? → A: They are left out, and leave no "□".
+- Q: What if the band is too long for the first page, with many lodgings in one night? → A: It goes on at the top of the next page, with its background and bar, and never splits a lodging (T041).
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -111,7 +112,7 @@ A family member opens the day's PDF on the phone, or prints it, and sees at once
 8. **Given** a lodging that starts and ends on the same day, such as a day use from 10:00 to 18:00, **Then** it is a block like any other: "10:00" over "18:00", "Hospedagem" and its title, with no band, check-in or check-out of its own.
 9. **Given** a title "Passeio de barco 🚤 na Baía", **Then** the PDF shows "Passeio de barco na Baía": no emoji, no "□" and no doubled space. A title with nothing left, such as "🎉🎉", shows the name of its type instead.
 10. **Given** any PDF, **Then** no text of the band, the blocks or the empty line is under 12 points, and only the time zone line, the generation moment and the page numbers are smaller, at 10 points.
-11. **Given** a day long enough for several pages, **Then** a block starts on a new page unless its times, type, title and first detail fit; a block longer than what is left continues on the next page, with its bar and in its column; and the header and the band are on the first page only.
+11. **Given** a day long enough for several pages, **Then** a block starts on a new page unless its times, type, title and first detail fit; a block longer than what is left continues on the next page, with its bar and in its column; and the header and the band are on the first page only, but for a band too long for it, which goes on at the top of the next page (FR-022).
 
 ---
 
@@ -138,10 +139,10 @@ A family member opens the day's PDF on the phone, or prints it, and sees at once
   - Notes keep their line breaks. Every text is shown in full, never cut, whatever its length within the limits of feature #4.
   - Each detail is one paragraph, "Label: value", that starts on its own line and wraps onto as many lines as it needs. A long address or link is never shrunk or cut.
   - The link is shown in full, so it can be read on paper. With no spaces to break at, it may break at any character, and it still opens whole when tapped in a PDF reader that allows it.
-  - Characters the PDF cannot draw, such as emoji or flags, are left out, each whole, however many code points make it up, and leave no mark: no "□". A space left doubled, or at the start or end of a line, by one of them goes with it: "Praia 🏖️ do Forte" becomes "Praia do Forte". The rest of the text is kept and the PDF is still produced.
+  - Characters the PDF cannot draw, such as emoji or flags, are left out, each whole, however many code points make it up, and leave no mark: no "□". A space left doubled, or at the start or end of a line, by one of them goes with it: "Praia 🏖️ do Forte" becomes "Praia do Forte". A no-break space, or a space the font lacks, counts as a space there. A line left with nothing but spaces goes with its line break, so it leaves no blank line, and a detail left with nothing, such as notes of emoji only on two lines, is not shown, like an absent one. The rest of the text is kept and the PDF is still produced.
   - A title with nothing left shows the name of its type. A detail with nothing left is not shown, like an absent one. A trip name or destination with nothing left leaves only the other in the header's trip line.
   - A tab is shown as a space, and a line or paragraph separator (U+2028, U+2029) as a line break. Characters that draw nothing, such as zero-width characters, variation selectors and bidirectional marks, are left out too.
-- **Long days**: when the appointments do not fit on one page, they continue on the next pages. Nothing is lost between pages. The header, the generation moment and the band are on the first page only, and every page, the first included, shows its number and the total. A block that does not fit continues on the next page as FR-026 says.
+- **Long days**: when the appointments do not fit on one page, they continue on the next pages. Nothing is lost between pages. The header and the generation moment are on the first page only, and so is the band unless it is too long for it (FR-022). Every page, the first included, shows its number and the total. A block that does not fit continues on the next page as FR-026 says.
 - **What the PDF never shows**: identifiers, email addresses, who registered or changed anything, and when appointments were registered or last changed.
 - **The generation moment**: read once from the API's clock at the request, cut to the minute, and shown as the date and time at the destination, in the trip's time zone, as Today reads it (feature #5).
 - **Two family members at the same time**: each gets a PDF of the data as saved at the moment of their request. The trip and its appointments are read together, as of one moment: a change saved during the request either shows completely or not at all, never half of it, and a trip deleted during the request gives `TRIP-001`, never a PDF of an empty day.
@@ -195,7 +196,8 @@ How the page looks (User Story 3). FR-006 to FR-008 say what the PDF shows; thes
   - it reads "Hoje dormimos em", then, for each such lodging, its title in bold and, as "Label: value", only its address and booking code, those it has;
   - a lodging covers the night of the day when the trip view lists it both on that day and on the next one;
   - several lodgings that cover the night are listed in the trip view's order. With none, on the trip's last day or with no lodging registered, there is no band;
-  - the band has a light background in the lodging color, and the bar of FR-024 along its side.
+  - the band has a light background in the lodging color, and the bar of FR-024 along its side;
+  - a band too long for the first page goes on at the top of the next one, with its background and bar there too. A lodging is never split between two pages, and the list starts right after the band.
 - **FR-023**: Check-in and check-out. A lodging that covers at least one night is never a block of the list. Instead:
   - its check-in is in the list on the first day the trip view lists it, at its start: "Check-in" as the type, its one time, its title and every detail it has (FR-008);
   - its check-out is in the list on the last day the trip view lists it, at its end: "Check-out" as the type, its one time and its title only;
@@ -212,7 +214,7 @@ How the page looks (User Story 3). FR-006 to FR-008 say what the PDF shows; thes
   There is one color per type, the same in every PDF: transport, lodging (also its check-in, its check-out and the band), meal or tour, and free time. Each is dark enough to read as text on white, and the type is always written too, so a print in black and white loses nothing.
 
 - **FR-025**: Sizes. The body, the band, the type, the details of each block and the empty-day line, is at least 12 points, and the titles and times are larger. Only the time zone line, the generation moment and the page numbers are smaller, at 10 points, never less.
-- **FR-026**: Page breaks. A block starts on a new page unless its times, type, title and first detail fit on the current one. A block longer than the space left continues on the next page, with its bar on each page it spans and its text in its column. Later pages show only blocks and the page number (FR-012).
+- **FR-026**: Page breaks. A block starts on a new page unless its times, type, title and first detail fit on the current one. A block longer than the space left continues on the next page, with its bar on each page it spans and its text in its column. Later pages show only blocks, the rest of a band too long for the first page (FR-022), and the page number (FR-012).
 
 ### Refusals
 

@@ -232,7 +232,7 @@ The times are 16 points, bold. A time on another date has its `DD/MM` above it a
 
 | File                                | Change                                                                                                                                                                                                                                                                                                                  |
 | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/pdf/printable-text.ts`         | A cluster the font cannot draw is left out, not replaced by "□". A space it leaves doubled, or at the start or end of a line, goes with it (R3, R11).                                                                                                                                                                   |
+| `src/pdf/printable-text.ts`         | A cluster the font cannot draw is left out, not replaced by "□". A space it leaves doubled, or at the start or end of a line, goes with it (R3, R11). T041: a no-break space, or a space the font lacks, counts as a space there, and a line left with nothing but spaces goes with its break.                          |
 | `src/pdf/day-items.ts` (new)        | `dayItems(appointments, date)`: the lodgings that cover the night, and the list's items, each an appointment, a check-in or a check-out, sorted with `compareAppointments`.                                                                                                                                             |
 | `src/pdf/constants/labels.ts`       | `TEXTS.bandHeading`, `TEXTS.checkIn`, `TEXTS.checkOut` and `TEXTS.tripLine`; the day line with a capital letter.                                                                                                                                                                                                        |
 | `src/pdf/constants/layout.ts` (new) | `FONT_SIZES`, moved from the renderer, `TYPE_COLORS`, `COLORS` and `MEASURES`. T034 creates them; the old renderer keeps its own `FONT_SIZES` until T037 redraws it and imports these (decided by the owner).                                                                                                           |
@@ -248,7 +248,7 @@ The times are 16 points, bold. A time on another date has its `DD/MM` above it a
 3. Record a bar segment for each page the block spans: from its top, or the page's top margin, to its bottom, or the page's bottom margin.
 4. Draw the line to the next block, unless it is the last one.
 
-After the content, each page is visited once with `switchToPage`: its bar segments are filled, then its page number is written. The band is measured the same way, then its background and bar are filled before its text is written.
+After the content, each page is visited once with `switchToPage`: its bar segments are filled, then its page number is written. The band is measured the same way, then its background and bar are filled before its text is written. T041: the lodgings that do not fit above the bottom margin go on at the top of the next page, with their own background and bar, each lodging whole (decided by the owner).
 
 ### Tests
 
@@ -257,7 +257,7 @@ The approach of R9 holds: pure functions checked as values, the real pdfkit and 
 - `printable-text`: clusters left out, the spaces around them, nothing left, and the ignorables and font coverage as before.
 - `day-items` (new): the night rule, several lodgings in one night, the trip's last day, an end at 00:00, a lodging of one day, the order with check-ins and check-outs.
 - `day-pdf-content`: the new fields, the example trip's 17, 18 and 20 December and 3 January, a time on another date, the title fallback.
-- `day-pdf-renderer`: spies on `text` (with its `x` and options), `fontSize`, `fillColor`, `rect`, `moveTo` and `switchToPage`. They check the header's order and sizes, the band on page 1 only, the columns' `x`, the colors by type, one line between blocks, a block across pages with its `x` and a bar on each page, the sizes of FR-025, and SC-001 and SC-006 again.
+- `day-pdf-renderer`: spies on `text` (with its `x` and options), `fontSize`, `fillColor`, `rect`, `moveTo` and `switchToPage`. They check the header's order and sizes, the band on page 1 only, or going on to page 2 when too long (T041), the columns' `x`, the colors by type, one line between blocks, inside the content area on a long day (T041), a block across pages with its `x` and a bar on each page, the sizes of FR-025, and SC-001 and SC-006 again.
 
 ### The owner's check
 
