@@ -120,6 +120,12 @@ npm run migration:run
   through `printable` (`src/pdf/printable-text.ts`): a character outside the
   supported set, emoji included, is left out with the space it would double,
   never drawn as a "□".
+- Starting a feature: after a `/clear`, `/feature` takes an issue (`#N`), or
+  a description it turns into one, from `/speckit-specify` to
+  `/speckit-analyze` on a `feat/N-<name>` branch, with the `spec-reviewer` and,
+  when it asks, `/speckit-clarify`. It stops for an ok after the spec, the
+  plan and the tasks, commits the spec's folder, and moves the card from
+  "Spec" to "Em andamento", ready for `/next-task`.
 - Implementing a feature: `/next-task` replaces Spec Kit's
   `/speckit-implement`. Each run does one task of `tasks.md`: tests from the
   spec before the code, implementation until they pass, and one commit. Once
