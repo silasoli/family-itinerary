@@ -6,6 +6,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import * as dotenv from 'dotenv';
 import { AppointmentsModule } from './appointments/appointments.module';
 import { AuthModule } from './auth/auth.module';
+import { ChatModule } from './chat/chat.module';
 import { validateEnv } from './common/config/env.validation';
 import { THROTTLER_OPTIONS } from './common/constants/throttler.options';
 import { HealthModule } from './health/health.module';
@@ -45,6 +46,7 @@ dotenv.config();
     AppointmentsModule,
     TodayModule,
     PdfModule,
+    ChatModule,
   ],
   providers: [
     // Registering the guard is what actually enforces the rate limits. Without

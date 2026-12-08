@@ -33,7 +33,7 @@ A single NestJS project: `src/` and `tests/` at the repository root, as in [plan
 
 **Purpose**: the empty module and the function's duration, so later tasks have something to build on.
 
-- [ ] T001 Create an empty `ChatModule` in src/chat/chat.module.ts, add it to the `imports` of src/app.module.ts, and set `"maxDuration": 30` on `api/index.js` in vercel.json (research R8). `npm run build` and `npm run test:unit` stay green.
+- [x] T001 Create an empty `ChatModule` in src/chat/chat.module.ts, add it to the `imports` of src/app.module.ts, and set `"maxDuration": 30` on `api/index.js` in vercel.json (research R8). `npm run build` and `npm run test:unit` stay green.
 
 ---
 
