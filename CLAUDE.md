@@ -25,6 +25,10 @@ The local API is `../itinerary-api` (`docker compose up -d`, then
   APK, not Expo Go).
 - A phone cannot reach the PC's `localhost`. Windows Firewall must allow
   inbound TCP 8081 (Metro) and 3000 (API) on the private network.
+- "unable to verify the first certificate" from `expo start` (or from the
+  API's mailer) means TLS interception on the PC: run Node with
+  `NODE_OPTIONS=--use-system-ca`, which trusts Windows' root store and keeps
+  verification on.
 - TypeScript 6 includes no global types by default: tests import
   `describe`/`it`/`expect` from `@jest/globals`.
 
