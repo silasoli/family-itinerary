@@ -6,6 +6,7 @@ import { Button } from '@/components/atoms/Button'
 import { Tag } from '@/components/atoms/Tag'
 import { Text } from '@/components/atoms/Text'
 import { AppointmentCard } from '@/components/molecules/AppointmentCard'
+import { DayPdfActions } from '@/components/molecules/DayPdfActions'
 import { LoadingState } from '@/components/molecules/LoadingState'
 import ScreenApp from '@/components/templates/screen/app'
 import { colors } from '@/constants/theme'
@@ -175,6 +176,13 @@ function TodayContent({ today }: { today: Today }) {
           ))
         )}
       </View>
+
+      <DayPdfActions
+        key={date}
+        tripId={trip.id}
+        date={date}
+        title="PDF de hoje"
+      />
     </>
   )
 }

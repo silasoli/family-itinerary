@@ -52,4 +52,22 @@ describe('api errors', () => {
     ])
     expect(getApiErrorMessages(new Error('boom'))).toEqual([UNEXPECTED_MESSAGE])
   })
+
+  it('reads a refusal that came as bytes, as a file download gets it', () => {
+    const body = JSON.stringify({
+      timestamp: '2026-12-09T18:20:11.512Z',
+      path: '/trips/1/pdf',
+      error: {
+        id: 'PDF-001',
+        message: ['Esse dia não faz parte da viagem. Escolha um dia entre o início e o fim dela.'],
+      },
+    })
+    const bytes = new TextEncoder().encode(body).buffer
+    const err = apiRefusal(400, bytes)
+
+    expect(getApiErrorId(err)).toBe('PDF-001')
+    expect(getApiErrorMessages(err)).toEqual([
+      'Esse dia não faz parte da viagem. Escolha um dia entre o início e o fim dela.',
+    ])
+  })
 })

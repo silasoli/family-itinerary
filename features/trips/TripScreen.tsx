@@ -6,6 +6,7 @@ import { Button } from '@/components/atoms/Button'
 import { Tag } from '@/components/atoms/Tag'
 import { Text } from '@/components/atoms/Text'
 import { AppointmentCard } from '@/components/molecules/AppointmentCard'
+import { DayPdfActions } from '@/components/molecules/DayPdfActions'
 import { DayStrip } from '@/components/molecules/DayStrip'
 import { ErrorBox } from '@/components/molecules/ErrorBox'
 import { LoadingState } from '@/components/molecules/LoadingState'
@@ -116,6 +117,12 @@ export function TripScreen() {
                 label="Adicionar compromisso"
                 iconStart={<Ionicons name="add" size={22} color={colors.white} />}
                 onPress={() => addAppointment(selectedDay.date)}
+              />
+              <DayPdfActions
+                key={selectedDay.date}
+                tripId={trip.id}
+                date={selectedDay.date}
+                title="PDF deste dia"
               />
             </View>
           ) : null}

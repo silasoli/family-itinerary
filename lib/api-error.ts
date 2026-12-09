@@ -14,9 +14,50 @@ type ApiErrorBody = {
   }
 }
 
+// UTF-8 by hand: the phone's JavaScript engine may lack TextDecoder, and the
+// messages carry accents.
+function decodeUtf8(bytes: Uint8Array) {
+  let text = ''
+  for (let i = 0; i < bytes.length; i++) {
+    const byte = bytes[i]
+    let code = byte
+    if (byte >= 0xf0) {
+      code =
+        ((byte & 0x07) << 18) |
+        ((bytes[++i] & 0x3f) << 12) |
+        ((bytes[++i] & 0x3f) << 6) |
+        (bytes[++i] & 0x3f)
+    } else if (byte >= 0xe0) {
+      code =
+        ((byte & 0x0f) << 12) | ((bytes[++i] & 0x3f) << 6) | (bytes[++i] & 0x3f)
+    } else if (byte >= 0xc0) {
+      code = ((byte & 0x1f) << 6) | (bytes[++i] & 0x3f)
+    }
+    text += String.fromCodePoint(code)
+  }
+  return text
+}
+
+// A file download asks for raw bytes, so a refusal arrives as bytes too: its
+// JSON body is read from them.
+function decodeBody(data: unknown): ApiErrorBody | undefined {
+  const bytes =
+    data instanceof ArrayBuffer
+      ? new Uint8Array(data)
+      : ArrayBuffer.isView(data)
+        ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
+        : null
+  if (!bytes) return data as ApiErrorBody | undefined
+  try {
+    return JSON.parse(decodeUtf8(bytes)) as ApiErrorBody
+  } catch {
+    return undefined
+  }
+}
+
 function errorBody(err: unknown): ApiErrorBody['error'] {
-  if (!isAxiosError<ApiErrorBody>(err)) return undefined
-  return err.response?.data?.error
+  if (!isAxiosError(err)) return undefined
+  return decodeBody(err.response?.data)?.error
 }
 
 export function getApiErrorMessages(err: unknown): string[] {
