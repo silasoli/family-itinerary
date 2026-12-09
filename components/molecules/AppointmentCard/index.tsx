@@ -4,13 +4,19 @@ import { Pressable, StyleSheet, View } from 'react-native'
 import { Text } from '@/components/atoms/Text'
 import { colors, radius, spacing } from '@/constants/theme'
 import { APPOINTMENT_TYPES } from '@/lib/appointment-types'
-import { formatTimeRange, getAppointmentTiming } from '@/lib/dates'
+import {
+  formatTimeRange,
+  getAppointmentTiming,
+  getAppointmentTimingOnDay,
+} from '@/lib/dates'
 import { Appointment } from '@/lib/types/appointment'
 
 type Props = {
   appointment: Appointment
   // The destination's current time, to mark what is happening or has passed.
   now?: string | null
+  // The day it is listed under: only that day's part is judged against now.
+  day?: string
   // Shown above the times, for an appointment on another day.
   dateLabel?: string
   onPress?: () => void
@@ -19,13 +25,16 @@ type Props = {
 export function AppointmentCard({
   appointment,
   now,
+  day,
   dateLabel,
   onPress,
 }: Props) {
   const type = APPOINTMENT_TYPES[appointment.type]
-  const timing = now
-    ? getAppointmentTiming(appointment.start, appointment.end, now)
-    : 'later'
+  const timing = !now
+    ? 'later'
+    : day
+      ? getAppointmentTimingOnDay(appointment.start, appointment.end, now, day)
+      : getAppointmentTiming(appointment.start, appointment.end, now)
 
   return (
     <Pressable

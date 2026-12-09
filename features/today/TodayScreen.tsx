@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons'
-import { useRouter } from 'expo-router'
+import { router, useRouter } from 'expo-router'
 import { View } from 'react-native'
 
 import { Button } from '@/components/atoms/Button'
@@ -93,6 +93,7 @@ function TodayContent({ today }: { today: Today }) {
         </View>
 
         <NextAppointment
+          tripId={trip.id}
           appointment={today.nextAppointment}
           today={date}
           emptyText="Ainda não há compromissos nesta viagem."
@@ -114,6 +115,7 @@ function TodayContent({ today }: { today: Today }) {
       </View>
 
       <NextAppointment
+        tripId={trip.id}
         appointment={today.nextAppointment}
         today={date}
         emptyText="Não há mais compromissos nesta viagem."
@@ -132,6 +134,8 @@ function TodayContent({ today }: { today: Today }) {
                 key={appointment.id}
                 appointment={appointment}
                 now={now}
+                day={date}
+                onPress={() => openAppointment(trip.id, appointment.id)}
               />
             ))}
           </View>
@@ -142,12 +146,14 @@ function TodayContent({ today }: { today: Today }) {
 }
 
 type NextAppointmentProps = {
+  tripId: string
   appointment: Appointment | null
   today: string
   emptyText: string
 }
 
 function NextAppointment({
+  tripId,
   appointment,
   today,
   emptyText,
@@ -160,6 +166,7 @@ function NextAppointment({
       {appointment && startDate ? (
         <AppointmentCard
           appointment={appointment}
+          onPress={() => openAppointment(tripId, appointment.id)}
           dateLabel={
             startDate === today
               ? undefined
@@ -173,4 +180,11 @@ function NextAppointment({
       )}
     </View>
   )
+}
+
+function openAppointment(tripId: string, appointmentId: string) {
+  router.push({
+    pathname: '/trips/[id]/appointments/[appointmentId]',
+    params: { id: tripId, appointmentId },
+  })
 }

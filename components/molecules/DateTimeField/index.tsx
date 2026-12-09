@@ -73,11 +73,7 @@ export function DateTimeField<T extends FieldValues>({
             value: toPickerDate(mode, value),
             mode,
             is24Hour: true,
-            onChange: (event, date) => {
-              if (event.type === 'set' && date) {
-                onChange(fromPickerDate(mode, date))
-              }
-            },
+            onValueChange: (_, date) => onChange(fromPickerDate(mode, date)),
           })
 
         return (

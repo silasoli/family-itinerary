@@ -113,3 +113,26 @@ export function getAppointmentTiming(
   if (start <= now) return 'now'
   return 'later'
 }
+
+// "2026-12-31" → "2027-01-01"
+export function nextDay(date: string) {
+  return new Date(utcDay(date) + DAY_MS).toISOString().slice(0, 10)
+}
+
+// An appointment spanning several days is listed under each of them. Under a
+// given day only that day's part counts: a stay that goes on tomorrow is not
+// "happening now" under tomorrow, and under a day gone by it has passed.
+export function getAppointmentTimingOnDay(
+  start: string,
+  end: string,
+  now: string,
+  day: string,
+): AppointmentTiming {
+  const dayStart = `${day}T00:00`
+  const dayEnd = `${nextDay(day)}T00:00`
+  return getAppointmentTiming(
+    start > dayStart ? start : dayStart,
+    end < dayEnd ? end : dayEnd,
+    now,
+  )
+}

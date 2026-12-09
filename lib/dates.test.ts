@@ -10,6 +10,8 @@ import {
   formatTimeRange,
   formatTripDay,
   getAppointmentTiming,
+  getAppointmentTimingOnDay,
+  nextDay,
 } from './dates'
 
 describe('dates', () => {
@@ -76,5 +78,26 @@ describe('dates', () => {
     expect(getAppointmentTiming('2026-12-20T12:30', '2026-12-20T14:00', now)).toBe(
       'later',
     )
+  })
+
+  it('counts only the part of a long stay that falls on the day shown', () => {
+    const stay = ['2026-12-08T14:00', '2026-12-12T12:00'] as const
+    const now = '2026-12-09T18:00'
+    expect(getAppointmentTimingOnDay(...stay, now, '2026-12-08')).toBe('past')
+    expect(getAppointmentTimingOnDay(...stay, now, '2026-12-09')).toBe('now')
+    expect(getAppointmentTimingOnDay(...stay, now, '2026-12-10')).toBe('later')
+    expect(
+      getAppointmentTimingOnDay(
+        '2026-12-09T20:00',
+        '2026-12-10T00:00',
+        now,
+        '2026-12-09',
+      ),
+    ).toBe('later')
+  })
+
+  it('moves to the next day across months and years', () => {
+    expect(nextDay('2026-12-31')).toBe('2027-01-01')
+    expect(nextDay('2028-02-28')).toBe('2028-02-29')
   })
 })
