@@ -45,7 +45,7 @@ A single NestJS project: `src/` and `tests/` at the repository root, as in [plan
 
 ### Tests first
 
-- [ ] T002 [P] Add tests to tests/unit/common/config/env.validation.unit.spec.ts for the variables of data-model.md "Configuration" (research R7, FR-013):
+- [X] T002 [P] Add tests to tests/unit/common/config/env.validation.unit.spec.ts for the variables of data-model.md "Configuration" (research R7, FR-013):
   - an empty or missing `AI_API_KEY` logs one warning and boot goes on (no error), as for `ALLOWED_EMAILS`;
   - an `AI_BASE_URL` that does not start with `https://` logs a warning; an unset one logs nothing;
   - `AI_MODEL` is not checked;
