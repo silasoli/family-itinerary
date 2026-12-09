@@ -1,0 +1,106 @@
+// The API sends dates as YYYY-MM-DD and times as YYYY-MM-DDTHH:MM, already the
+// clock at the destination. Everything here works on that text, never through
+// a Date in the phone's zone, which would move times by the phone's offset.
+// Calendar arithmetic uses Date.UTC only to count days and name weekdays.
+
+const WEEKDAYS = [
+  'Domingo',
+  'Segunda-feira',
+  'Terça-feira',
+  'Quarta-feira',
+  'Quinta-feira',
+  'Sexta-feira',
+  'Sábado',
+]
+
+const MONTHS = [
+  'janeiro',
+  'fevereiro',
+  'março',
+  'abril',
+  'maio',
+  'junho',
+  'julho',
+  'agosto',
+  'setembro',
+  'outubro',
+  'novembro',
+  'dezembro',
+]
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+function parts(date: string) {
+  const [year, month, day] = date.split('-').map(Number)
+  return { year, month, day }
+}
+
+function utcDay(date: string) {
+  const { year, month, day } = parts(date)
+  return Date.UTC(year, month - 1, day)
+}
+
+export function splitDateTime(dateTime: string) {
+  const [date, time] = dateTime.split('T')
+  return { date, time }
+}
+
+// "Domingo, 20 de dezembro"
+export function formatLongDate(date: string) {
+  const { month, day } = parts(date)
+  const weekday = WEEKDAYS[new Date(utcDay(date)).getUTCDay()]
+  return `${weekday}, ${day} de ${MONTHS[month - 1]}`
+}
+
+// "20/12"
+export function formatShortDate(date: string) {
+  const { month, day } = parts(date)
+  return `${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}`
+}
+
+// "20/12/2026"
+export function formatFullDate(date: string) {
+  return `${formatShortDate(date)}/${parts(date).year}`
+}
+
+export function daysBetween(from: string, to: string) {
+  return Math.round((utcDay(to) - utcDay(from)) / DAY_MS)
+}
+
+// "Dia 4 de 18"
+export function formatTripDay(startDate: string, endDate: string, date: string) {
+  const number = daysBetween(startDate, date) + 1
+  const total = daysBetween(startDate, endDate) + 1
+  return `Dia ${number} de ${total}`
+}
+
+// "Hoje", "Amanhã", "Em 3 dias"
+export function formatDaysUntil(today: string, date: string) {
+  const days = daysBetween(today, date)
+  if (days === 0) return 'Hoje'
+  if (days === 1) return 'Amanhã'
+  return `Em ${days} dias`
+}
+
+// "10:00 às 12:00" within a day; dates join the times once it spans days.
+export function formatTimeRange(start: string, end: string) {
+  const from = splitDateTime(start)
+  const to = splitDateTime(end)
+
+  if (from.date === to.date) return `${from.time} às ${to.time}`
+
+  return `${formatShortDate(from.date)} ${from.time} até ${formatShortDate(to.date)} ${to.time}`
+}
+
+export type AppointmentTiming = 'past' | 'now' | 'later'
+
+// Both sides are YYYY-MM-DDTHH:MM in the same zone, so text order is time order.
+export function getAppointmentTiming(
+  start: string,
+  end: string,
+  now: string,
+): AppointmentTiming {
+  if (end <= now) return 'past'
+  if (start <= now) return 'now'
+  return 'later'
+}

@@ -1,0 +1,66 @@
+import { describe, expect, it } from '@jest/globals'
+
+import {
+  daysBetween,
+  formatDaysUntil,
+  formatFullDate,
+  formatLongDate,
+  formatShortDate,
+  formatTimeRange,
+  formatTripDay,
+  getAppointmentTiming,
+} from './dates'
+
+describe('dates', () => {
+  it('names the day as the destination reads it, whatever the phone zone', () => {
+    expect(formatLongDate('2026-12-20')).toBe('Domingo, 20 de dezembro')
+    expect(formatLongDate('2026-12-17')).toBe('Quinta-feira, 17 de dezembro')
+    expect(formatLongDate('2027-01-03')).toBe('Domingo, 3 de janeiro')
+  })
+
+  it('writes short and full dates', () => {
+    expect(formatShortDate('2027-01-03')).toBe('03/01')
+    expect(formatFullDate('2026-12-15')).toBe('15/12/2026')
+  })
+
+  it('counts days across months and years', () => {
+    expect(daysBetween('2026-12-17', '2027-01-03')).toBe(17)
+    expect(formatTripDay('2026-12-17', '2027-01-03', '2026-12-20')).toBe(
+      'Dia 4 de 18',
+    )
+    expect(formatTripDay('2026-12-17', '2027-01-03', '2027-01-03')).toBe(
+      'Dia 18 de 18',
+    )
+  })
+
+  it('says how far a date is', () => {
+    expect(formatDaysUntil('2026-12-15', '2026-12-15')).toBe('Hoje')
+    expect(formatDaysUntil('2026-12-15', '2026-12-16')).toBe('Amanhã')
+    expect(formatDaysUntil('2026-12-15', '2026-12-17')).toBe('Em 2 dias')
+  })
+
+  it('keeps times exactly as they came', () => {
+    expect(formatTimeRange('2026-12-17T22:30', '2026-12-17T23:30')).toBe(
+      '22:30 às 23:30',
+    )
+    expect(formatTimeRange('2026-12-17T14:00', '2027-01-03T12:00')).toBe(
+      '17/12 14:00 até 03/01 12:00',
+    )
+  })
+
+  it('tells what has passed, what is happening and what comes later', () => {
+    const now = '2026-12-20T11:00'
+    expect(getAppointmentTiming('2026-12-20T08:00', '2026-12-20T11:00', now)).toBe(
+      'past',
+    )
+    expect(getAppointmentTiming('2026-12-20T10:00', '2026-12-20T12:00', now)).toBe(
+      'now',
+    )
+    expect(getAppointmentTiming('2026-12-20T11:00', '2026-12-20T12:00', now)).toBe(
+      'now',
+    )
+    expect(getAppointmentTiming('2026-12-20T12:30', '2026-12-20T14:00', now)).toBe(
+      'later',
+    )
+  })
+})

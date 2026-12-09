@@ -18,4 +18,11 @@ export const colors = {
 
   now: '#1B6E35',
   nowSoft: '#E2F2E7',
+
+  // One per appointment type. They help to scan, never carry meaning alone:
+  // the type is always written next to them.
+  typeTransport: '#0B5394',
+  typeLodging: '#5B3A9A',
+  typeMealOrTour: '#9A4A00',
+  typeFreeTime: '#1B6E35',
 } as const

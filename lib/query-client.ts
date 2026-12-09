@@ -1,4 +1,5 @@
-import { QueryClient } from '@tanstack/react-query'
+import { focusManager, QueryClient } from '@tanstack/react-query'
+import { AppState } from 'react-native'
 
 import { getApiErrorStatus } from './api-error'
 
@@ -16,4 +17,10 @@ export const queryClient = new QueryClient({
       },
     },
   },
+})
+
+// React Native has no window focus: coming back to the app is the moment an
+// open screen should ask again, since the day may have moved on meanwhile.
+AppState.addEventListener('change', (status) => {
+  focusManager.setFocused(status === 'active')
 })

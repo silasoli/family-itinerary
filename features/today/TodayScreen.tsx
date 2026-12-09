@@ -1,18 +1,150 @@
+import { View } from 'react-native'
+
 import { Button } from '@/components/atoms/Button'
 import { Text } from '@/components/atoms/Text'
+import { AppointmentCard } from '@/components/molecules/AppointmentCard'
+import { LoadingState } from '@/components/molecules/LoadingState'
 import ScreenApp from '@/components/templates/screen/app'
 import { colors } from '@/constants/theme'
 import { useAuth } from '@/hooks/contexts/auth-context'
+import {
+  formatDaysUntil,
+  formatLongDate,
+  formatTripDay,
+  splitDateTime,
+} from '@/lib/dates'
+import { Appointment } from '@/lib/types/appointment'
+import { Today } from '@/lib/types/today'
+
+import { styles } from './styles'
+import { useToday } from './useToday'
 
 export function TodayScreen() {
-  const { session, onLogout } = useAuth()
+  const { onLogout } = useAuth()
+  const { today, errorMessages, isLoading, isRefreshing, refresh } = useToday()
 
   return (
-    <ScreenApp title="Hoje">
-      <Text variant="body" color={colors.textMuted}>
-        {`Você entrou como ${session?.email}.`}
-      </Text>
-      <Button variant="Subtle" label="Sair" onPress={onLogout} />
+    <ScreenApp title="Hoje" refreshing={isRefreshing} onRefresh={refresh}>
+      {isLoading || !today ? (
+        <LoadingState errorMessages={errorMessages} onRetry={refresh} />
+      ) : (
+        <TodayContent today={today} />
+      )}
+
+      <View style={styles.footer}>
+        <Button variant="Subtle" label="Sair" onPress={onLogout} />
+      </View>
     </ScreenApp>
+  )
+}
+
+function TodayContent({ today }: { today: Today }) {
+  const { status, trip, date, now } = today
+
+  if (status === 'none' || !trip || !date || !now) {
+    return (
+      <View style={styles.empty}>
+        <Text variant="subheading">Nenhuma viagem marcada.</Text>
+        <Text variant="body" color={colors.textMuted}>
+          Quando uma viagem for cadastrada, ela aparece aqui.
+        </Text>
+      </View>
+    )
+  }
+
+  if (status === 'upcoming') {
+    return (
+      <>
+        <View style={styles.header}>
+          <Text variant="caption" color={colors.textMuted}>
+            PRÓXIMA VIAGEM
+          </Text>
+          <Text variant="heading">{trip.name}</Text>
+          <Text variant="bodyStrong">{trip.destination}</Text>
+          <Text variant="body">
+            {`Começa ${formatDaysUntil(date, trip.startDate).toLowerCase()}: ${formatLongDate(trip.startDate)}`}
+          </Text>
+        </View>
+
+        <NextAppointment
+          appointment={today.nextAppointment}
+          today={date}
+          emptyText="Ainda não há compromissos nesta viagem."
+        />
+      </>
+    )
+  }
+
+  return (
+    <>
+      <View style={styles.header}>
+        <Text variant="heading">{formatLongDate(date)}</Text>
+        <Text variant="bodyStrong">
+          {`${formatTripDay(trip.startDate, trip.endDate, date)} · ${trip.name}`}
+        </Text>
+        <Text variant="body">
+          {`Agora são ${splitDateTime(now).time} em ${trip.destination}`}
+        </Text>
+      </View>
+
+      <NextAppointment
+        appointment={today.nextAppointment}
+        today={date}
+        emptyText="Não há mais compromissos nesta viagem."
+      />
+
+      <View style={styles.section}>
+        <Text variant="subheading">Compromissos de hoje</Text>
+        {today.appointments.length === 0 ? (
+          <View style={styles.empty}>
+            <Text variant="body">Nada marcado para hoje.</Text>
+          </View>
+        ) : (
+          <View style={styles.list}>
+            {today.appointments.map((appointment) => (
+              <AppointmentCard
+                key={appointment.id}
+                appointment={appointment}
+                now={now}
+              />
+            ))}
+          </View>
+        )}
+      </View>
+    </>
+  )
+}
+
+type NextAppointmentProps = {
+  appointment: Appointment | null
+  today: string
+  emptyText: string
+}
+
+function NextAppointment({
+  appointment,
+  today,
+  emptyText,
+}: NextAppointmentProps) {
+  const startDate = appointment ? splitDateTime(appointment.start).date : null
+
+  return (
+    <View style={styles.section}>
+      <Text variant="subheading">Próximo compromisso</Text>
+      {appointment && startDate ? (
+        <AppointmentCard
+          appointment={appointment}
+          dateLabel={
+            startDate === today
+              ? undefined
+              : `${formatDaysUntil(today, startDate)}: ${formatLongDate(startDate)}`
+          }
+        />
+      ) : (
+        <View style={styles.empty}>
+          <Text variant="body">{emptyText}</Text>
+        </View>
+      )}
+    </View>
   )
 }
