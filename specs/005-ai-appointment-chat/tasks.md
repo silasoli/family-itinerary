@@ -45,12 +45,12 @@ A single NestJS project: `src/` and `tests/` at the repository root, as in [plan
 
 ### Tests first
 
-- [X] T002 [P] Add tests to tests/unit/common/config/env.validation.unit.spec.ts for the variables of data-model.md "Configuration" (research R7, FR-013):
+- [x] T002 [P] Add tests to tests/unit/common/config/env.validation.unit.spec.ts for the variables of data-model.md "Configuration" (research R7, FR-013):
   - an empty or missing `AI_API_KEY` logs one warning and boot goes on (no error), as for `ALLOWED_EMAILS`;
   - an `AI_BASE_URL` that does not start with `https://` logs a warning; an unset one logs nothing;
   - `AI_MODEL` is not checked;
   - no warning or error message holds the key's value.
-- [ ] T003 [P] Write tests in tests/unit/chat/reading.unit.spec.ts for `parseReading(content)` and `READING_SCHEMA` of src/chat/reading.ts (research R3, R4):
+- [x] T003 [P] Write tests in tests/unit/chat/reading.unit.spec.ts for `parseReading(content)` and `READING_SCHEMA` of src/chat/reading.ts (research R3, R4):
   - a valid reading of every shape parses: data-model.md `Reading.intent` both values, `Reading.type` every code and `null`, `Reading.title`, `Moment.time`, every `DaySaid.kind` with the values it needs (`DaySaid.date`, `DaySaid.offset`, `DaySaid.weekday`, `DaySaid.dayOfMonth`, `DaySaid.month`), and the five details (`Reading.place`, `Reading.address`, `Reading.bookingCode`, `Reading.notes`, `Reading.link`);
   - texts are trimmed, and an empty one becomes `null`;
   - `null` is returned for: content that is not JSON; a missing or extra property at any level; a value outside its list; `Moment.time` "24:00", "8:00", "20h" or "20:00:00"; a `DaySaid` missing the value its kind needs; `DaySaid.offset` 3, `DaySaid.weekday` 7, `DaySaid.dayOfMonth` 0 or 32, `DaySaid.month` 13; `DaySaid.date` "2027-02-30", "1999-12-31" or "2100-01-01"; a text that is a number;
