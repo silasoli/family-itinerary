@@ -1,33 +1,47 @@
 import { StyleSheet } from 'react-native'
 
-import { colors, radius, spacing } from '@/constants/theme'
+import { colors, radius, shadow, spacing } from '@/constants/theme'
 
 export const styles = StyleSheet.create({
   header: {
+    flexDirection: 'row',
+    gap: spacing.s300,
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.border,
-    borderLeftWidth: 8,
-    padding: spacing.s500,
-    gap: spacing.s200,
+    padding: spacing.s400,
+    ...shadow.card,
   },
-  typeRow: {
-    flexDirection: 'row',
+  iconTile: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.md,
     alignItems: 'center',
-    gap: spacing.s200,
+    justifyContent: 'center',
+  },
+  headerText: {
+    flex: 1,
+    gap: spacing.s050,
   },
   block: {
     backgroundColor: colors.surface,
     borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
     padding: spacing.s400,
-    gap: spacing.s200,
+    gap: spacing.s150,
   },
   bookingCode: {
     letterSpacing: 2,
   },
   actions: {
+    flexDirection: 'row',
     gap: spacing.s300,
-    paddingTop: spacing.s400,
+    paddingTop: spacing.s200,
+  },
+  half: {
+    flex: 1,
+    width: 'auto',
   },
 })

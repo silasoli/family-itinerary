@@ -1,52 +1,74 @@
 import { StyleSheet } from 'react-native'
 
-import { colors, radius, spacing } from '@/constants/theme'
+import { colors, radius, shadow, spacing } from '@/constants/theme'
 
 export const styles = StyleSheet.create({
+  flex: {
+    flex: 1,
+  },
   list: {
     gap: spacing.s300,
   },
   empty: {
     backgroundColor: colors.surface,
     borderRadius: radius.md,
-    padding: spacing.s500,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.s400,
     gap: spacing.s200,
   },
-  header: {
-    backgroundColor: colors.primarySoft,
-    borderRadius: radius.lg,
-    padding: spacing.s500,
-    gap: spacing.s200,
-  },
-  day: {
+  tripCard: {
+    flexDirection: 'row',
     gap: spacing.s300,
-    paddingTop: spacing.s400,
-    borderTopWidth: 2,
-    borderTopColor: colors.border,
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.s400,
+    ...shadow.card,
   },
-  dayToday: {
-    borderTopColor: colors.now,
+  iconTile: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.md,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  dayHeader: {
+  tripText: {
+    flex: 1,
+    gap: spacing.s050,
+  },
+  tripTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.s200,
   },
-  todayBadge: {
-    backgroundColor: colors.now,
-    borderRadius: radius.full,
-    paddingHorizontal: spacing.s300,
-    paddingVertical: spacing.s100,
-  },
   actions: {
     gap: spacing.s300,
-    paddingTop: spacing.s600,
-    borderTopWidth: 2,
+    paddingTop: spacing.s400,
+    borderTopWidth: 1,
     borderTopColor: colors.border,
+  },
+  actionRow: {
+    flexDirection: 'row',
+    gap: spacing.s300,
+  },
+  half: {
+    flex: 1,
+    width: 'auto',
   },
   footer: {
     marginTop: 'auto',
     paddingTop: spacing.s600,
     gap: spacing.s200,
+  },
+  account: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.s200,
+    paddingTop: spacing.s400,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
   },
 })

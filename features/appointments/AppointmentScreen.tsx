@@ -68,14 +68,16 @@ export function AppointmentScreen() {
       refreshing={isRefreshing}
       onRefresh={refresh}
     >
-      <View style={[styles.header, { borderLeftColor: type.color }]}>
-        <View style={styles.typeRow}>
+      <View style={styles.header}>
+        <View style={[styles.iconTile, { backgroundColor: type.soft }]}>
           <Ionicons name={type.icon} size={26} color={type.color} />
-          <Text variant="bodyStrong" color={type.color}>
+        </View>
+        <View style={styles.headerText}>
+          <Text variant="bodySmStrong" color={type.color}>
             {type.label}
           </Text>
+          <Text variant="heading">{appointment.title}</Text>
         </View>
-        <Text variant="heading">{appointment.title}</Text>
       </View>
 
       <When appointment={appointment} />
@@ -96,7 +98,8 @@ export function AppointmentScreen() {
           <Button
             variant="Secondary"
             label="Abrir no mapa"
-            iconStart={<Ionicons name="map" size={24} color={colors.primary} />}
+            size="Compact"
+            iconStart={<Ionicons name="map-outline" size={18} color={colors.primary} />}
             onPress={() => openMap(appointment.address!)}
           />
         </Detail>
@@ -104,7 +107,7 @@ export function AppointmentScreen() {
 
       {appointment.bookingCode ? (
         <Detail label="Código da reserva">
-          <Text variant="display" selectable style={styles.bookingCode}>
+          <Text variant="heading" selectable style={styles.bookingCode}>
             {appointment.bookingCode}
           </Text>
         </Detail>
@@ -126,8 +129,9 @@ export function AppointmentScreen() {
           <Button
             variant="Secondary"
             label="Abrir link"
+            size="Compact"
             iconStart={
-              <Ionicons name="open-outline" size={24} color={colors.primary} />
+              <Ionicons name="open-outline" size={18} color={colors.primary} />
             }
             onPress={() => openLink(appointment.link!)}
           />
@@ -139,15 +143,21 @@ export function AppointmentScreen() {
       <View style={styles.actions}>
         <Button
           variant="Secondary"
-          label="Corrigir compromisso"
-          iconStart={<Ionicons name="create" size={24} color={colors.primary} />}
+          size="Compact"
+          label="Corrigir"
+          style={styles.half}
+          iconStart={<Ionicons name="pencil" size={18} color={colors.primary} />}
           onPress={edit}
         />
         <Button
           variant="Danger"
-          label="Apagar compromisso"
+          size="Compact"
+          label="Apagar"
+          style={styles.half}
           state={isDeleting ? 'Loading' : 'Default'}
-          iconStart={<Ionicons name="trash" size={24} color={colors.danger} />}
+          iconStart={
+            <Ionicons name="trash-outline" size={18} color={colors.danger} />
+          }
           onPress={confirmDelete}
         />
       </View>
@@ -192,7 +202,7 @@ function When({ appointment }: { appointment: Appointment }) {
 function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
     <View style={styles.block}>
-      <Text variant="caption" color={colors.textMuted}>
+      <Text variant="captionStrong" color={colors.textSubtle}>
         {label.toUpperCase()}
       </Text>
       {children}

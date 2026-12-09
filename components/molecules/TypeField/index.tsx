@@ -51,19 +51,19 @@ export function TypeField<T extends FieldValues>({
                   error ? styles.invalid : null,
                   isSelected && {
                     borderColor: type.color,
-                    backgroundColor: colors.primarySoft,
+                    backgroundColor: type.soft,
                   },
                   pressed && styles.pressed,
                 ]}
               >
-                <Ionicons name={type.icon} size={28} color={type.color} />
+                <Ionicons name={type.icon} size={22} color={type.color} />
                 <Text variant="body" style={styles.label}>
                   {type.label}
                 </Text>
                 <Ionicons
                   name={isSelected ? 'radio-button-on' : 'radio-button-off'}
-                  size={28}
-                  color={isSelected ? type.color : colors.border}
+                  size={22}
+                  color={isSelected ? type.color : colors.borderStrong}
                 />
               </Pressable>
             )
@@ -88,8 +88,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.s300,
-    borderWidth: 2,
-    borderColor: colors.border,
+    borderWidth: 1.5,
+    borderColor: colors.borderStrong,
     borderRadius: radius.md,
     backgroundColor: colors.surface,
     paddingHorizontal: spacing.s400,

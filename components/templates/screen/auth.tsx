@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { Text } from '@/components/atoms/Text'
 import { TopBar } from '@/components/molecules/TopBar'
-import { colors, radius, spacing } from '@/constants/theme'
+import { colors, radius, shadow, spacing } from '@/constants/theme'
 
 type Props = {
   children: ReactNode
@@ -64,7 +64,7 @@ const styles = StyleSheet.create({
   },
   content: {
     flexGrow: 1,
-    paddingHorizontal: spacing.s400,
+    paddingHorizontal: spacing.s500,
     gap: spacing.s600,
   },
   header: {
@@ -73,7 +73,10 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
     padding: spacing.s500,
     gap: spacing.s400,
+    ...shadow.card,
   },
 })

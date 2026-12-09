@@ -98,7 +98,7 @@ export function DateTimeField<T extends FieldValues>({
               </Text>
               <Ionicons
                 name={mode === 'date' ? 'calendar' : 'time'}
-                size={26}
+                size={22}
                 color={colors.primary}
               />
             </Pressable>
@@ -123,8 +123,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.s300,
-    borderWidth: 2,
-    borderColor: colors.border,
+    borderWidth: 1.5,
+    borderColor: colors.borderStrong,
     borderRadius: radius.md,
     backgroundColor: colors.surface,
     paddingHorizontal: spacing.s400,

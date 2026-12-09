@@ -13,7 +13,9 @@ export type TextVariant =
   | 'body'
   | 'bodyStrong'
   | 'bodySm'
+  | 'bodySmStrong'
   | 'caption'
+  | 'captionStrong'
 
 type Props = RNTextProps & {
   variant?: TextVariant
@@ -37,20 +39,29 @@ export function Text({
   )
 }
 
-function variantStyle(size: number, bold = false) {
+type Weight = (typeof typography.weight)[keyof typeof typography.weight]
+
+function variantStyle(
+  size: number,
+  weight: Weight = typography.weight.regular,
+) {
   return {
     fontSize: size,
     lineHeight: Math.round(size * typography.lineHeight),
-    fontWeight: bold ? typography.weight.bold : typography.weight.regular,
+    fontWeight: weight,
   }
 }
 
+const { size, weight } = typography
+
 const styles = StyleSheet.create({
-  display: variantStyle(typography.size.display, true),
-  heading: variantStyle(typography.size.heading, true),
-  subheading: variantStyle(typography.size.subheading, true),
-  body: variantStyle(typography.size.body),
-  bodyStrong: variantStyle(typography.size.body, true),
-  bodySm: variantStyle(typography.size.bodySm),
-  caption: variantStyle(typography.size.caption),
+  display: variantStyle(size.display, weight.bold),
+  heading: variantStyle(size.heading, weight.bold),
+  subheading: variantStyle(size.subheading, weight.bold),
+  body: variantStyle(size.body),
+  bodyStrong: variantStyle(size.body, weight.medium),
+  bodySm: variantStyle(size.bodySm),
+  bodySmStrong: variantStyle(size.bodySm, weight.medium),
+  caption: variantStyle(size.caption),
+  captionStrong: variantStyle(size.caption, weight.medium),
 })

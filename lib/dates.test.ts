@@ -7,6 +7,7 @@ import {
   formatFullDate,
   formatLongDate,
   formatShortDate,
+  formatShortWeekday,
   formatTimeRange,
   formatTripDay,
   getAppointmentTiming,
@@ -24,6 +25,8 @@ describe('dates', () => {
   it('writes short and full dates', () => {
     expect(formatShortDate('2027-01-03')).toBe('03/01')
     expect(formatFullDate('2026-12-15')).toBe('15/12/2026')
+    expect(formatShortWeekday('2026-12-08')).toBe('Ter')
+    expect(formatShortWeekday('2026-12-12')).toBe('Sáb')
     expect(formatLongDate('2026-12-17', { withYear: true })).toBe(
       'Quinta-feira, 17 de dezembro de 2026',
     )

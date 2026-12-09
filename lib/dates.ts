@@ -136,3 +136,8 @@ export function getAppointmentTimingOnDay(
     now,
   )
 }
+
+// "Ter"
+export function formatShortWeekday(date: string) {
+  return WEEKDAYS[new Date(utcDay(date)).getUTCDay()].slice(0, 3)
+}

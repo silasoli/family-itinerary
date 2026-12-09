@@ -27,7 +27,7 @@ export function TopBar({ title, showBack = false, right }: Props) {
           hitSlop={spacing.s200}
           style={({ pressed }) => [styles.back, pressed && styles.pressed]}
         >
-          <Ionicons name="chevron-back" size={28} color={colors.primary} />
+          <Ionicons name="chevron-back" size={22} color={colors.primary} />
           <Text variant="bodyStrong" color={colors.primary}>
             Voltar
           </Text>
@@ -40,6 +40,7 @@ export function TopBar({ title, showBack = false, right }: Props) {
             variant="heading"
             style={styles.title}
             accessibilityRole="header"
+            numberOfLines={2}
           >
             {title}
           </Text>
@@ -57,7 +58,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
-    paddingHorizontal: spacing.s400,
+    paddingHorizontal: spacing.s500,
     paddingBottom: spacing.s300,
     gap: spacing.s100,
   },
@@ -65,9 +66,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    minHeight: touch.minHeight,
+    minHeight: touch.compactHeight,
     paddingRight: spacing.s400,
-    marginLeft: -spacing.s200,
+    marginLeft: -spacing.s100,
+    gap: spacing.s050,
   },
   pressed: {
     opacity: 0.6,

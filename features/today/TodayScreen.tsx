@@ -1,14 +1,14 @@
 import { Ionicons } from '@expo/vector-icons'
-import { router, useRouter } from 'expo-router'
+import { router } from 'expo-router'
 import { View } from 'react-native'
 
 import { Button } from '@/components/atoms/Button'
+import { Tag } from '@/components/atoms/Tag'
 import { Text } from '@/components/atoms/Text'
 import { AppointmentCard } from '@/components/molecules/AppointmentCard'
 import { LoadingState } from '@/components/molecules/LoadingState'
 import ScreenApp from '@/components/templates/screen/app'
 import { colors } from '@/constants/theme'
-
 import {
   formatDaysUntil,
   formatLongDate,
@@ -22,39 +22,15 @@ import { styles } from './styles'
 import { useToday } from './useToday'
 
 export function TodayScreen() {
-  const router = useRouter()
   const { today, errorMessages, isLoading, isRefreshing, refresh } = useToday()
-  const trip = today?.trip
 
   return (
-    <ScreenApp title="Hoje" refreshing={isRefreshing} onRefresh={refresh}>
-      <View style={styles.actions}>
-        {trip ? (
-          <Button
-            label="Ver a viagem completa"
-            iconStart={<Ionicons name="calendar" size={24} color={colors.white} />}
-            onPress={() =>
-              router.push({ pathname: '/trips/[id]', params: { id: trip.id } })
-            }
-          />
-        ) : null}
-        {today?.status === 'none' ? (
-          <Button
-            label="Cadastrar viagem"
-            iconStart={
-              <Ionicons name="add-circle" size={24} color={colors.white} />
-            }
-            onPress={() => router.push('/trips/new')}
-          />
-        ) : null}
-        <Button
-          variant="Secondary"
-          label="Todas as viagens"
-          iconStart={<Ionicons name="list" size={24} color={colors.primary} />}
-          onPress={() => router.push('/trips')}
-        />
-      </View>
-
+    <ScreenApp
+      inTabs
+      hero={<TodayHero today={today} />}
+      refreshing={isRefreshing}
+      onRefresh={refresh}
+    >
       {isLoading || !today ? (
         <LoadingState errorMessages={errorMessages} onRetry={refresh} />
       ) : (
@@ -64,34 +40,99 @@ export function TodayScreen() {
   )
 }
 
+function TodayHero({ today }: { today?: Today }) {
+  const trip = today?.trip
+  const { date, now } = today ?? {}
+
+  if (today?.status === 'in_progress' && trip && date && now) {
+    return (
+      <>
+        <View style={styles.heroRow}>
+          <Text variant="bodySm" color={colors.white} style={styles.flex}>
+            {`${trip.name} · ${trip.destination}`}
+          </Text>
+          <Tag
+            tone="onPrimary"
+            label={formatTripDay(trip.startDate, trip.endDate, date)}
+          />
+        </View>
+        <Text variant="display" color={colors.white} accessibilityRole="header">
+          {formatLongDate(date)}
+        </Text>
+        <Text variant="body" color={colors.white}>
+          {`Agora são ${splitDateTime(now).time} em ${trip.destination}`}
+        </Text>
+      </>
+    )
+  }
+
+  if (today?.status === 'upcoming' && trip && date) {
+    return (
+      <>
+        <Text variant="bodySmStrong" color={colors.white}>
+          Próxima viagem
+        </Text>
+        <Text variant="display" color={colors.white} accessibilityRole="header">
+          {trip.destination}
+        </Text>
+        <Text variant="body" color={colors.white}>
+          {`${trip.name} · começa ${formatDaysUntil(date, trip.startDate).toLowerCase()}`}
+        </Text>
+      </>
+    )
+  }
+
+  return (
+    <Text variant="display" color={colors.white} accessibilityRole="header">
+      Hoje
+    </Text>
+  )
+}
+
 function TodayContent({ today }: { today: Today }) {
   const { status, trip, date, now } = today
 
   if (status === 'none' || !trip || !date || !now) {
     return (
-      <View style={styles.empty}>
-        <Text variant="subheading">Nenhuma viagem marcada.</Text>
-        <Text variant="body" color={colors.textMuted}>
-          Cadastre a próxima viagem e ela aparece aqui.
-        </Text>
-      </View>
+      <>
+        <View style={styles.empty}>
+          <Text variant="subheading">Nenhuma viagem marcada.</Text>
+          <Text variant="body" color={colors.textMuted}>
+            Cadastre a próxima viagem e ela aparece aqui.
+          </Text>
+        </View>
+        <Button
+          label="Cadastrar viagem"
+          iconStart={<Ionicons name="add" size={22} color={colors.white} />}
+          onPress={() => router.push('/trips/new')}
+        />
+      </>
     )
   }
+
+  const openTrip = (
+    <Button
+      variant="Secondary"
+      label="Ver a viagem completa"
+      iconStart={<Ionicons name="calendar-outline" size={22} color={colors.primary} />}
+      onPress={() =>
+        router.push({ pathname: '/trips/[id]', params: { id: trip.id } })
+      }
+    />
+  )
 
   if (status === 'upcoming') {
     return (
       <>
-        <View style={styles.header}>
+        {openTrip}
+        <View style={styles.card}>
           <Text variant="caption" color={colors.textMuted}>
-            PRÓXIMA VIAGEM
+            COMEÇA
           </Text>
-          <Text variant="heading">{trip.name}</Text>
-          <Text variant="bodyStrong">{trip.destination}</Text>
-          <Text variant="body">
-            {`Começa ${formatDaysUntil(date, trip.startDate).toLowerCase()}: ${formatLongDate(trip.startDate)}`}
+          <Text variant="bodyStrong">
+            {formatLongDate(trip.startDate, { withYear: true })}
           </Text>
         </View>
-
         <NextAppointment
           tripId={trip.id}
           appointment={today.nextAppointment}
@@ -104,15 +145,7 @@ function TodayContent({ today }: { today: Today }) {
 
   return (
     <>
-      <View style={styles.header}>
-        <Text variant="heading">{formatLongDate(date)}</Text>
-        <Text variant="bodyStrong">
-          {`${formatTripDay(trip.startDate, trip.endDate, date)} · ${trip.name}`}
-        </Text>
-        <Text variant="body">
-          {`Agora são ${splitDateTime(now).time} em ${trip.destination}`}
-        </Text>
-      </View>
+      {openTrip}
 
       <NextAppointment
         tripId={trip.id}
@@ -125,20 +158,21 @@ function TodayContent({ today }: { today: Today }) {
         <Text variant="subheading">Compromissos de hoje</Text>
         {today.appointments.length === 0 ? (
           <View style={styles.empty}>
-            <Text variant="body">Nada marcado para hoje.</Text>
+            <Text variant="body" color={colors.textMuted}>
+              Nada marcado para hoje.
+            </Text>
           </View>
         ) : (
-          <View style={styles.list}>
-            {today.appointments.map((appointment) => (
-              <AppointmentCard
-                key={appointment.id}
-                appointment={appointment}
-                now={now}
-                day={date}
-                onPress={() => openAppointment(trip.id, appointment.id)}
-              />
-            ))}
-          </View>
+          today.appointments.map((appointment) => (
+            <AppointmentCard
+              key={appointment.id}
+              appointment={appointment}
+              now={now}
+              day={date}
+              isNext={appointment.id === today.nextAppointment?.id}
+              onPress={() => openAppointment(trip.id, appointment.id)}
+            />
+          ))
         )}
       </View>
     </>
@@ -175,7 +209,9 @@ function NextAppointment({
         />
       ) : (
         <View style={styles.empty}>
-          <Text variant="body">{emptyText}</Text>
+          <Text variant="body" color={colors.textMuted}>
+            {emptyText}
+          </Text>
         </View>
       )}
     </View>

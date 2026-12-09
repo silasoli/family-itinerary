@@ -21,13 +21,13 @@ export function TripsScreen() {
   return (
     <ScreenApp
       title="Viagens"
-      showBack
+      inTabs
       refreshing={isRefreshing}
       onRefresh={refresh}
     >
       <Button
         label="Nova viagem"
-        iconStart={<Ionicons name="add-circle" size={28} color={colors.white} />}
+        iconStart={<Ionicons name="add" size={22} color={colors.white} />}
         onPress={() => router.push('/trips/new')}
       />
 
@@ -55,10 +55,21 @@ export function TripsScreen() {
       )}
 
       <View style={styles.footer}>
-        <Text variant="caption" color={colors.textMuted} align="center">
-          {`Você entrou como ${session?.email}`}
-        </Text>
-        <Button variant="Subtle" label="Sair do app" onPress={onLogout} />
+        <View style={styles.account}>
+          <Ionicons name="person-circle-outline" size={22} color={colors.textMuted} />
+          <Text variant="bodySm" color={colors.textMuted} style={styles.flex}>
+            {`Entrou como ${session?.email}`}
+          </Text>
+        </View>
+        <Button
+          variant="Danger"
+          size="Compact"
+          label="Sair do app"
+          iconStart={
+            <Ionicons name="log-out-outline" size={18} color={colors.danger} />
+          }
+          onPress={onLogout}
+        />
       </View>
     </ScreenApp>
   )

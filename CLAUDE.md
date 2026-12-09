@@ -52,8 +52,10 @@ Mirrors avelloz-mobile:
 
 # Decisions
 
-- Users are the family, some with little familiarity with technology: large
-  text (body 20), buttons at least 56 high, one clear action per button.
+- Users are the family, some with little familiarity with technology: text a
+  little above usual (body 17), buttons at least 52 high (44 for a row of
+  secondary actions), one clear action per button. Hoje and Viagens are the
+  two tabs; everything else opens over them.
 - Text the user sees is in Brazilian Portuguese. Code, comments, commits, PRs
   and docs are in English. Comments explain why, never what.
 - Times come and go as `YYYY-MM-DDTHH:MM`, the clock at the destination, with

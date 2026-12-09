@@ -11,13 +11,26 @@ import { getApiErrorMessages } from '@/lib/api-error'
 export function useTripDetail(tripId: string) {
   const router = useRouter()
   const { data, error, isPending, isRefetching, refetch } = useGetTrip(tripId)
-  // Today knows the destination's clock; it only applies while this trip runs.
+  // Today knows the destination's clock and the next appointment; they only
+  // apply to the trip it is about.
   const { data: today } = useGetToday()
   const { mutateAsync: deleteTrip, isPending: isDeleting } = useDeleteTrip()
   const [actionErrors, setActionErrors] = useState<string[]>([])
+  const [pickedDate, setPickedDate] = useState<string | null>(null)
   useRefreshOnFocus(refetch)
 
-  const isRunning = today?.status === 'in_progress' && today.trip?.id === tripId
+  const isThisTrip = today?.trip?.id === tripId
+  const isRunning = isThisTrip && today?.status === 'in_progress'
+  const todayDate = isRunning ? (today?.date ?? null) : null
+
+  // The day shown: the one picked, else today while the trip runs, else the
+  // first. A picked day that the trip no longer has falls back the same way.
+  const dates = data?.days.map((day) => day.date) ?? []
+  const selectedDate =
+    (pickedDate && dates.includes(pickedDate) ? pickedDate : null) ??
+    (todayDate && dates.includes(todayDate) ? todayDate : null) ??
+    dates[0] ??
+    null
 
   const confirmDelete = () => {
     if (!data) return
@@ -48,8 +61,13 @@ export function useTripDetail(tripId: string) {
 
   return {
     trip: data,
-    now: isRunning ? today.now : null,
-    todayDate: isRunning ? today.date : null,
+    status: isThisTrip ? today?.status : undefined,
+    now: isRunning ? (today?.now ?? null) : null,
+    todayDate,
+    nextAppointmentId: isThisTrip ? today?.nextAppointment?.id : undefined,
+    selectedDate,
+    selectedDay: data?.days.find((day) => day.date === selectedDate),
+    selectDate: setPickedDate,
     errorMessages: !data && error ? getApiErrorMessages(error) : undefined,
     actionErrors,
     isLoading: isPending,

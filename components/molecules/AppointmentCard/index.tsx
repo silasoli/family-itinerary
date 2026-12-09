@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons'
 import { Pressable, StyleSheet, View } from 'react-native'
 
+import { Tag } from '@/components/atoms/Tag'
 import { Text } from '@/components/atoms/Text'
-import { colors, radius, spacing } from '@/constants/theme'
+import { colors, radius, shadow, spacing } from '@/constants/theme'
 import { APPOINTMENT_TYPES } from '@/lib/appointment-types'
 import {
   formatTimeRange,
@@ -17,6 +18,8 @@ type Props = {
   now?: string | null
   // The day it is listed under: only that day's part is judged against now.
   day?: string
+  // The next appointment of the trip, marked as such.
+  isNext?: boolean
   // Shown above the times, for an appointment on another day.
   dateLabel?: string
   onPress?: () => void
@@ -26,6 +29,7 @@ export function AppointmentCard({
   appointment,
   now,
   day,
+  isNext = false,
   dateLabel,
   onPress,
 }: Props) {
@@ -44,49 +48,54 @@ export function AppointmentCard({
       style={({ pressed }) => [
         styles.card,
         { borderLeftColor: type.color },
-        timing === 'now' && styles.cardNow,
-        timing === 'past' && styles.cardPast,
+        timing === 'past' && styles.past,
         pressed && styles.pressed,
       ]}
     >
       <View style={styles.typeRow}>
-        <Ionicons name={type.icon} size={24} color={type.color} />
-        <Text variant="bodySm" color={type.color} style={styles.typeLabel}>
+        <Ionicons name={type.icon} size={18} color={type.color} />
+        <Text variant="captionStrong" color={type.color} style={styles.flex}>
           {type.label}
         </Text>
-        {timing === 'now' ? (
-          <View style={styles.badgeNow}>
-            <Text variant="caption" color={colors.white}>
-              Acontecendo agora
-            </Text>
-          </View>
-        ) : null}
-        {timing === 'past' ? (
-          <Text variant="caption" color={colors.textMuted}>
-            Já passou
-          </Text>
+        {timing === 'now' ? <Tag tone="now" label="Acontecendo agora" /> : null}
+        {timing === 'past' ? <Tag tone="past" label="Já passou" /> : null}
+        {timing === 'later' && isNext ? (
+          <Tag tone="next" label="Próximo" />
         ) : null}
       </View>
 
       <Text variant="subheading">{appointment.title}</Text>
 
-      {dateLabel ? <Text variant="bodyStrong">{dateLabel}</Text> : null}
-      <Text variant="bodyStrong">
-        {formatTimeRange(appointment.start, appointment.end)}
-      </Text>
-
-      {appointment.place ? (
-        <Text variant="bodySm" color={colors.textMuted}>
-          {appointment.place}
+      {dateLabel ? (
+        <Text variant="bodySmStrong" color={colors.text}>
+          {dateLabel}
         </Text>
+      ) : null}
+      <View style={styles.line}>
+        <Ionicons name="time-outline" size={18} color={colors.textMuted} />
+        <Text variant="bodySm" color={colors.textMuted}>
+          {formatTimeRange(appointment.start, appointment.end)}
+        </Text>
+      </View>
+      {appointment.place ? (
+        <View style={styles.line}>
+          <Ionicons
+            name="location-outline"
+            size={18}
+            color={colors.textMuted}
+          />
+          <Text variant="bodySm" color={colors.textMuted} style={styles.flex}>
+            {appointment.place}
+          </Text>
+        </View>
       ) : null}
 
       {onPress ? (
         <View style={styles.more}>
-          <Text variant="bodySm" color={colors.primary}>
+          <Text variant="bodySmStrong" color={colors.primary}>
             Ver detalhes
           </Text>
-          <Ionicons name="chevron-forward" size={20} color={colors.primary} />
+          <Ionicons name="arrow-forward" size={18} color={colors.primary} />
         </View>
       ) : null}
     </Pressable>
@@ -99,35 +108,31 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
-    borderLeftWidth: 8,
-    padding: spacing.s400,
-    gap: spacing.s200,
+    borderLeftWidth: 6,
+    paddingVertical: spacing.s300,
+    paddingHorizontal: spacing.s400,
+    gap: spacing.s100,
+    ...shadow.card,
   },
-  cardNow: {
-    backgroundColor: colors.nowSoft,
-    borderColor: colors.now,
-    borderWidth: 2,
-  },
-  cardPast: {
+  past: {
     opacity: 0.6,
   },
   pressed: {
-    opacity: 0.7,
+    backgroundColor: colors.primarySoft,
   },
   typeRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.s200,
-    flexWrap: 'wrap',
+    gap: spacing.s150,
+    marginBottom: spacing.s050,
   },
-  typeLabel: {
+  flex: {
     flex: 1,
   },
-  badgeNow: {
-    backgroundColor: colors.now,
-    borderRadius: radius.full,
-    paddingHorizontal: spacing.s300,
-    paddingVertical: spacing.s100,
+  line: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.s150,
   },
   more: {
     flexDirection: 'row',

@@ -14,10 +14,10 @@ export function ErrorBox({ messages }: Props) {
 
   return (
     <View style={styles.box} accessibilityRole="alert">
-      <Ionicons name="alert-circle" size={28} color={colors.danger} />
+      <Ionicons name="alert-circle" size={22} color={colors.danger} />
       <View style={styles.lines}>
         {messages.map((message) => (
-          <Text key={message} variant="body" color={colors.danger}>
+          <Text key={message} variant="bodySm" color={colors.danger}>
             {message}
           </Text>
         ))}

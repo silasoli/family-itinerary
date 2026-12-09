@@ -13,11 +13,16 @@ import { Text } from '../Text'
 
 export type ButtonVariant = 'Primary' | 'Secondary' | 'Danger' | 'Subtle'
 export type ButtonState = 'Default' | 'Disabled' | 'Loading'
+export type ButtonSize = 'Default' | 'Compact'
 
 type Props = Omit<PressableProps, 'disabled' | 'children'> & {
   label: string
   variant?: ButtonVariant
   state?: ButtonState
+  // Compact is for a row of secondary actions; the main one stays Default.
+  size?: ButtonSize
+  // Sized to the label instead of the whole width.
+  fit?: boolean
   iconStart?: ReactNode
 }
 
@@ -55,6 +60,8 @@ export function Button({
   label,
   variant = 'Primary',
   state = 'Default',
+  size = 'Default',
+  fit = false,
   iconStart,
   style,
   ...rest
@@ -62,6 +69,7 @@ export function Button({
   const palette = VARIANTS[variant]
   const isDisabled = state === 'Disabled'
   const isLoading = state === 'Loading'
+  const isCompact = size === 'Compact'
 
   return (
     <Pressable
@@ -70,6 +78,8 @@ export function Button({
       disabled={isDisabled || isLoading}
       style={(pressState) => [
         styles.base,
+        isCompact && styles.compact,
+        fit && styles.fit,
         {
           backgroundColor: pressState.pressed
             ? palette.pressed
@@ -82,11 +92,15 @@ export function Button({
       {...rest}
     >
       {isLoading ? (
-        <ActivityIndicator size="large" color={palette.label} />
+        <ActivityIndicator color={palette.label} />
       ) : (
         <View style={styles.content}>
           {iconStart}
-          <Text variant="bodyStrong" color={palette.label} align="center">
+          <Text
+            variant={isCompact ? 'bodySmStrong' : 'bodyStrong'}
+            color={palette.label}
+            align="center"
+          >
             {label}
           </Text>
         </View>
@@ -98,13 +112,22 @@ export function Button({
 const styles = StyleSheet.create({
   base: {
     minHeight: touch.minHeight,
-    borderRadius: radius.md,
-    borderWidth: 2,
+    borderRadius: radius.full,
+    borderWidth: 1.5,
     paddingVertical: spacing.s300,
-    paddingHorizontal: spacing.s400,
+    paddingHorizontal: spacing.s500,
     alignItems: 'center',
     justifyContent: 'center',
     width: '100%',
+  },
+  compact: {
+    minHeight: touch.compactHeight,
+    paddingVertical: spacing.s200,
+    paddingHorizontal: spacing.s400,
+  },
+  fit: {
+    width: 'auto',
+    alignSelf: 'center',
   },
   disabled: {
     opacity: 0.45,

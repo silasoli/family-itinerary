@@ -49,7 +49,7 @@ export function TimeZoneField<T extends FieldValues>({
             <Text variant="body" style={styles.value}>
               {timeZoneLabel(value)}
             </Text>
-            <Ionicons name="chevron-down" size={26} color={colors.primary} />
+            <Ionicons name="chevron-down" size={22} color={colors.primary} />
           </Pressable>
           {error ? (
             <Text variant="bodySm" color={colors.danger}>
@@ -92,7 +92,7 @@ export function TimeZoneField<T extends FieldValues>({
                       {isSelected ? (
                         <Ionicons
                           name="checkmark-circle"
-                          size={28}
+                          size={22}
                           color={colors.primary}
                         />
                       ) : null}
@@ -124,8 +124,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.s300,
-    borderWidth: 2,
-    borderColor: colors.border,
+    borderWidth: 1.5,
+    borderColor: colors.borderStrong,
     borderRadius: radius.md,
     backgroundColor: colors.surface,
     paddingHorizontal: spacing.s400,
@@ -156,8 +156,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.s300,
-    borderWidth: 2,
-    borderColor: colors.border,
+    borderWidth: 1.5,
+    borderColor: colors.borderStrong,
     borderRadius: radius.md,
     backgroundColor: colors.surface,
     paddingHorizontal: spacing.s400,
