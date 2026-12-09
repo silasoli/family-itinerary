@@ -21,8 +21,7 @@ export const styles = StyleSheet.create({
     padding: spacing.s500,
     gap: spacing.s200,
   },
-  footer: {
-    marginTop: 'auto',
-    paddingTop: spacing.s600,
+  actions: {
+    gap: spacing.s300,
   },
 })

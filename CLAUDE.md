@@ -29,6 +29,9 @@ The local API is `../itinerary-api` (`docker compose up -d`, then
   API's mailer) means TLS interception on the PC: run Node with
   `NODE_OPTIONS=--use-system-ca`, which trusts Windows' root store and keeps
   verification on.
+- Route files created while `expo start` runs may get wrong typed routes
+  (`/trips/index` instead of `/trips`). Delete `.expo/types/router.d.ts` and
+  restart `expo start` to regenerate them.
 - TypeScript 6 includes no global types by default: tests import
   `describe`/`it`/`expect` from `@jest/globals`.
 

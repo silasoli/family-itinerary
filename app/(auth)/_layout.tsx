@@ -3,7 +3,7 @@ import { Stack } from 'expo-router'
 import { stackScreenOptions } from '@/constants/routes'
 
 export const unstable_settings = {
-  initialRouteName: 'login',
+  anchor: 'login',
 }
 
 export default function AuthLayout() {

@@ -45,11 +45,20 @@ export function splitDateTime(dateTime: string) {
   return { date, time }
 }
 
-// "Domingo, 20 de dezembro"
-export function formatLongDate(date: string) {
-  const { month, day } = parts(date)
+// "Domingo, 20 de dezembro", or "Domingo, 20 de dezembro de 2026"
+export function formatLongDate(date: string, { withYear = false } = {}) {
+  const { year, month, day } = parts(date)
   const weekday = WEEKDAYS[new Date(utcDay(date)).getUTCDay()]
-  return `${weekday}, ${day} de ${MONTHS[month - 1]}`
+  const text = `${weekday}, ${day} de ${MONTHS[month - 1]}`
+  return withYear ? `${text} de ${year}` : text
+}
+
+// "17/12 a 03/01/2027"
+export function formatDateRange(startDate: string, endDate: string) {
+  if (startDate === endDate) return formatFullDate(startDate)
+  const sameYear = startDate.slice(0, 4) === endDate.slice(0, 4)
+  const start = sameYear ? formatShortDate(startDate) : formatFullDate(startDate)
+  return `${start} a ${formatFullDate(endDate)}`
 }
 
 // "20/12"

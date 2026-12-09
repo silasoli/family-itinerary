@@ -1,3 +1,5 @@
+import { Ionicons } from '@expo/vector-icons'
+import { useRouter } from 'expo-router'
 import { View } from 'react-native'
 
 import { Button } from '@/components/atoms/Button'
@@ -6,7 +8,7 @@ import { AppointmentCard } from '@/components/molecules/AppointmentCard'
 import { LoadingState } from '@/components/molecules/LoadingState'
 import ScreenApp from '@/components/templates/screen/app'
 import { colors } from '@/constants/theme'
-import { useAuth } from '@/hooks/contexts/auth-context'
+
 import {
   formatDaysUntil,
   formatLongDate,
@@ -20,20 +22,44 @@ import { styles } from './styles'
 import { useToday } from './useToday'
 
 export function TodayScreen() {
-  const { onLogout } = useAuth()
+  const router = useRouter()
   const { today, errorMessages, isLoading, isRefreshing, refresh } = useToday()
+  const trip = today?.trip
 
   return (
     <ScreenApp title="Hoje" refreshing={isRefreshing} onRefresh={refresh}>
+      <View style={styles.actions}>
+        {trip ? (
+          <Button
+            label="Ver a viagem completa"
+            iconStart={<Ionicons name="calendar" size={24} color={colors.white} />}
+            onPress={() =>
+              router.push({ pathname: '/trips/[id]', params: { id: trip.id } })
+            }
+          />
+        ) : null}
+        {today?.status === 'none' ? (
+          <Button
+            label="Cadastrar viagem"
+            iconStart={
+              <Ionicons name="add-circle" size={24} color={colors.white} />
+            }
+            onPress={() => router.push('/trips/new')}
+          />
+        ) : null}
+        <Button
+          variant="Secondary"
+          label="Todas as viagens"
+          iconStart={<Ionicons name="list" size={24} color={colors.primary} />}
+          onPress={() => router.push('/trips')}
+        />
+      </View>
+
       {isLoading || !today ? (
         <LoadingState errorMessages={errorMessages} onRetry={refresh} />
       ) : (
         <TodayContent today={today} />
       )}
-
-      <View style={styles.footer}>
-        <Button variant="Subtle" label="Sair" onPress={onLogout} />
-      </View>
     </ScreenApp>
   )
 }
@@ -46,7 +72,7 @@ function TodayContent({ today }: { today: Today }) {
       <View style={styles.empty}>
         <Text variant="subheading">Nenhuma viagem marcada.</Text>
         <Text variant="body" color={colors.textMuted}>
-          Quando uma viagem for cadastrada, ela aparece aqui.
+          Cadastre a próxima viagem e ela aparece aqui.
         </Text>
       </View>
     )

@@ -2,6 +2,7 @@ import { describe, expect, it } from '@jest/globals'
 
 import {
   daysBetween,
+  formatDateRange,
   formatDaysUntil,
   formatFullDate,
   formatLongDate,
@@ -21,6 +22,19 @@ describe('dates', () => {
   it('writes short and full dates', () => {
     expect(formatShortDate('2027-01-03')).toBe('03/01')
     expect(formatFullDate('2026-12-15')).toBe('15/12/2026')
+    expect(formatLongDate('2026-12-17', { withYear: true })).toBe(
+      'Quinta-feira, 17 de dezembro de 2026',
+    )
+  })
+
+  it('writes a trip period', () => {
+    expect(formatDateRange('2026-12-17', '2027-01-03')).toBe(
+      '17/12/2026 a 03/01/2027',
+    )
+    expect(formatDateRange('2026-12-08', '2026-12-11')).toBe(
+      '08/12 a 11/12/2026',
+    )
+    expect(formatDateRange('2026-12-08', '2026-12-08')).toBe('08/12/2026')
   })
 
   it('counts days across months and years', () => {
