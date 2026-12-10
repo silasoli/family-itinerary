@@ -4,6 +4,7 @@ import {
   Pressable,
   type PressableProps,
   StyleSheet,
+  type TextStyle,
   View,
 } from 'react-native'
 
@@ -24,6 +25,7 @@ type Props = Omit<PressableProps, 'disabled' | 'children'> & {
   // Sized to the label instead of the whole width.
   fit?: boolean
   iconStart?: ReactNode
+  labelStyle?: TextStyle
 }
 
 const VARIANTS: Record<
@@ -63,6 +65,7 @@ export function Button({
   size = 'Default',
   fit = false,
   iconStart,
+  labelStyle,
   style,
   ...rest
 }: Props) {
@@ -100,6 +103,7 @@ export function Button({
             variant={isCompact ? 'bodySmStrong' : 'bodyStrong'}
             color={palette.label}
             align="center"
+            style={labelStyle}
           >
             {label}
           </Text>

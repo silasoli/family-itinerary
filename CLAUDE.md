@@ -54,8 +54,8 @@ Mirrors avelloz-mobile:
 
 - Users are the family, some with little familiarity with technology: text a
   little above usual (body 17), buttons at least 52 high (44 for a row of
-  secondary actions), one clear action per button. Hoje and Viagens are the
-  two tabs; everything else opens over them.
+  secondary actions), one clear action per button. Hoje, Viagens and Perguntar
+  are the tabs; everything else opens over them.
 - Text the user sees is in Brazilian Portuguese. Code, comments, commits, PRs
   and docs are in English. Comments explain why, never what.
 - Times come and go as `YYYY-MM-DDTHH:MM`, the clock at the destination, with
@@ -68,7 +68,11 @@ Mirrors avelloz-mobile:
   returns to the login. On those two routes it is a wrong code, shown on the
   form.
 - Online only: no offline mode, no analytics, no third-party SDK that receives
-  data. The AI chat is out of scope until after the trip.
+  data.
+- The chat (Perguntar) only asks `POST /trips/:id/chat` about the trip Today
+  shows; the AI is the API's business. Its screen follows the API's spec
+  `005-ai-appointment-chat` (texts, 18/56 sizes, "Tentar de novo"). The
+  messages live only on screen.
 
 # Working style
 

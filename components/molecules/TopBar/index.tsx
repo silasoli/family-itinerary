@@ -9,11 +9,12 @@ import { colors, spacing, touch } from '@/constants/theme'
 
 type Props = {
   title?: string
+  subtitle?: string
   showBack?: boolean
   right?: ReactNode
 }
 
-export function TopBar({ title, showBack = false, right }: Props) {
+export function TopBar({ title, subtitle, showBack = false, right }: Props) {
   const router = useRouter()
   const insets = useSafeAreaInsets()
 
@@ -49,6 +50,11 @@ export function TopBar({ title, showBack = false, right }: Props) {
         )}
         {right}
       </View>
+      {subtitle ? (
+        <Text variant="bodySm" color={colors.textMuted}>
+          {subtitle}
+        </Text>
+      ) : null}
     </View>
   )
 }

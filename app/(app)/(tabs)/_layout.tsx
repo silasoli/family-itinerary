@@ -19,6 +19,9 @@ export default function TabsLayout() {
           borderTopColor: colors.border,
         },
         tabBarAllowFontScaling: false,
+        // The chat's text box sits at the bottom: the bar steps aside for the
+        // keyboard instead of riding above it.
+        tabBarHideOnKeyboard: true,
       }}
     >
       <Tabs.Screen
@@ -41,6 +44,19 @@ export default function TabsLayout() {
           tabBarIcon: ({ color, focused, size }) => (
             <Ionicons
               name={focused ? 'airplane' : 'airplane-outline'}
+              size={size}
+              color={color as string}
+            />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="chat"
+        options={{
+          title: 'Perguntar',
+          tabBarIcon: ({ color, focused, size }) => (
+            <Ionicons
+              name={focused ? 'chatbubbles' : 'chatbubbles-outline'}
               size={size}
               color={color as string}
             />
