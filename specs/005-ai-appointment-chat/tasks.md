@@ -72,7 +72,7 @@ A single NestJS project: `src/` and `tests/` at the repository root, as in [plan
 - [X] T008 [P] Implement `tripContext` in src/chat/context.ts so that T005 passes, reusing `nextDay` (src/appointments/local-time.ts), `tripState` (src/today/today.ts), `TYPE_LABELS` and `WEEKDAYS` (src/pdf/constants/labels.ts). It takes `Pick`s of `Trip` and `Appointment` with no ids or timestamps, so the compiler keeps them out.
 - [X] T009 [P] Implement `chatInput` in src/chat/prompt.ts so that T006 passes, with the instructions of research R5, in English. A comment says why `<` is escaped (gift-message's `buildInput`).
 - [X] T010 [P] Create src/chat/constants/chat.errors.ts with `CHAT_ERRORS.UNAVAILABLE` (`CHAT-001`, `ServiceUnavailableException`, the message of contracts/errors.md), and src/chat/constants/chat.texts.ts with `NOT_UNDERSTOOD` (data-model.md "Fixed text"). Add `CHAT_THROTTLE = { default: { ttl: 60_000, limit: 10 } }` to src/common/constants/throttler.options.ts.
-- [ ] T011 Create the skeleton (depends on T001 and T003):
+- [X] T011 Create the skeleton (depends on T001 and T003):
   - src/chat/services/openai-client.provider.ts: the `OPENAI_CLIENT` token and a factory provider that injects `ConfigService` and returns `new OpenAI({ apiKey, maxRetries: 0 })`, or `null` when `OPENAI_API_KEY` is empty. A comment says why (`new OpenAI()` with no key throws, research R2);
   - the empty `AiClient` in src/chat/services/ai-client.service.ts (injects `OPENAI_CLIENT` and `ConfigService`);
   - `ChatService` in src/chat/services/chat.service.ts (injects `TripsService`, `AppointmentsService`, `AiClient` and `Clock`);
