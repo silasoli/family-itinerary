@@ -42,6 +42,13 @@ export function validateEnv(env: Env): Env {
       'CORS_ORIGINS is empty: no front-end on another domain will be able to call the API.',
     );
 
+  // Optional, so a missing key on Vercel never takes Today and the PDF down
+  // with the chat.
+  if (!text(env, 'OPENAI_API_KEY'))
+    warnings.push(
+      'OPENAI_API_KEY is empty: the chat answers CHAT-001 until you set it.',
+    );
+
   const apiDocs = text(env, 'API_DOCS_ENABLED').toLowerCase();
   if (apiDocs && apiDocs !== 'true' && apiDocs !== 'false')
     warnings.push(
