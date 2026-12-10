@@ -1,0 +1,119 @@
+import type { Appointment } from '../appointments/entities/appointment.entity';
+import { compareSchedule } from '../appointments/itinerary';
+import { nextDay, splitLocal } from '../appointments/local-time';
+import { TYPE_LABELS, WEEKDAYS } from '../pdf/constants/labels';
+import { tripState, type TripState } from '../today/today';
+import type { Trip } from '../trips/entities/trip.entity';
+
+// Picks rather than whole rows, so ids and timestamps cannot reach the AI.
+export type ContextTrip = Pick<
+  Trip,
+  'name' | 'destination' | 'startDate' | 'endDate' | 'timeZone'
+>;
+
+export type ContextSource = Pick<
+  Appointment,
+  | 'type'
+  | 'title'
+  | 'startDate'
+  | 'startTime'
+  | 'endDate'
+  | 'endTime'
+  | 'place'
+  | 'address'
+  | 'bookingCode'
+  | 'notes'
+  | 'link'
+>;
+
+export interface ContextMoment {
+  date: string;
+  weekday: string;
+  time: string;
+}
+
+export interface CalendarDay {
+  date: string;
+  weekday: string;
+  mark?: 'hoje' | 'amanhã';
+}
+
+export interface ContextAppointment {
+  type: string;
+  title: string;
+  start: ContextMoment;
+  end: ContextMoment;
+  place?: string;
+  address?: string;
+  bookingCode?: string;
+  notes?: string;
+  link?: string;
+}
+
+export interface TripContext {
+  trip: ContextTrip;
+  state: TripState;
+  today: ContextMoment;
+  calendar: CalendarDay[];
+  appointments: ContextAppointment[];
+}
+
+const DETAILS = ['place', 'address', 'bookingCode', 'notes', 'link'] as const;
+
+function weekdayOf(date: string): string {
+  const [year, month, day] = date.split('-').map(Number);
+  return WEEKDAYS[new Date(Date.UTC(year, month - 1, day)).getUTCDay()];
+}
+
+const momentOf = (date: string, time: string): ContextMoment => ({
+  date,
+  weekday: weekdayOf(date),
+  time: time.slice(0, 5),
+});
+
+function calendarOf(trip: ContextTrip, today: string): CalendarDay[] {
+  const tomorrow = nextDay(today);
+  const days: CalendarDay[] = [];
+  for (let date = trip.startDate; date <= trip.endDate; date = nextDay(date)) {
+    const day: CalendarDay = { date, weekday: weekdayOf(date) };
+    if (date === today) day.mark = 'hoje';
+    else if (date === tomorrow) day.mark = 'amanhã';
+    days.push(day);
+  }
+  return days;
+}
+
+function appointmentOf(source: ContextSource): ContextAppointment {
+  const appointment: ContextAppointment = {
+    type: TYPE_LABELS[source.type],
+    title: source.title,
+    start: momentOf(source.startDate, source.startTime),
+    end: momentOf(source.endDate, source.endTime),
+  };
+  for (const detail of DETAILS) {
+    const value = source[detail];
+    if (value !== null) appointment[detail] = value;
+  }
+  return appointment;
+}
+
+export function tripContext(
+  trip: ContextTrip,
+  appointments: ContextSource[],
+  now: string,
+): TripContext {
+  const { date, time } = splitLocal(now);
+  return {
+    trip: {
+      name: trip.name,
+      destination: trip.destination,
+      startDate: trip.startDate,
+      endDate: trip.endDate,
+      timeZone: trip.timeZone,
+    },
+    state: tripState(trip, date),
+    today: momentOf(date, time),
+    calendar: calendarOf(trip, date),
+    appointments: [...appointments].sort(compareSchedule).map(appointmentOf),
+  };
+}
