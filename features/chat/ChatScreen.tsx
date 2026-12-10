@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons'
 import { StatusBar } from 'expo-status-bar'
-import { useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { ActivityIndicator, FlatList, TextInput, View } from 'react-native'
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller'
 
@@ -49,20 +49,19 @@ export function ChatScreen() {
 function Conversation({ tripId }: { tripId: string }) {
   const { messages, draft, setDraft, isWaiting, canSend, send, retry } =
     useChat(tripId)
-  const listRef = useRef<FlatList<ChatMessage>>(null)
+  // An inverted list starts at its end: the newest message stays at the
+  // bottom, above the text box, while the keyboard opens and answers arrive.
+  const newestFirst = useMemo(() => [...messages].reverse(), [messages])
   const [isFocused, setIsFocused] = useState(false)
 
   return (
     <KeyboardAvoidingView behavior="padding" style={styles.flex}>
       <FlatList
-        ref={listRef}
-        data={messages}
+        inverted
+        data={newestFirst}
         keyExtractor={(message) => message.id}
         contentContainerStyle={styles.list}
         keyboardShouldPersistTaps="handled"
-        onContentSizeChange={() =>
-          listRef.current?.scrollToEnd({ animated: true })
-        }
         renderItem={({ item }) => (
           <Bubble
             message={item}
