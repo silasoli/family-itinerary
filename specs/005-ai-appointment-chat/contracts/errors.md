@@ -4,13 +4,13 @@
 
 ## New
 
-| Id         | Status | Message (pt-BR)                                                                                    | When                                                                                                         |
-| ---------- | ------ | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `CHAT-001` | 503    | "Não consegui responder agora. Tente de novo daqui a pouco ou crie o compromisso pelo formulário." | `AI_API_KEY` empty; network error; no answer in 15 s; any provider status but 200 (429, 498, 401, 403, 5xx…) |
+| Id         | Status | Message (pt-BR)                                              | When                                                                                                                                       |
+| ---------- | ------ | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `CHAT-001` | 503    | "Não consegui responder agora. Tente de novo daqui a pouco." | `OPENAI_API_KEY` empty; network error; no answer in 15 s; any OpenAI error (429 with or without `insufficient_quota`, 401, 403, 400, 5xx…) |
 
 Prebuilt in `CHAT_ERRORS.UNAVAILABLE` (`src/chat/constants/chat.errors.ts`), thrown as is, never built ad hoc (CLAUDE.md).
 
-An answer of the provider that is 200 but unusable is **not** a refusal: the chat answers 200 with the fixed text "Não entendi direito…" and no proposal (FR-011a).
+An answer of the provider that is empty or cut is **not** a refusal: the chat answers 200 with the fixed text "Não consegui entender a pergunta…" (FR-008).
 
 ## New `VAL-001` messages
 
@@ -37,5 +37,3 @@ An answer of the provider that is 200 but unusable is **not** a refusal: the cha
 3. `VAL-001`: the global `ValidationPipe`.
 4. `TRIP-001`: `TripsService.findOne`, before the AI is called.
 5. `CHAT-001`: the key, then the call to the AI.
-
-The refusals of saving a proposal are those of `POST /trips/{id}/appointments` (features #4 and #5), unchanged.

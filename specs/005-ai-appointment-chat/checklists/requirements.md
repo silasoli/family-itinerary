@@ -1,7 +1,7 @@
-# Specification Quality Checklist: AI Appointment Chat
+# Specification Quality Checklist: AI Trip Chat (questions)
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
-**Created**: 2026-12-07
+**Created**: 2026-12-07 | **Re-checked**: 2026-12-09, after the rewrite to questions with OpenAI
 **Feature**: [spec.md](../spec.md)
 
 ## Content Quality
@@ -31,5 +31,6 @@
 
 ## Notes
 
-- As in the earlier specs, the endpoint (`POST /trips/{id}/chat`), the `YYYY-MM-DDTHH:MM` format and the catalog identifiers are part of the contract with the installed app (Principle V), not implementation choices. The AI provider, the model and the way the reply is parsed are left to the plan.
-- No [NEEDS CLARIFICATION] marker: the open product choices (default end, lodging times, entry button, one trip per chat) are stated as assumptions for the spec-reviewer and `/speckit-clarify` to confirm.
+- As in the earlier specs, the endpoint (`POST /trips/{id}/chat`) and the catalog identifiers are part of the contract with the installed app (Principle V), not implementation choices.
+- The 2026-12-09 rewrite names the provider (OpenAI), the model and the US$5 cap in the spec, because the owner decided them and they need a constitution amendment; how the call is made is left to the plan.
+- No [NEEDS CLARIFICATION] marker: the owner settled scope, provider, data sent, history and cap on 2026-12-09 (spec, clarifications). The entry button's and screen's texts (FR-014 to FR-016) are new and wait for the owner's review.

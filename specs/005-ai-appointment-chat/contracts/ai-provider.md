@@ -1,79 +1,87 @@
-# Contract: the call to the AI provider
+# Contract: the call to OpenAI
 
-**Feature**: [spec.md](../spec.md) | **Research**: [research.md](../research.md) R1 to R3, R9, R10
+**Feature**: [spec.md](../spec.md) | **Research**: [research.md](../research.md) R1, R2, R5 to R8
 
-The only outgoing call of the feature, made by `AiClient` from the backend. Groq's OpenAI-compatible chat completions endpoint (research R2).
+The only outgoing call of the feature, made by `AiClient` from the backend, through the `openai` SDK and its Responses API.
 
 ## Request
 
+```ts
+client.responses.create(
+  {
+    model: OPENAI_MODEL, // gpt-4.1-mini by default
+    input: [
+      { role: 'system', content: '<instructions of research R5>' },
+      {
+        role: 'user',
+        content:
+          '<trip_data>\n{…context…}\n</trip_data>\n<question>\n"o que temos amanhã?"\n</question>',
+      },
+    ],
+    max_output_tokens: 400,
+    store: false,
+  },
+  { signal: AbortSignal.timeout(15_000), maxRetries: 0 },
+);
+```
+
+Which goes out as:
+
 ```http
-POST {AI_BASE_URL}/chat/completions
-Authorization: Bearer {AI_API_KEY}
+POST https://api.openai.com/v1/responses
+Authorization: Bearer {OPENAI_API_KEY}
 Content-Type: application/json
 ```
 
-```json
-{
-  "model": "{AI_MODEL}",
-  "messages": [
-    { "role": "system", "content": "<chatPrompt(context)>" },
-    { "role": "user", "content": "jantar amanhã às 20h no restaurante Amado" }
-  ],
-  "response_format": {
-    "type": "json_schema",
-    "json_schema": {
-      "name": "appointment_reading",
-      "strict": true,
-      "schema": "<READING_SCHEMA>"
-    }
-  },
-  "reasoning_effort": "low",
-  "include_reasoning": false,
-  "max_completion_tokens": 1024
-}
-```
-
-- Defaults: `AI_BASE_URL` = `https://api.groq.com/openai/v1`, `AI_MODEL` = `openai/gpt-oss-120b`.
-- `AbortSignal.timeout(15_000)`. No retry.
-- `READING_SCHEMA`: the reading of [data-model.md](../data-model.md), written to Groq's strict rules: every property in `required`, `additionalProperties: false` on every object, nullable values as `["string", "null"]` (or `["integer", "null"]`), closed values as `enum`, no `pattern`, `minimum` or `maximum`.
-- `chatPrompt(context)` holds only: the task and its rules, the trip's name, destination, first and last day and time zone, and today's date, weekday and time at the destination (research R10). No identifier, email, other trip or appointment.
+- No `temperature`, no `tools`, no `text.format`: a plain-text answer in one round (research R1, R4, R6).
+- `store: false`: OpenAI keeps no response for later retrieval.
+- The client is built once, with `{ apiKey: OPENAI_API_KEY, maxRetries: 0 }`, only when the key is set (research R2).
 
 ## Answer
 
 ```json
 {
-  "choices": [
+  "id": "resp_…",
+  "object": "response",
+  "status": "completed",
+  "model": "gpt-4.1-mini-2025-04-14",
+  "output": [
     {
-      "message": {
-        "role": "assistant",
-        "content": "{\"intent\":\"new_appointment\",\"type\":\"meal_or_tour\",\"title\":\"Jantar no Restaurante Amado\",\"start\":{\"day\":{\"kind\":\"relative\",\"date\":null,\"offset\":1,\"weekday\":null,\"dayOfMonth\":null,\"month\":null},\"time\":\"20:00\"},\"end\":{\"day\":{\"kind\":\"none\",\"date\":null,\"offset\":null,\"weekday\":null,\"dayOfMonth\":null,\"month\":null},\"time\":null},\"place\":\"Restaurante Amado\",\"address\":null,\"bookingCode\":null,\"notes\":null,\"link\":null}"
-      }
+      "type": "message",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "output_text",
+          "text": "Amanhã, domingo (20/12), tem o Jantar no Restaurante Amado, das 20:00 às 21:00."
+        }
+      ]
     }
-  ]
+  ],
+  "usage": { "input_tokens": 2950, "output_tokens": 38, "total_tokens": 2988 }
 }
 ```
 
-`choices[0].message.content` goes through `parseReading` (data-model, "The reading"). Anything else in the answer is ignored.
+`AiClient` reads `status`, the SDK's `output_text`, `model` and `usage`. Anything else is ignored.
 
 ## Failures
 
-| Provider answer                                  | `AiClient`                                           |
-| ------------------------------------------------ | ---------------------------------------------------- |
-| 200, content parses into a valid reading         | returns the reading                                  |
-| 200, no content, not JSON, or an invalid reading | returns `null` (the chat's "Não entendi direito…")   |
-| 429, 498                                         | throws `CHAT-001`; logs the status and `retry-after` |
-| 401, 403                                         | throws `CHAT-001`; logs the status                   |
-| any other status                                 | throws `CHAT-001`; logs the status                   |
-| network error, or 15 s without an answer         | throws `CHAT-001`; logs the error's name             |
-| `AI_API_KEY` empty                               | throws `CHAT-001` without a request                  |
+| Provider result                         | `AiClient`                                           | Log   |
+| --------------------------------------- | ---------------------------------------------------- | ----- |
+| `completed`, non-blank text             | returns the text, trimmed                            | log   |
+| `incomplete`, or blank text             | returns `null` (the chat's "Não consegui entender…") | log   |
+| no client (`OPENAI_API_KEY` empty)      | throws `CHAT-001`, no request                        | error |
+| the signal aborted (15 s)               | throws `CHAT-001`                                    | warn  |
+| 429 `insufficient_quota` (the US$5 cap) | throws `CHAT-001`                                    | error |
+| 429 otherwise                           | throws `CHAT-001`                                    | warn  |
+| 5xx, connection error, 408, 409         | throws `CHAT-001`                                    | warn  |
+| any other status (401, 403, 400, 404…)  | throws `CHAT-001`                                    | error |
 
-No log holds the key, the prompt, the message or the answer's content (FR-013).
+One request per question: no retry. No log holds the key, the instructions, the context, the question or the answer (FR-012).
 
 ## Provider settings, outside the code
 
-Done once by the owner on console.groq.com, before the first task (research R1):
+Done once by the owner on platform.openai.com, before T016:
 
-- an organization on the free plan, with no card;
-- Zero Data Retention turned on in Data Controls;
-- one API key, set as `AI_API_KEY` locally and on Vercel (Production and Preview);
-- the free limits checked on the organization's Limits page.
+- a project for the family, with a monthly budget of US$5 set as a hard limit;
+- one API key of that project, set as `OPENAI_API_KEY` locally and on Vercel (Production and Preview);
+- OpenAI's data-usage page re-read (no training on API data by default; retention for abuse monitoring).
