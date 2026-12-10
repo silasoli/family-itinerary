@@ -153,7 +153,7 @@ tests/
 │   │   ├── context.unit.spec.ts                  # calendar, marks, states, appointments, no ids, zones
 │   │   ├── prompt.unit.spec.ts                   # the rules, the tags, the escaping, no ids or emails
 │   │   ├── helpers/
-│   │   │   ├── chat-fixtures.ts                  # the spec's example trip and appointments
+│   │   │   ├── chat-fixtures.ts                  # the spec's example trip and appointments; created by T005, whose tests need them before T012
 │   │   │   ├── openai-fake.ts                    # a real OpenAI client over a fake fetch
 │   │   │   └── chat-test-app.ts                  # real controller, guard, strategy, pipe, throttler; mocked service
 │   │   ├── services/

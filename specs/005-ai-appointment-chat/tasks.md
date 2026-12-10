@@ -54,7 +54,7 @@ A single NestJS project: `src/` and `tests/` at the repository root, as in [plan
   - `OPENAI_MODEL` is not checked;
   - no warning or error message holds the key's value;
   - the `AI_API_KEY`, `AI_BASE_URL` and `AI_MODEL` cases go away.
-- [ ] T005 [P] Write tests in tests/unit/chat/context.unit.spec.ts for `tripContext(trip, appointments, now)` of src/chat/context.ts (research R5, data-model.md "The trip context"), with the spec's example trip and appointments and `process.env.TZ` set to `Pacific/Kiritimati` for the suite and restored afterwards:
+- [x] T005 [P] Write tests in tests/unit/chat/context.unit.spec.ts for `tripContext(trip, appointments, now)` of src/chat/context.ts (research R5, data-model.md "The trip context"), with the spec's example trip and appointments and `process.env.TZ` set to `Pacific/Kiritimati` for the suite and restored afterwards:
   - **trip and today**: now `2026-12-19T15:00` → `TripContext.trip` with name, destination, dates and zone; `TripContext.state` `in_progress`; `TripContext.today` `2026-12-19`, "sábado", `15:00`;
   - **calendar**: 18 days from 2026-12-17 ("quinta-feira") to 2027-01-03 ("domingo"), in order; `hoje` on 2026-12-19 and `amanhã` on 2026-12-20, no other mark; on 2026-12-07 (`upcoming`) and on 2027-01-05 (`ended`), no mark; on 2027-01-03, `hoje` on the last day and no `amanhã`;
   - **appointments**: sorted by start (then end, then title) whatever the input order; each with `TYPE_LABELS`, the title, start and end as date, weekday and time; only the details it has (a `null` detail is absent, not `null`);
@@ -79,7 +79,7 @@ A single NestJS project: `src/` and `tests/` at the repository root, as in [plan
   - `ChatController` in src/chat/controllers/chat.controller.ts with no route yet (`@Controller('trips')`, `@UseGuards(AuthJwtGuard)`, `@ApiTags('Trips')`, `@ApiBearerAuth()`, `@ApiUnauthorizedResponse`);
   - wired in src/chat/chat.module.ts, with `TripsModule` and `AppointmentsModule` in `imports`.
 - [ ] T012 Create the test helpers in tests/unit/chat/helpers/ (depends on T011). They are not test files: jest only runs `*.unit.spec.ts`.
-  - **chat-fixtures.ts**: `exampleTrip()` and `exampleAppointments()`, the spec's trip and five appointments as full rows (ids and timestamps included, so tests can prove they are dropped), built with the existing `aTrip`.
+  - **chat-fixtures.ts**: `exampleTrip()` and `exampleAppointments()`, the spec's trip and five appointments as full rows (ids and timestamps included, so tests can prove they are dropped), built with the existing `aTrip`. Already created by T005, whose tests needed them first (plan.md).
   - **openai-fake.ts**: `openAiAnswering(reply)`, a real `OpenAI({ apiKey: 'sk-test', maxRetries: 0, fetch })` whose `fetch` is a `jest.fn` calling `reply(signal)`, with `sentBody()`; and builders for a Responses answer (`completed`, `incomplete`, blank) and for an error answer (status, `code`, headers), after gift-message's openai-generator.test.ts.
   - **chat-test-app.ts**: a Nest app with `configureApp()`, the real `ChatController`, `AuthJwtGuard`, `AuthJwtStrategy` with the test `JWT_SECRET`, `ThrottlerModule.forRoot(THROTTLER_OPTIONS)` with `ThrottlerGuard` as `APP_GUARD` (as src/app.module.ts), and a mocked `ChatService`. It reuses `tokens` from tests/unit/trips/helpers/trips-test-app.ts.
 
