@@ -36,7 +36,7 @@ A single NestJS project: `src/` and `tests/` at the repository root, as in [plan
 **Purpose**: the empty module, the amendment that allows the provider, the SDK, and a green suite to build on.
 
 - [x] T001 Create an empty `ChatModule` in src/chat/chat.module.ts, add it to the `imports` of src/app.module.ts, and set `"maxDuration": 30` on `api/index.js` in vercel.json. `npm run build` and `npm run test:unit` stay green.
-- [ ] T002 Amend .specify/memory/constitution.md as plan.md "The amendment (T002)" says: Principle VII's exception for the LLM provider under a hard monthly limit set at the provider (US$5), Principle IV's last rule pointing to it, the Technology Stack's AI line naming OpenAI's API, version 1.1.0, Last Amended 2026-12-09. One `docs(constitution)` commit.
+- [x] T002 Amend .specify/memory/constitution.md as plan.md "The amendment (T002)" says: Principle VII's exception for the LLM provider under a hard monthly limit set at the provider (US$5), Principle IV's last rule pointing to it, the Technology Stack's AI line naming OpenAI's API, version 1.1.0, Last Amended 2026-12-09. One `docs(constitution)` commit.
 - [x] T003 Add `openai` to `dependencies` in package.json (6.x, or the newest major that Jest's CommonJS runtime loads: check it with a throwaway `require('openai')` under `npx jest`, not committed; 7.72 loads). Delete tests/unit/chat/reading.unit.spec.ts (the 2026-12-07 reading tests). `npm run build` stays green; `npm run test:unit` still fails only on the configuration cases of commit `4b4a46c`, which T004 rewrites and T007 makes pass.
 
 ---

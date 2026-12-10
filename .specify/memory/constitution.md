@@ -76,8 +76,7 @@ The AI chat is an assistant. It never changes the family's data on its own.
 - The provider receives only the trip data the question needs, never email addresses, login
   codes or tokens.
 - AI answers are in Brazilian Portuguese, like every text the user sees.
-- The provider MUST fit the zero-cost rule (Principle VII). If none does, this constitution is
-  amended before the AI chat ships.
+- The provider MUST fit Principle VII, its exception included.
 
 Rationale: a model can misread a question, and a wrong appointment found at the airport costs
 more than one extra tap.
@@ -131,7 +130,10 @@ changed zones would put appointments on the wrong day.
   and documented in the example environment file.
 - Files that must ship with the build, such as email templates, are declared as build assets.
 - Infrastructure costs nothing: the free plans of Vercel, Neon and an SMTP provider. A
-  dependency on a paid service, or on one that asks for a card, MUST NOT be added.
+  dependency on a paid service, or on one that asks for a card, MUST NOT be added, with one
+  exception: the LLM provider of the AI chat may be a paid service, under a hard monthly limit
+  of US$5 set at the provider, so that going over it refuses requests instead of billing. Every
+  other dependency stays free.
 - The security baseline stays on: secure HTTP headers, protection against HTTP parameter
   pollution, the CORS allow list, global rate limiting and tighter limits on the login
   endpoints.
@@ -163,7 +165,7 @@ before the family does.
 - Hosting: a Vercel serverless function, deployed by Vercel's Git integration on every push to
   `main`.
 - Client: the family's Android app, built with Expo and installed as an APK.
-- AI (stretch goal): an LLM provider called only from the backend, within the zero-cost rule.
+- AI (stretch goal): OpenAI's API, called only from the backend, under the cap of Principle VII.
 
 A new runtime dependency is justified in the plan of the feature that needs it.
 
@@ -193,4 +195,4 @@ A new runtime dependency is justified in the plan of the feature that needs it.
   Complexity Tracking table, or the plan changes. Reviews check the principles above.
 - Principle III MUST be amended by 2026-12-31 to set the scope horizon after the trip.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-04 | **Last Amended**: 2026-12-04
+**Version**: 1.1.0 | **Ratified**: 2026-12-04 | **Last Amended**: 2026-12-09
