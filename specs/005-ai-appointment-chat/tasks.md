@@ -97,7 +97,7 @@ The app's side of the story (the entry button, the screen, "Pensando…", "Tenta
 
 ### Tests for User Story 1 (write first, see them fail)
 
-- [ ] T013 [P] [US1] Write tests in tests/unit/chat/services/ai-client.service.unit.spec.ts for `AiClient.ask(input)` (contracts/ai-provider.md, research R2, R6 to R8), with the T012 `openAiAnswering` and `ConfigService` stubbed:
+- [X] T013 [P] [US1] Write tests in tests/unit/chat/services/ai-client.service.unit.spec.ts for `AiClient.ask(input)` (contracts/ai-provider.md, research R2, R6 to R8), with the T012 `openAiAnswering` and `ConfigService` stubbed:
   - **Request**: one `POST` to `/v1/responses`; the body has `model` (`gpt-4.1-mini` by default, `OPENAI_MODEL` when set), the `input` it was given, `max_output_tokens: 400`, `store: false`, and no `temperature`, `tools` or `text`; the `fetch` gets a `signal`.
   - **Answers**: `completed` with text " Amanhã tem o jantar. " → "Amanhã tem o jantar."; `incomplete`, blank text, or no message output → `null`.
   - **Failures**, every row of research R7: a `null` client → `CHAT-001` and `fetch` not called; a `fetch` that waits for the abort, with a short signal → `CHAT-001`; 429 with `code: "insufficient_quota"`, 429 with `retry-after`, 500, 503, a rejected `fetch` (connection), 408, 401, 403 and 400 → `CHAT-001`; `fetch` is called once in every case (no retry).

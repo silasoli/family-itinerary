@@ -1,0 +1,300 @@
+import { Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import OpenAI from 'openai';
+import { CHAT_ERRORS } from '../../../../src/chat/constants/chat.errors';
+import type { ChatMessage } from '../../../../src/chat/prompt';
+import { AiClient } from '../../../../src/chat/services/ai-client.service';
+import {
+  answering,
+  apiError,
+  blank,
+  completed,
+  incomplete,
+  json,
+  openAiAnswering,
+  USAGE,
+  waitForAbort,
+  withoutMessage,
+} from '../helpers/openai-fake';
+
+const SYSTEM_TEXT = 'Instruções secretas do sistema';
+const USER_TEXT =
+  '<trip_data>\n{"title":"Férias de dezembro"}\n</trip_data>\n<question>\n"o que temos amanhã?"\n</question>';
+const INPUT: ChatMessage[] = [
+  { role: 'system', content: SYSTEM_TEXT },
+  { role: 'user', content: USER_TEXT },
+];
+const ANSWER = 'Amanhã tem o jantar.';
+
+const configWith = (values: Record<string, string> = {}): ConfigService =>
+  ({
+    get: (key: string, fallback?: unknown) => values[key] ?? fallback,
+  }) as unknown as ConfigService;
+
+const clientOver = (openai: OpenAI | null, values?: Record<string, string>) =>
+  new AiClient(openai, configWith(values));
+
+describe('AiClient.ask', () => {
+  let log: jest.SpyInstance;
+  let warn: jest.SpyInstance;
+  let error: jest.SpyInstance;
+
+  beforeEach(() => {
+    log = jest.spyOn(Logger.prototype, 'log').mockImplementation();
+    warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    error = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+  });
+
+  afterEach(() => jest.restoreAllMocks());
+
+  const loggedLines = () => [
+    ...log.mock.calls,
+    ...warn.mock.calls,
+    ...error.mock.calls,
+  ];
+  const onlyLine = (spy: jest.SpyInstance): string => {
+    expect(loggedLines()).toHaveLength(1);
+    expect(spy).toHaveBeenCalledTimes(1);
+    return JSON.stringify(spy.mock.calls[0]);
+  };
+
+  describe('request', () => {
+    it('sends one POST to /v1/responses with the contract body', async () => {
+      const fake = answering(completed(ANSWER));
+
+      await clientOver(fake.client).ask(INPUT);
+
+      expect(fake.fetch).toHaveBeenCalledTimes(1);
+      expect(fake.sentUrl()).toMatch(/\/v1\/responses$/);
+      expect(fake.sentInit()?.method).toBe('POST');
+      const body = fake.sentBody();
+      expect(body).toEqual({
+        model: 'gpt-4.1-mini',
+        input: INPUT,
+        max_output_tokens: 400,
+        store: false,
+      });
+      expect(body).not.toHaveProperty('temperature');
+      expect(body).not.toHaveProperty('tools');
+      expect(body).not.toHaveProperty('text');
+    });
+
+    it('uses OPENAI_MODEL when it is set', async () => {
+      const fake = answering(completed(ANSWER));
+
+      await clientOver(fake.client, { OPENAI_MODEL: 'gpt-4.1' }).ask(INPUT);
+
+      expect(fake.sentBody().model).toBe('gpt-4.1');
+    });
+
+    it('gives the fetch a signal', async () => {
+      const fake = answering(completed(ANSWER));
+
+      await clientOver(fake.client).ask(INPUT);
+
+      expect(fake.sentInit()?.signal).toBeInstanceOf(AbortSignal);
+    });
+  });
+
+  describe('answers', () => {
+    it('returns the completed text, trimmed', async () => {
+      const fake = answering(completed(` ${ANSWER} `));
+
+      await expect(clientOver(fake.client).ask(INPUT)).resolves.toBe(ANSWER);
+    });
+
+    it.each([
+      ['incomplete', incomplete()],
+      ['blank', blank()],
+      ['without a message output', withoutMessage()],
+    ])('returns null when the answer is %s', async (_name, body) => {
+      const fake = answering(body);
+
+      await expect(clientOver(fake.client).ask(INPUT)).resolves.toBeNull();
+    });
+  });
+
+  describe('failures', () => {
+    it('refuses with CHAT-001 and no request when there is no client', async () => {
+      const fake = answering(completed(ANSWER));
+
+      await expect(clientOver(null).ask(INPUT)).rejects.toBe(
+        CHAT_ERRORS.UNAVAILABLE,
+      );
+      expect(fake.fetch).not.toHaveBeenCalled();
+    });
+
+    it('asks for a 15-second signal and refuses with CHAT-001 when it aborts', async () => {
+      const realTimeout = AbortSignal.timeout.bind(AbortSignal);
+      const timeout = jest
+        .spyOn(AbortSignal, 'timeout')
+        .mockImplementation(() => realTimeout(20));
+      const fake = openAiAnswering(waitForAbort);
+
+      await expect(clientOver(fake.client).ask(INPUT)).rejects.toBe(
+        CHAT_ERRORS.UNAVAILABLE,
+      );
+      expect(timeout).toHaveBeenCalledWith(15_000);
+      expect(fake.fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['429 insufficient_quota', () => apiError(429, 'insufficient_quota')],
+      [
+        '429 with retry-after',
+        () => apiError(429, 'rate_limit_exceeded', { 'retry-after': '1' }),
+      ],
+      ['500', () => apiError(500)],
+      ['503', () => apiError(503)],
+      ['408', () => apiError(408)],
+      ['401', () => apiError(401, 'invalid_api_key')],
+      ['403', () => apiError(403)],
+      ['400', () => apiError(400, 'invalid_request')],
+    ])(
+      'refuses with CHAT-001 after one request on %s',
+      async (_name, reply) => {
+        const fake = openAiAnswering(() => Promise.resolve(reply()));
+
+        await expect(clientOver(fake.client).ask(INPUT)).rejects.toBe(
+          CHAT_ERRORS.UNAVAILABLE,
+        );
+        expect(fake.fetch).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it('refuses with CHAT-001 after one request when the connection fails', async () => {
+      const fake = openAiAnswering(() =>
+        Promise.reject(new TypeError('fetch failed')),
+      );
+
+      await expect(clientOver(fake.client).ask(INPUT)).rejects.toBe(
+        CHAT_ERRORS.UNAVAILABLE,
+      );
+      expect(fake.fetch).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('logs', () => {
+    const fields = ['model', 'inputTokens', 'outputTokens', 'latencyMs'];
+    // A failure has no usage to report, so its line carries no tokens.
+    const failureFields = ['model', 'latencyMs', 'outcome'];
+
+    it('logs one line with the model, tokens, time and outcome on an answer', async () => {
+      const fake = answering(completed(ANSWER));
+
+      await clientOver(fake.client).ask(INPUT);
+
+      const line = onlyLine(log);
+      for (const field of fields) expect(line).toContain(field);
+      expect(line).toContain('gpt-4.1-mini');
+      expect(line).toContain(String(USAGE.input_tokens));
+      expect(line).toContain(String(USAGE.output_tokens));
+      expect(line).toContain('answered');
+    });
+
+    it('logs not_understood at log level when there is no usable answer', async () => {
+      const fake = answering(incomplete());
+
+      await clientOver(fake.client).ask(INPUT);
+
+      expect(onlyLine(log)).toContain('not_understood');
+    });
+
+    it('logs the missing key as a configuration error', async () => {
+      await clientOver(null)
+        .ask(INPUT)
+        .catch(() => undefined);
+
+      const line = onlyLine(error);
+      expect(line).toContain('configuration');
+      expect(line).toContain('outcome');
+    });
+
+    it('logs a timeout as a warning', async () => {
+      const realTimeout = AbortSignal.timeout.bind(AbortSignal);
+      jest
+        .spyOn(AbortSignal, 'timeout')
+        .mockImplementation(() => realTimeout(20));
+      const fake = openAiAnswering(waitForAbort);
+
+      await clientOver(fake.client)
+        .ask(INPUT)
+        .catch(() => undefined);
+
+      const line = onlyLine(warn);
+      for (const field of failureFields) expect(line).toContain(field);
+      expect(line).toContain('timeout');
+    });
+
+    it.each([
+      [
+        '429 insufficient_quota',
+        () => apiError(429, 'insufficient_quota'),
+        'error',
+        'configuration',
+      ],
+      [
+        '429 otherwise',
+        () => apiError(429, 'rate_limit_exceeded', { 'retry-after': '1' }),
+        'warn',
+        'rate_limited',
+      ],
+      ['500', () => apiError(500), 'warn', 'unavailable'],
+      ['503', () => apiError(503), 'warn', 'unavailable'],
+      ['408', () => apiError(408), 'warn', 'unavailable'],
+      ['401', () => apiError(401, 'invalid_api_key'), 'error', 'configuration'],
+      ['403', () => apiError(403), 'error', 'configuration'],
+      ['400', () => apiError(400, 'invalid_request'), 'error', 'configuration'],
+    ] as const)(
+      'logs %s at the level and with the kind of research R7',
+      async (_name, reply, level, outcome) => {
+        const fake = openAiAnswering(() => Promise.resolve(reply()));
+
+        await clientOver(fake.client)
+          .ask(INPUT)
+          .catch(() => undefined);
+
+        const line = onlyLine({ log, warn, error }[level]);
+        for (const field of failureFields) expect(line).toContain(field);
+        expect(line).toContain(outcome);
+      },
+    );
+
+    it('logs a connection failure as an unavailable warning', async () => {
+      const fake = openAiAnswering(() =>
+        Promise.reject(new TypeError('fetch failed')),
+      );
+
+      await clientOver(fake.client)
+        .ask(INPUT)
+        .catch(() => undefined);
+
+      expect(onlyLine(warn)).toContain('unavailable');
+    });
+
+    it.each([
+      ['an answer', () => json(completed(` ${ANSWER} `))],
+      ['a refusal', () => apiError(401, 'invalid_api_key')],
+    ])(
+      'never logs the key, the input texts or the answer on %s',
+      async (_name, reply) => {
+        const fake = openAiAnswering(() => Promise.resolve(reply()));
+
+        await clientOver(fake.client)
+          .ask(INPUT)
+          .catch(() => undefined);
+
+        expect(loggedLines()).toHaveLength(1);
+        const logged = JSON.stringify(loggedLines());
+        for (const secret of [
+          'sk-test',
+          SYSTEM_TEXT,
+          'Férias de dezembro',
+          'o que temos amanhã?',
+          ANSWER,
+        ])
+          expect(logged).not.toContain(secret);
+      },
+    );
+  });
+});
