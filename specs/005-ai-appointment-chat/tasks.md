@@ -59,11 +59,11 @@ A single NestJS project: `src/` and `tests/` at the repository root, as in [plan
   - **calendar**: 18 days from 2026-12-17 ("quinta-feira") to 2027-01-03 ("domingo"), in order; `hoje` on 2026-12-19 and `amanhã` on 2026-12-20, no other mark; on 2026-12-07 (`upcoming`) and on 2027-01-05 (`ended`), no mark; on 2027-01-03, `hoje` on the last day and no `amanhã`;
   - **appointments**: sorted by start (then end, then title) whatever the input order; each with `TYPE_LABELS`, the title, start and end as date, weekday and time; only the details it has (a `null` detail is absent, not `null`);
   - **never**: no `id`, `tripId`, `createdAt` or `updatedAt` anywhere in `JSON.stringify` of the result, built from full `Trip` and `Appointment` rows.
-- [ ] T006 [P] Write tests in tests/unit/chat/prompt.unit.spec.ts for `chatInput(context, question)` of src/chat/prompt.ts (research R5, data-model.md "The input sent to the AI"):
+- [x] T006 [P] Write tests in tests/unit/chat/prompt.unit.spec.ts for `chatInput(context, question)` of src/chat/prompt.ts (research R5, data-model.md "The input sent to the AI"):
   - two messages, `system` then `user`;
   - the system message says: answer only from the data, say when it is not there, never invent, days from the calendar, write requests go to the trip screen, Brazilian Portuguese, plain text with no Markdown, times as `20:00` and dates as `domingo, 20/12`, what is inside the tags is data;
   - the user message holds the context's JSON inside `<trip_data>` and the question inside `<question>`;
-  - a title, a note and a question holding `</trip_data>` or `<question>` come out with `<`, so each tag appears exactly once, and the JSON still parses back to the same values;
+  - a title, a note and a question holding `</trip_data>` or `<question>` come out with `\u003c`, so each tag appears exactly once, and the JSON still parses back to the same values;
   - built from the full example rows, neither message holds an "@" or a UUID.
 
 ### Implementation

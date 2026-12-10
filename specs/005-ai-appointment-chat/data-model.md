@@ -53,10 +53,10 @@ Never in the context: `id`, `tripId`, `createdAt`, `updatedAt`, any email, other
 
 `chatInput(context, question)` (pure, `src/chat/prompt.ts`) returns two messages for the Responses API `input`:
 
-| Role     | Content                                                                                                                                              |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `system` | the instructions of research R5, in English                                                                                                          |
-| `user`   | `<trip_data>\n{JSON of the context}\n</trip_data>\n<question>\n{JSON string of the question}\n</question>`, every `<` inside the JSON written as `<` |
+| Role     | Content                                                                                                                                                   |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `system` | the instructions of research R5, in English                                                                                                               |
+| `user`   | `<trip_data>\n{JSON of the context}\n</trip_data>\n<question>\n{JSON string of the question}\n</question>`, every `<` inside the JSON written as `\u003c` |
 
 ## The call
 
