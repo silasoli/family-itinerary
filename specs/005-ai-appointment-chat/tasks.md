@@ -117,7 +117,7 @@ The app's side of the story (the entry button, the screen, "Pensando…", "Tenta
 ### Implementation for User Story 1
 
 - [X] T016 [US1] Implement `AiClient.ask` in src/chat/services/ai-client.service.ts so that T013 passes: `responses.create` with the body of contracts/ai-provider.md and `{ signal: AbortSignal.timeout(15_000), maxRetries: 0 }`, `output_text` and `status`, research R7's classification (gift-message's `toLlmError`, adapted) into `CHAT_ERRORS.UNAVAILABLE`, and R8's log line. A comment says why there is no retry (FR-009). Needs the owner's OpenAI setup only to try it by hand (T020).
-- [ ] T017 [P] [US1] Create the DTOs:
+- [X] T017 [P] [US1] Create the DTOs:
   - src/chat/dto/chat-request.dto.ts: data-model.md `ChatRequestDto.message`, trimmed, with the two `VAL-001` messages of contracts/errors.md; the rules composed with `applyDecorators` in the order written (CLAUDE.md, the presence check first).
   - src/chat/dto/chat-answer.dto.ts: data-model.md `ChatAnswerDto.answer`, with a Swagger example from contracts/chat-api.md.
 - [ ] T018 [US1] Implement `ChatService.answer(tripId, message)` in src/chat/services/chat.service.ts so that T014 passes: `TripsService.findOne`; one `Clock` reading with `localAt`; `AppointmentsService.findByTrip`; `tripContext`; `chatInput`; `AiClient.ask`; the fixed text when it gives `null`. No transaction, no lock: nothing is written.
