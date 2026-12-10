@@ -8,13 +8,11 @@ const BASE_ENV = {
   ALLOWED_EMAILS: 'ana@example.com',
   PORT: '3000',
   CORS_ORIGINS: 'http://localhost:3001',
-  AI_API_KEY: 'gsk_test-key',
+  OPENAI_API_KEY: 'sk-test-key',
 };
 
 const AI_KEY_WARNING =
-  'AI_API_KEY is empty: the chat answers CHAT-001 until you set it.';
-const AI_BASE_URL_WARNING =
-  'AI_BASE_URL does not start with https://: the AI key would travel unencrypted.';
+  'OPENAI_API_KEY is empty: the chat answers CHAT-001 until you set it.';
 
 const INVALID_FLAG_WARNING =
   'API_DOCS_ENABLED must be "true" or "false"; the API docs stay off.';
@@ -87,10 +85,10 @@ describe('[UNIT] validateEnv - AI variables', () => {
 
   afterEach(() => warn.mockRestore());
 
-  describe('AI_API_KEY', () => {
+  describe('OPENAI_API_KEY', () => {
     it('warns once and boots when the key is missing', () => {
       const env: Record<string, unknown> = { ...BASE_ENV };
-      delete env.AI_API_KEY;
+      delete env.OPENAI_API_KEY;
 
       expect(() => validateEnv(env)).not.toThrow();
       expect(warn).toHaveBeenCalledTimes(1);
@@ -99,7 +97,7 @@ describe('[UNIT] validateEnv - AI variables', () => {
 
     it.each(['', '   '])('warns once and boots when the key is %p', (value) => {
       expect(() =>
-        validateEnv({ ...BASE_ENV, AI_API_KEY: value }),
+        validateEnv({ ...BASE_ENV, OPENAI_API_KEY: value }),
       ).not.toThrow();
       expect(warn).toHaveBeenCalledTimes(1);
       expect(warn).toHaveBeenCalledWith(AI_KEY_WARNING);
@@ -112,41 +110,12 @@ describe('[UNIT] validateEnv - AI variables', () => {
     });
   });
 
-  describe('AI_BASE_URL', () => {
-    it('does not warn when it is unset', () => {
-      validateEnv(BASE_ENV);
-
-      expect(warn).not.toHaveBeenCalled();
-    });
-
-    it('does not warn when it starts with https://', () => {
-      validateEnv({
-        ...BASE_ENV,
-        AI_BASE_URL: 'https://api.groq.com/openai/v1',
-      });
-
-      expect(warn).not.toHaveBeenCalled();
-    });
-
-    it.each([
-      'http://api.groq.com/openai/v1',
-      'api.groq.com/openai/v1',
-      'ftp://api.groq.com/openai/v1',
-    ])('warns once when it is %p, and boots', (value) => {
-      expect(() =>
-        validateEnv({ ...BASE_ENV, AI_BASE_URL: value }),
-      ).not.toThrow();
-      expect(warn).toHaveBeenCalledTimes(1);
-      expect(warn).toHaveBeenCalledWith(AI_BASE_URL_WARNING);
-    });
-  });
-
-  describe('AI_MODEL', () => {
-    it.each(['', 'openai/gpt-oss-20b', 'not a model'])(
+  describe('OPENAI_MODEL', () => {
+    it.each(['', 'gpt-4.1-mini', 'not a model'])(
       'is not checked: %p gives no warning',
       (value) => {
         expect(() =>
-          validateEnv({ ...BASE_ENV, AI_MODEL: value }),
+          validateEnv({ ...BASE_ENV, OPENAI_MODEL: value }),
         ).not.toThrow();
         expect(warn).not.toHaveBeenCalled();
       },
@@ -154,7 +123,7 @@ describe('[UNIT] validateEnv - AI variables', () => {
   });
 
   describe("the key's value", () => {
-    const KEY = 'gsk_never-in-a-log-9f3a';
+    const KEY = 'sk-never-in-a-log-9f3a';
 
     // Every other check fails, so every message the function can write is
     // looked at, with the key set alongside them.
@@ -165,8 +134,7 @@ describe('[UNIT] validateEnv - AI variables', () => {
       let error = '';
       try {
         validateEnv({
-          AI_API_KEY: KEY,
-          AI_BASE_URL: 'http://api.groq.com/openai/v1',
+          OPENAI_API_KEY: KEY,
           DATABASE_URL: 'mysql://localhost',
           ALLOWED_EMAILS: '',
           PORT: '',
