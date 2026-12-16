@@ -17,6 +17,7 @@ npm run lint
 npm test
 npx expo-doctor
 npm run build:apk      # EAS Build, profile "apk"
+npm run publish:update -- "what changed"   # EAS Update, to installed APKs
 ```
 
 The local API is `../itinerary-api` (`docker compose up -d`, then
@@ -30,6 +31,13 @@ The local API is `../itinerary-api` (`docker compose up -d`, then
   APK, not Expo Go).
 - The APK's API address is `env` in `eas.json`, never `.env`: git ignores that
   file, so EAS Build does not receive it.
+- Publish updates only with `npm run publish:update` (add `--dry-run` to only
+  check the bundle), never `eas update`: that one ignores the `env` of
+  `eas.json` and can ship the address in `.env`.
+- An update carries only JavaScript and assets. Anything native (a package with
+  native code, icon, permissions, Expo SDK) needs a new APK and a higher
+  `version` in `app.json`: updates reach only APKs of the same version, so an
+  old APK never gets code it cannot run.
 - A phone cannot reach the PC's `localhost`. Windows Firewall must allow
   inbound TCP 8081 (Metro) and 3000 (API) on the private network.
 - "unable to verify the first certificate" from `expo start` (or from the
@@ -75,7 +83,8 @@ Mirrors avelloz-mobile:
   returns to the login. On those two routes it is a wrong code, shown on the
   form.
 - Online only: no offline mode, no analytics, no third-party SDK that receives
-  data.
+  data. expo-updates asks Expo's servers for a new version when the app opens,
+  with technical data only, never the family's.
 - The chat (Perguntar) only asks `POST /trips/:id/chat` about the trip Today
   shows; the AI is the API's business. Its screen follows the API's spec
   `005-ai-appointment-chat` (texts, 18/56 sizes, "Tentar de novo"). The

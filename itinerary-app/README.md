@@ -24,3 +24,9 @@ npm test
 
 `npm run build:apk` builds an installable APK on EAS Build (free plan,
 profile `apk` in `eas.json`).
+
+## Updates without a new APK
+
+`npm run publish:update -- "what changed"` sends the current code to the
+installed APKs through EAS Update. A phone downloads it when the app opens and
+uses it the next time. Native changes still need a new APK: see `CLAUDE.md`.
