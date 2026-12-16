@@ -18,7 +18,7 @@ a trip as a PDF.
 ## Requirements
 
 - Node.js **22+**
-- Docker, for the local Postgres in `docker-compose.yml` (production uses
+- Docker, for the local Postgres in the root's `docker-compose.yml` (production uses
   [Neon](https://neon.tech))
 - SMTP credentials to send login codes
 
@@ -89,19 +89,19 @@ family member can see and change any trip.
 A trip has a name, a destination, `startDate` and `endDate` (`YYYY-MM-DD`)
 and `timeZone`, one of Brazil's 16 IANA zones, sent in any letter case. The
 full contract is in
-[`specs/001-trips/contracts/trips-api.md`](specs/001-trips/contracts/trips-api.md).
+[`specs/001-trips/contracts/trips-api.md`](../specs/001-trips/contracts/trips-api.md).
 
 Opening one trip also returns `days`: every date from `startDate` to
 `endDate`, each with the appointments that cover it. Deleting a trip deletes
 its appointments. Changing its time zone keeps every appointment's clock
 time, and its dates can't leave an appointment outside
-([`specs/002-appointments/contracts/trips-api-changes.md`](specs/002-appointments/contracts/trips-api-changes.md)).
+([`specs/002-appointments/contracts/trips-api-changes.md`](../specs/002-appointments/contracts/trips-api-changes.md)).
 
 There is one trip at a time: two trips share at most the day one ends and the
 next starts, and never start on the same day (`TRIP-005`). A new time zone is
 refused when it would make an appointment overlap one of another trip
 (`TRIP-006`)
-([`specs/003-today/contracts/itinerary-api-changes.md`](specs/003-today/contracts/itinerary-api-changes.md)).
+([`specs/003-today/contracts/itinerary-api-changes.md`](../specs/003-today/contracts/itinerary-api-changes.md)).
 
 ### Appointments
 
@@ -120,7 +120,7 @@ address, a booking code, notes and a link. Times are `YYYY-MM-DDTHH:MM`, the
 clock at the destination, read in the trip's time zone: no offset, no
 seconds. Appointments of different trips never overlap in time, each read in
 its own trip's zone (`APPT-005`). The full contract is in
-[`specs/002-appointments/contracts/appointments-api.md`](specs/002-appointments/contracts/appointments-api.md).
+[`specs/002-appointments/contracts/appointments-api.md`](../specs/002-appointments/contracts/appointments-api.md).
 
 ### Today
 
@@ -135,7 +135,7 @@ start, with today's date and the current time there, today's appointments and
 the next one to start. `status` is `in_progress`, `upcoming` or `none`. The
 optional `at` (`YYYY-MM-DD` or `YYYY-MM-DDTHH:MM`) previews another moment, as
 the clock at every trip's destination. The full contract is in
-[`specs/003-today/contracts/today-api.md`](specs/003-today/contracts/today-api.md).
+[`specs/003-today/contracts/today-api.md`](../specs/003-today/contracts/today-api.md).
 
 ### Day PDF
 
@@ -155,7 +155,7 @@ is made at each request and
 never stored (`Cache-Control: no-store`), and named
 `roteiro-<destination>-YYYY-MM-DD.pdf`. A day outside the trip is refused with
 `PDF-001`. The full contract is in
-[`specs/004-day-pdf/contracts/day-pdf-api.md`](specs/004-day-pdf/contracts/day-pdf-api.md).
+[`specs/004-day-pdf/contracts/day-pdf-api.md`](../specs/004-day-pdf/contracts/day-pdf-api.md).
 
 ### Errors
 
@@ -172,14 +172,14 @@ it is.
 ```
 
 The catalog is in
-[`specs/001-trips/contracts/errors.md`](specs/001-trips/contracts/errors.md),
+[`specs/001-trips/contracts/errors.md`](../specs/001-trips/contracts/errors.md),
 the appointment refusals (`APPT-001` to `APPT-004`, `TRIP-003`, `TRIP-004`)
 in
-[`specs/002-appointments/contracts/errors.md`](specs/002-appointments/contracts/errors.md),
+[`specs/002-appointments/contracts/errors.md`](../specs/002-appointments/contracts/errors.md),
 `TRIP-005`, `TRIP-006` and `APPT-005` in
-[`specs/003-today/contracts/errors.md`](specs/003-today/contracts/errors.md),
+[`specs/003-today/contracts/errors.md`](../specs/003-today/contracts/errors.md),
 and `PDF-001` (a day outside the trip) in
-[`specs/004-day-pdf/contracts/errors.md`](specs/004-day-pdf/contracts/errors.md).
+[`specs/004-day-pdf/contracts/errors.md`](../specs/004-day-pdf/contracts/errors.md).
 
 ## Migrations
 
@@ -213,7 +213,6 @@ a PascalCase name, passed to the TypeORM CLI without a shell.
 ```bash
 npm run test:unit       # unit tests (tests/unit, no DB or SMTP)
 npm run test:int        # integration tests (tests/integration, needs the database)
-npm run test:hooks      # Claude Code hook tests
 npm run test:scripts    # tests of the scripts in scripts/
 npm run lint:check      # eslint, no fixes
 npm run format:check    # prettier, no writes
@@ -227,7 +226,7 @@ Use `npm run lint` and `npm run format` to auto-fix.
 The app ships as a serverless function. `npm run build` compiles to `dist/`,
 and `api/index.js` loads `dist/serverless.js` (see `vercel.json`).
 
-1. Import the repository in Vercel.
+1. Import the repository in Vercel, with `itinerary-api` as the Root Directory.
 2. Set the environment variables from `.env.example` in the Vercel dashboard,
    with Neon's pooled `DATABASE_URL` and without `DATABASE_SSL`.
 3. Vercel's native Git integration deploys on push to `main`; `vercel.json`

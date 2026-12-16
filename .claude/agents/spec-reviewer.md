@@ -17,11 +17,12 @@ stop.
 ## How to review
 
 1. Read `.specify/memory/constitution.md` and `CLAUDE.md` at the repository
-   root. Their rules bind the spec.
+   root, and the `CLAUDE.md` of each project the spec touches
+   (`itinerary-api/`, `itinerary-app/`). Their rules bind the spec.
 2. Read the spec in full, its Clarifications section included. What a
    clarification settled is not open.
 3. Where the spec relies on what already exists (an entity, an endpoint, an
-   error id, a rule), check it in the code (`src/`) and in earlier specs
+   error id, a rule), check it in the code (`itinerary-api/src/`, `itinerary-app/`) and in earlier specs
    (`specs/`). Never report as open what the code or an earlier spec already
    settles.
 

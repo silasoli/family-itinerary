@@ -10,8 +10,8 @@
   },
   "scripts": {
     "build": "nest build",
-    "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\" \".claude/hooks/**/*.mjs\" \"scripts/**/*.mjs\"",
-    "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\" \".claude/hooks/**/*.mjs\" \"scripts/**/*.mjs\"",
+    "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\" \"scripts/**/*.mjs\"",
+    "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\" \"scripts/**/*.mjs\"",
     "start": "nest start",
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
@@ -30,7 +30,6 @@
     "test:int": "jest --config ./jest.integration.config.js --passWithNoTests",
     "test:int:cov": "jest --config ./jest.integration.config.js --coverage --passWithNoTests",
     "test:int:watch": "jest --config ./jest.integration.config.js --watch",
-    "test:hooks": "node --test \".claude/hooks/*.test.mjs\"",
     "test:scripts": "node --test \"scripts/*.test.mjs\""
   },
   "dependencies": {

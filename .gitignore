@@ -1,0 +1,16 @@
+# Each project ignores its own output in its own .gitignore.
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Editor / OS
+.idea
+.vscode
+.DS_Store
+
+# Claude Code (personal, per-machine)
+.claude/settings.local.json
+.claude/worktrees/
+CLAUDE.local.md

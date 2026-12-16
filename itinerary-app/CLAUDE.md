@@ -1,6 +1,11 @@
 # CLAUDE.md
 
+The Android app. The root `CLAUDE.md` holds what both projects share: language,
+workflow and git.
+
 # Commands
+
+From this folder:
 
 ```bash
 npm install
@@ -15,7 +20,7 @@ npm run build:apk      # EAS Build, profile "apk"
 ```
 
 The local API is `../itinerary-api` (`docker compose up -d`, then
-`npm run start:dev`). Read it, never change it from here.
+`npm run start:dev`).
 
 # Pitfalls
 
@@ -79,19 +84,3 @@ Mirrors avelloz-mobile:
 - Build one screen per stage, test it against the local API, one commit per
   stage.
 - Every stage ends with a summary of at most 10 lines and one question.
-
-# Git
-
-The conventions of `itinerary-api/CLAUDE.md`, followed by hand here (no hook):
-
-- Never commit on `main`; only the human merges into it.
-- Every branch starts from a GitHub issue of this repository:
-  `^(feat|fix|chore|refactor|test|docs)/\d+-[a-z0-9-]+$`, e.g.
-  `feat/1-android-app`.
-- Commit messages match
-  `^(feat|fix|chore|refactor|test|docs|ci|build|perf)(\([a-z0-9-]+\))?: .+$`,
-  end with `(#N)`, are at most 72 characters, and go in a single `-m`.
-- Issues are in Brazilian Portuguese, labelled "funcionalidade" or
-  "tarefa técnica", on the "Family Itinerary" project board: "Em andamento"
-  when work starts, "Em revisão" when the PR (in English, with `Closes #N`)
-  opens.

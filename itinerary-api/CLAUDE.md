@@ -1,6 +1,11 @@
 # CLAUDE.md
 
+The API. The root `CLAUDE.md` holds what both projects share: language,
+workflow and git.
+
 # Commands
+
+From this folder; `docker compose` finds the `docker-compose.yml` of the root.
 
 ```bash
 npm install
@@ -14,7 +19,6 @@ npm run build
 npm run lint:check
 npm run format:check
 npm run test:unit
-npm run test:hooks
 npm run test:scripts
 
 # one test file
@@ -46,6 +50,8 @@ npm run migration:run
   The local Postgres from `docker compose up -d` has no TLS, so `.env.example`
   sets `DATABASE_SSL=false`. Neon requires TLS: leave `DATABASE_SSL` unset
   there.
+- The Vercel project's Root Directory is `itinerary-api`: `vercel.json` and
+  its paths are relative to this folder.
 - Vercel runs `src/serverless.ts`, never `main.ts`. App-wide setup (middleware,
   pipes, filters, CORS, Swagger) goes in `configureApp()` in `src/bootstrap.ts`,
   or it silently won't apply in production.
@@ -81,13 +87,6 @@ npm run migration:run
 
 # Decisions
 
-- Code, comments, logs and commits are in English. Text the end user sees is
-  in Brazilian Portuguese: API error messages, DTO validation messages, emails.
-- Comments explain why, never what: only for non-obvious decisions, invariants
-  and workarounds. No comments that restate the code, and no JSDoc on
-  self-explanatory methods.
-- GitHub issues, sub-issues and the project board are written in Brazilian
-  Portuguese. Code, commits, PRs and docs stay in English.
 - Auth is passwordless: an emailed OTP code exchanged for a JWT. Only addresses
   listed in `ALLOWED_EMAILS` can log in, and the user row is created on the
   first successful login. An address that is not on the list gets the same
@@ -120,69 +119,3 @@ npm run migration:run
   through `printable` (`src/pdf/printable-text.ts`): a character outside the
   supported set, emoji included, is left out with the space it would double,
   never drawn as a "□".
-- Starting a feature: after a `/clear`, `/feature` takes an issue (`#N`), or
-  a description it turns into one, from `/speckit-specify` to
-  `/speckit-analyze` on a `feat/N-<name>` branch, with the `spec-reviewer` and,
-  when it asks, `/speckit-clarify`. It stops for an ok after the spec, the
-  plan and the tasks, commits the spec's folder, and moves the card from
-  "Spec" to "Em andamento", ready for `/next-task`.
-- Implementing a feature: `/next-task` replaces Spec Kit's
-  `/speckit-implement`. Each run does one task of `tasks.md`: tests from the
-  spec before the code, implementation until they pass, and one commit. Once
-  every task is done, have the `reviewer` subagent compare the diff with the
-  feature's `spec.md` and CLAUDE.md, fix what it reports and show its report.
-
-# Working style
-
-- Every step ends with a summary of at most 10 lines and one question.
-  Details live in the files (spec, plan, tasks), not in the chat.
-- Decisions are asked one at a time with AskUserQuestion, each with a
-  recommended option and a one-line reason. Never ask what you can find in
-  the code.
-- Never run more than one task or one phase without the user's ok.
-
-# Git
-
-These conventions are enforced by a Claude Code `PreToolUse` hook on Bash
-(`.claude/hooks/check-git-conventions.mjs`) — no husky, no commitlint. A
-violation blocks the command and explains what was expected. The hook has its
-own tests (`.claude/hooks/check-git-conventions.test.mjs`, `npm run test:hooks`).
-Update them along with any change to the hook.
-
-## Branches
-
-- Never commit directly on `main`. Work on a branch and open a PR.
-- Changes to `main` are made only by the human. While `main` is checked out,
-  Claude may not run `git merge`, `git reset` or `git rebase` (nor
-  `git commit`); the hook blocks them. When `main` needs one of these, Claude
-  stops and asks the human to run it with `!` in the prompt, e.g.
-  `! git merge --no-ff <branch>`.
-- Every branch starts from a GitHub issue (see below) and carries its number
-  right after the type. Branch names must match:
-  `^(feat|fix|chore|refactor|test|docs)/\d+-[a-z0-9-]+$`
-- Examples: `feat/3-trips` (issue #3), `chore/7-local-postgres` (issue #7).
-- Create with `git switch -c <name>` / `git checkout -b <name>` /
-  `git branch <name> [<start-point>]`.
-
-## Commits
-
-- The message must match
-  `^(feat|fix|chore|refactor|test|docs|ci|build|perf)(\([a-z0-9-]+\))?: .+$`
-  and end with `(#N)`, the issue number of the branch.
-- The whole message, `(#N)` included, is at most 72 characters.
-- Example: `feat(trips): add trip crud (#3)`
-- Branches created before issue numbers became mandatory carry none, and their
-  commits need no `(#N)`.
-- Pass it with a single `-m "<message>"`.
-
-## Issues and the project board
-
-- All work starts from an issue. When a request is not an existing issue,
-  first create one in Brazilian Portuguese with the "tarefa técnica" label,
-  add it to the "Family Itinerary" project as "Em andamento", and use its
-  number in the branch name.
-- When work on an existing issue starts, move its card to "Em andamento".
-- When the PR opens (in English, with `Closes #N` in the description), move
-  the card to "Em revisão".
-- Labels: "funcionalidade" for what the family uses in the app, and
-  "tarefa técnica" for technical work.

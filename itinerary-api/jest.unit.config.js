@@ -3,10 +3,6 @@ module.exports = {
   displayName: 'unit-tests',
   rootDir: './',
   testMatch: ['**/tests/unit/**/*.unit.spec.ts'],
-  // Claude Code keeps git worktrees here: whole copies of the project, whose
-  // tests would run again and whose package.json would clash with this one.
-  testPathIgnorePatterns: ['/node_modules/', '<rootDir>/.claude/worktrees/'],
-  modulePathIgnorePatterns: ['<rootDir>/.claude/worktrees/'],
   preset: 'ts-jest',
   testEnvironment: 'node',
   moduleFileExtensions: ['js', 'json', 'ts'],

@@ -1,7 +1,7 @@
 # itinerary-app
 
 The family's Android app for the Family Itinerary, built with Expo and
-installed as an APK. It talks to [itinerary-api](https://github.com/silasoli/itinerary-api).
+installed as an APK. It talks to [itinerary-api](../itinerary-api).
 
 ## Running on a phone
 

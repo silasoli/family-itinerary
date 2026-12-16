@@ -6,6 +6,11 @@
 #
 # Data lives in named volumes, so it survives `docker compose down` (add -v to
 # wipe it).
+
+# Pinned: the volumes carry this name, and the default (the folder's name) would
+# start an empty database.
+name: itinerary-api
+
 services:
   postgres:
     image: postgres:16
