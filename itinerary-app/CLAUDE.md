@@ -28,6 +28,8 @@ The local API is `../itinerary-api` (`docker compose up -d`, then
   native code: it picks the SDK's version. Expo Go only runs the native modules
   it bundles, and `npx expo-doctor` must pass (missing native peers crash the
   APK, not Expo Go).
+- The APK's API address is `env` in `eas.json`, never `.env`: git ignores that
+  file, so EAS Build does not receive it.
 - A phone cannot reach the PC's `localhost`. Windows Firewall must allow
   inbound TCP 8081 (Metro) and 3000 (API) on the private network.
 - "unable to verify the first certificate" from `expo start` (or from the
@@ -77,7 +79,8 @@ Mirrors avelloz-mobile:
 - The chat (Perguntar) only asks `POST /trips/:id/chat` about the trip Today
   shows; the AI is the API's business. Its screen follows the API's spec
   `005-ai-appointment-chat` (texts, 18/56 sizes, "Tentar de novo"). The
-  messages live only on screen.
+  messages live only on screen. The tab is hidden (`href: null`) until the API
+  ships the chat (#28).
 
 # Working style
 
