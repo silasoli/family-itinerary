@@ -217,6 +217,19 @@ describe('[UNIT] ChatService.answer', () => {
         searchFor: null,
       });
 
+    it('counts the reading in the 15 seconds of the question', async () => {
+      const timeout = jest.spyOn(AbortSignal, 'timeout');
+      forecast.read.mockImplementation(() => {
+        expect(timeout).toHaveBeenCalledWith(15_000);
+        return Promise.resolve(FORECAST);
+      });
+
+      await service.answer(TRIP_ID, QUESTION);
+
+      expect(forecast.read).toHaveBeenCalledTimes(1);
+      timeout.mockRestore();
+    });
+
     it("reads it for the trip and the destination's date", async () => {
       await service.answer(TRIP_ID, QUESTION);
 

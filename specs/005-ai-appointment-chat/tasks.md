@@ -163,7 +163,7 @@ After the delivery, by the owner's choice on 2026-12-16 (spec, Assumptions, "Shi
   - CLAUDE.md Pitfalls: unit tests never call OpenAI or Open-Meteo; `new OpenAI()` with no key throws, so the client exists only when the key is set;
   - CLAUDE.md Decisions: the AI chat answers questions only, through OpenAI's Responses API with `store: false`, under a US$5 monthly hard limit; dates come from a calendar built in code; the weather comes from Open-Meteo; a search is a second call that receives no trip data; it writes nothing;
   - README: the `chat` module, `POST /trips/:id/chat`, and the two variables.
-- [ ] T024 Run the whole of quickstart.md locally (steps 1 to 6), including the log check of step 6, and fix what it shows. Remind the owner to set `OPENAI_API_KEY` on Vercel (Production and Preview) and the US$5 hard limit before the merge.
+- [x] T024 Run quickstart.md locally (steps 1 to 4 and 6; step 5 comes with T022), including the log check of step 6, and fix what it shows. Remind the owner to set `OPENAI_API_KEY` on Vercel (Production and Preview) and the US$5 hard limit before the merge.
 
 ---
 

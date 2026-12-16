@@ -27,6 +27,27 @@ describe('[UNIT] allowedSearch', () => {
     expect(allowed(text)).toBe(false);
   });
 
+  it.each([
+    ['one code per passenger', 'ABC123 / DEF456', 'reserva abc123 Salvador'],
+    ['a code and a note', 'MA-7781 quarto 12', 'reserva MA-7781'],
+    ['codes with commas', 'LA3456,LA7890', 'voo LA7890'],
+    ['airline codes of letters only', 'XKQZPT; WBNMLK', 'reserva wbnmlk'],
+  ])('refuses any code of a field with %s', (_case, bookingCode, text) => {
+    const [flight] = exampleAppointments();
+
+    expect(allowed(text, [{ ...flight, bookingCode }])).toBe(false);
+  });
+
+  it('accepts the plain words kept beside a code', () => {
+    const [flight] = exampleAppointments();
+
+    expect(
+      allowed('restaurantes perto do hotel', [
+        { ...flight, bookingCode: 'MA-7781 hotel' },
+      ]),
+    ).toBe(true);
+  });
+
   it('compares codes with no accents', () => {
     const [flight] = exampleAppointments();
 
@@ -103,6 +124,25 @@ describe('[UNIT] plainAnswer', () => {
     expect(text.length).toBeLessThanOrEqual(400);
     expect(text.length).toBeGreaterThan(300);
     expect(text.endsWith('Oceânica, 10.')).toBe(true);
+  });
+
+  it('does not take the number of a list item for the end of a sentence', () => {
+    const item = 'Restaurante Amado, na Avenida Contorno, de comida baiana';
+    const text = plainAnswer(
+      Array.from({ length: 12 }, (_, n) => `${n + 1}. ${item}`).join('\n'),
+    );
+
+    expect(text.length).toBeLessThanOrEqual(400);
+    expect(text.endsWith(item)).toBe(true);
+  });
+
+  it('keeps the places of a long list after an opening sentence', () => {
+    const text = plainAnswer(
+      `Aqui vão algumas opções na Barra.\n${'- Restaurante Amado, comida baiana\n'.repeat(20)}`,
+    );
+
+    expect(text.length).toBeGreaterThan(300);
+    expect(text.endsWith('comida baiana')).toBe(true);
   });
 
   it('cuts a long answer with no sentence end at a word', () => {

@@ -118,7 +118,7 @@ client.responses.create(
 );
 ```
 
-- `signal` is the one of the first call: 15 seconds for the two together.
+- `signal` is the one of the first call: 15 seconds for the two together, counted from before the forecast is read.
 - `tool_choice: "required"`, with one tool, forces the search: left free, the model said that pharmacies were open without searching, 2 times in 3.
 - No `text.format`: with it, restaurant answers came with broken accents and links, 4 times in 5.
 - `AiClient` reads `output_text`; `plainAnswer` removes its links and marks.
@@ -136,7 +136,7 @@ The same for both calls. For the search, a usable answer is `completed` with non
 | the signal aborted (15 s)                                    | throws `CHAT-001`                                    | warn  |
 | 429 `insufficient_quota` (the US$5 cap)                      | throws `CHAT-001`                                    | error |
 | 429 otherwise                                                | throws `CHAT-001`                                    | warn  |
-| 5xx, connection error, 408, 409                              | throws `CHAT-001`                                    | warn  |
+| 5xx, connection error, a cut body, `failed`, 408, 409        | throws `CHAT-001`                                    | warn  |
 | any other status (401, 403, 400, 404…)                       | throws `CHAT-001`                                    | error |
 
 No retry in either call. No log holds the key, the instructions, the context, the question or the answer (FR-012).

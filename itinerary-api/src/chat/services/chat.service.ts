@@ -34,12 +34,12 @@ export class ChatService {
   public async answer(tripId: string, message: string): Promise<ChatAnswerDto> {
     const trip = await this.tripsService.findOne(tripId);
     const now = localAt(this.clock.now(), trip.timeZone);
+    const signal = chatDeadline();
     const [appointments, forecast] = await Promise.all([
       this.appointmentsService.findByTrip(trip.id),
       this.forecastService.read(trip, splitLocal(now).date),
     ]);
 
-    const signal = chatDeadline();
     const reply = await this.aiClient.ask(
       chatInput(tripContext(trip, appointments, now, forecast), message),
       signal,

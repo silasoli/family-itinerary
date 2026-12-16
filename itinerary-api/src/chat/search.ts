@@ -22,6 +22,17 @@ const bare = (text: string) =>
     .replace(/[^\p{L}\p{N}]/gu, '')
     .toLowerCase();
 
+// The field is free text: "ABC123 / DEF456", "MA-7781 quarto 12". A piece is a
+// code when it has a digit, or six capital letters, as airlines' do.
+function codesIn(field: string): string[] {
+  const pieces = field
+    .split(/[\s/,;|]+/)
+    .filter((piece) => /\d/.test(piece) || /^[A-Z]{6}$/.test(piece));
+  return [field, ...pieces]
+    .map(bare)
+    .filter(({ length }) => length >= MIN_CODE_LENGTH);
+}
+
 // The instructions already forbid it: this is what makes sure that no booking
 // code leaves in a search.
 export function allowedSearch(
@@ -30,10 +41,9 @@ export function allowedSearch(
 ): boolean {
   if (!text.trim()) return false;
   const searched = bare(text);
-  return !appointments.some(({ bookingCode }) => {
-    const code = bare(bookingCode ?? '');
-    return code.length >= MIN_CODE_LENGTH && searched.includes(code);
-  });
+  return !appointments.some(({ bookingCode }) =>
+    codesIn(bookingCode ?? '').some((code) => searched.includes(code)),
+  );
 }
 
 // No trip data but the destination: what a page says then has nothing to
@@ -64,15 +74,21 @@ export function searchInput(
 // The model ignores the length it is asked for now and then, and once listed
 // 24 restaurants.
 const MAX_LENGTH = 400;
-// A short word before the dot is taken for an abbreviation, such as "Av.".
-const SENTENCE_END = /(?:[^\s.]{4,}|\d\S*)[.!?](?=\s)/g;
+// A short word before the dot is taken for an abbreviation, such as "Av.", and
+// a number that opens a line for a list's.
+const SENTENCE_END = /(?:[^\s.]{4,}|(?<!^)\b\d\S*)[.!?](?=\s)/gm;
 
 function shortened(text: string): string {
   if (text.length <= MAX_LENGTH) return text;
   // One more, so that a sentence that ends right at the limit counts.
   const start = text.slice(0, MAX_LENGTH + 1);
   const last = [...start.matchAll(SENTENCE_END)].at(-1);
-  if (last) return start.slice(0, last.index + last[0].length);
+  const end = last ? last.index + last[0].length : 0;
+  if (end > MAX_LENGTH / 2) return start.slice(0, end);
+  // A list with no full stops: its whole lines say more than the sentence that
+  // opens it.
+  const line = start.lastIndexOf('\n');
+  if (line > MAX_LENGTH / 2) return start.slice(0, line).trimEnd();
   return `${start.slice(0, MAX_LENGTH - 1).replace(/\s+\S*$/, '')}…`;
 }
 

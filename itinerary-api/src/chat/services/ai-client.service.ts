@@ -158,6 +158,17 @@ export class AiClient {
       throw CHAT_ERRORS.UNAVAILABLE;
     }
 
+    // A failure may also come inside a 200.
+    if (response.status !== 'completed' && response.status !== 'incomplete') {
+      this.logOutcome('warn', {
+        call,
+        model,
+        latencyMs: latency(),
+        outcome: 'unavailable',
+      });
+      throw CHAT_ERRORS.UNAVAILABLE;
+    }
+
     const answer =
       response.status === 'completed' ? read(response.output_text) : null;
     this.logOutcome('log', {
@@ -202,6 +213,9 @@ function parsed(text: string | undefined): AiAnswer | null {
 // An error outside these classes is a bug: it is not caught, so
 // AllExceptionsFilter answers SRV-003 (research R7).
 function failureKind(error: unknown): FailureKind | null {
+  // The SDK lets these out raw when the body is cut or stops halfway.
+  if (error instanceof SyntaxError || error instanceof TypeError)
+    return 'unavailable';
   if (
     error instanceof OpenAI.APIUserAbortError ||
     error instanceof OpenAI.APIConnectionTimeoutError

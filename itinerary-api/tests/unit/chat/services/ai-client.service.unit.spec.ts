@@ -222,6 +222,52 @@ describe('AiClient.ask', () => {
       },
     );
 
+    it.each(['failed', 'cancelled'])(
+      'refuses with CHAT-001 when the response says %s',
+      async (status) => {
+        const fake = answering(
+          withoutMessage({ status, error: { code: 'server_error' } }),
+        );
+
+        await expect(clientOver(fake.client).ask(INPUT)).rejects.toBe(
+          CHAT_ERRORS.UNAVAILABLE,
+        );
+        expect(onlyLine(warn)).toContain('unavailable');
+      },
+    );
+
+    it.each([
+      [
+        'is cut',
+        () =>
+          new Response('{"id":"resp_1","output":[{"text":"Pousada', {
+            headers: { 'content-type': 'application/json' },
+          }),
+      ],
+      [
+        'stops halfway',
+        () =>
+          new Response(
+            new ReadableStream({
+              start: (controller) =>
+                controller.error(new TypeError('terminated')),
+            }),
+            { headers: { 'content-type': 'application/json' } },
+          ),
+      ],
+    ])(
+      'refuses with CHAT-001 and one line when the body %s',
+      async (_name, reply) => {
+        const fake = openAiAnswering(() => Promise.resolve(reply()));
+
+        await expect(clientOver(fake.client).ask(INPUT)).rejects.toBe(
+          CHAT_ERRORS.UNAVAILABLE,
+        );
+        expect(onlyLine(warn)).toContain('unavailable');
+        expect(JSON.stringify(loggedLines())).not.toContain('Pousada');
+      },
+    );
+
     it('refuses with CHAT-001 after one request when the connection fails', async () => {
       const fake = openAiAnswering(() =>
         Promise.reject(new TypeError('fetch failed')),
