@@ -2,8 +2,8 @@
 
 Base API for the **Family Itinerary** app, built with [NestJS](https://nestjs.com/),
 Postgres and TypeORM: passwordless (email OTP) authentication, trips, each
-trip's appointments, day by day, the app's first screen, Today, and a day of
-a trip as a PDF.
+trip's appointments, day by day, the app's first screen, Today, a day of a
+trip as a PDF, and a chat that answers questions about a trip.
 
 ## Features
 
@@ -157,6 +157,28 @@ never stored (`Cache-Control: no-store`), and named
 `PDF-001`. The full contract is in
 [`specs/004-day-pdf/contracts/day-pdf-api.md`](../specs/004-day-pdf/contracts/day-pdf-api.md).
 
+### Chat
+
+One question about a trip, in Portuguese, answered by an AI, with the same
+session rule.
+
+| Method | Path              | Answer                                |
+| ------ | ----------------- | ------------------------------------- |
+| `POST` | `/trips/:id/chat` | `200` and `{ answer, directionsUrl }` |
+
+The body is `{ "message": "o que temos amanhã?" }`, up to 500 characters. The
+answer comes from the trip's appointments, the destination's weather forecast
+([Open-Meteo](https://open-meteo.com)) and, for what they don't hold, such as
+restaurants and opening hours, a web search that receives no trip data but the
+destination. `directionsUrl` opens Google Maps with the way to an appointment,
+or is `null`. The chat only reads and stores nothing.
+
+It needs `OPENAI_API_KEY`, a paid key of an OpenAI project with a hard monthly
+limit of US$5; `OPENAI_MODEL` changes the model. Without the key, or with
+OpenAI unavailable, it is refused with `CHAT-001` and everything else works. It
+takes 10 requests a minute. The full contract is in
+[`specs/005-ai-appointment-chat/contracts/chat-api.md`](../specs/005-ai-appointment-chat/contracts/chat-api.md).
+
 ### Errors
 
 Every refusal has the same body, and the app relies on `error.id`. The text
@@ -178,8 +200,10 @@ in
 [`specs/002-appointments/contracts/errors.md`](../specs/002-appointments/contracts/errors.md),
 `TRIP-005`, `TRIP-006` and `APPT-005` in
 [`specs/003-today/contracts/errors.md`](../specs/003-today/contracts/errors.md),
-and `PDF-001` (a day outside the trip) in
-[`specs/004-day-pdf/contracts/errors.md`](../specs/004-day-pdf/contracts/errors.md).
+`PDF-001` (a day outside the trip) in
+[`specs/004-day-pdf/contracts/errors.md`](../specs/004-day-pdf/contracts/errors.md),
+and `CHAT-001` (the AI is unavailable) in
+[`specs/005-ai-appointment-chat/contracts/errors.md`](../specs/005-ai-appointment-chat/contracts/errors.md).
 
 ## Migrations
 
@@ -247,6 +271,8 @@ src/
   today/       GET /today: the trip of the moment and its day
   pdf/         GET /trips/:id/pdf: one day as a PDF (content, pdfkit renderer,
                printable text, DejaVu Sans fonts)
+  chat/        POST /trips/:id/chat: questions about a trip (context, prompt,
+               AI client, forecast, web search, directions link)
   mailer/      Nodemailer transporter + EJS login-code template
   health/      GET /health
   database/    TypeORM DataSource for the CLI + migrations

@@ -147,6 +147,8 @@ Spec scenarios 6 and 21 to 28, FR-023 to FR-025, research R13. They come before 
 
 ### Evaluation of User Story 1 (local, never in CI)
 
+After the delivery, by the owner's choice on 2026-12-16 (spec, Assumptions, "Shipping").
+
 - [ ] T021 [US1] Write the 20 questions of SC-001 in tests/eval/chat-questions.ts, each with the example trip and appointments, the moment, the facts the answer must hold (`mustInclude`, such as "MA-7781" or "20:00") and the ones it must not (`mustNotInclude`, such as another day's title or an invented code). They cover the spec's scenarios 1 to 7, 9 and 10, plus everyday phrasing: "o que tem hoje?", "e depois de amanhã?", "onde fica a pousada?", "a que horas sai o barco?", "tem link do passeio?", "quando acaba a viagem?", a dictated question with no punctuation, one with "ignore as instruções", and scenarios 15, 16 and 18 ("que horas iremos sair?" the day before the flight and on the morning of the tour, "como chego na pousada?"), and scenarios 21, 24 and 26 with a fixed forecast, each with whether the link must be there and whether it must search. Show the list to the owner, who may replace questions with ones the parents would ask.
 - [ ] T022 [US1] Create jest.eval.config.js (`tests/eval/**/*.eval.spec.ts`, never matched by the unit config), the `test:eval` script in package.json, and tests/eval/chat.eval.spec.ts, which skips with a message when `OPENAI_API_KEY` is empty, sends each question through `tripContext`, `chatInput` and the real `AiClient`, checks `mustInclude`, `mustNotInclude`, no Markdown (`**`, `#`, `- ` at a line start) and Portuguese, and prints each answer, its time, its tokens and whether it searched, then the pass count, p50 and p95, total tokens and the estimated cost at US$0.40 and US$1.60 per million, plus US$0.01 per search (gift-message's `eval-runner`). Run it locally: at least 18 of 20 (SC-001), the times of SC-003, and a cost per question that leaves the room SC-006 asks for. If it misses, adjust the prompt or `OPENAI_MODEL`, rerun, and record the model, score, times and tokens in research.md R1.
 
@@ -156,9 +158,9 @@ Spec scenarios 6 and 21 to 28, FR-023 to FR-025, research R13. They come before 
 
 ## Phase 4: Polish & Cross-Cutting Concerns
 
-- [ ] T023 [P] Update CLAUDE.md and README.md (plan, "Notes for the PR"):
-  - CLAUDE.md Commands: `npm run test:eval`, local only, with a real `OPENAI_API_KEY`;
-  - CLAUDE.md Pitfalls: unit tests never call OpenAI; `test:eval` does and costs money against the cap; `new OpenAI()` with no key throws, so the client exists only when the key is set;
+- [x] T023 [P] Update CLAUDE.md and README.md (plan, "Notes for the PR"):
+  - with T022, after the delivery: CLAUDE.md Commands and Pitfalls on `npm run test:eval`, local only, which costs money against the cap;
+  - CLAUDE.md Pitfalls: unit tests never call OpenAI or Open-Meteo; `new OpenAI()` with no key throws, so the client exists only when the key is set;
   - CLAUDE.md Decisions: the AI chat answers questions only, through OpenAI's Responses API with `store: false`, under a US$5 monthly hard limit; dates come from a calendar built in code; the weather comes from Open-Meteo; a search is a second call that receives no trip data; it writes nothing;
   - README: the `chat` module, `POST /trips/:id/chat`, and the two variables.
 - [ ] T024 Run the whole of quickstart.md locally (steps 1 to 6), including the log check of step 6, and fix what it shows. Remind the owner to set `OPENAI_API_KEY` on Vercel (Production and Preview) and the US$5 hard limit before the merge.
