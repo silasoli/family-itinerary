@@ -3,6 +3,12 @@
     "name": "Roteiro da Família",
     "slug": "itinerary-app",
     "version": "1.0.0",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/d07550f3-10ca-4052-a73a-c2772c842a5b"
+    },
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "itinerary",
@@ -29,6 +35,17 @@
     ],
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "d07550f3-10ca-4052-a73a-c2772c842a5b"
+      }
+    },
+    "owner": "silasoli"
   }
 }

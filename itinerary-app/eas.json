@@ -6,6 +6,10 @@
   "build": {
     "apk": {
       "distribution": "internal",
+      "channel": "apk",
+      "env": {
+        "EXPO_PUBLIC_API_BASE_URL": "https://itinerary-api.vercel.app"
+      },
       "android": {
         "buildType": "apk"
       }
