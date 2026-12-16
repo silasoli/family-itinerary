@@ -25,8 +25,11 @@ const INPUT: ChatMessage[] = [
   { role: 'user', content: USER_TEXT },
 ];
 const ANSWER = 'Amanhã tem o jantar.';
-const reply = (answer: unknown = ANSWER, directionsTo: unknown = null) =>
-  completed(JSON.stringify({ answer, directionsTo }));
+const reply = (
+  answer: unknown = ANSWER,
+  directionsTo: unknown = null,
+  usesForecast: unknown = false,
+) => completed(JSON.stringify({ answer, directionsTo, usesForecast }));
 
 const configWith = (values: Record<string, string> = {}): ConfigService =>
   ({
@@ -85,8 +88,9 @@ describe('AiClient.ask', () => {
               properties: {
                 answer: { type: 'string' },
                 directionsTo: { type: ['integer', 'null'] },
+                usesForecast: { type: 'boolean' },
               },
-              required: ['answer', 'directionsTo'],
+              required: ['answer', 'directionsTo', 'usesForecast'],
               additionalProperties: false,
             },
           },
@@ -122,9 +126,18 @@ describe('AiClient.ask', () => {
         await expect(clientOver(fake.client).ask(INPUT)).resolves.toEqual({
           answer: ANSWER,
           directionsTo,
+          usesForecast: false,
         });
       },
     );
+
+    it('returns whether the answer uses the forecast', async () => {
+      const fake = answering(reply(ANSWER, null, true));
+
+      await expect(clientOver(fake.client).ask(INPUT)).resolves.toMatchObject({
+        usesForecast: true,
+      });
+    });
 
     it.each([
       ['incomplete', incomplete()],
@@ -135,6 +148,7 @@ describe('AiClient.ask', () => {
       ['JSON with a directionsTo that is no number', reply(ANSWER, '4')],
       ['JSON with a fractional directionsTo', reply(ANSWER, 1.5)],
       ['JSON without directionsTo', completed(`{"answer":"${ANSWER}"}`)],
+      ['JSON with a usesForecast that is no boolean', reply(ANSWER, null, 1)],
       ['JSON null', completed('null')],
       ['not JSON', completed(ANSWER)],
     ])('returns null when the answer is %s', async (_name, body) => {

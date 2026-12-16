@@ -85,6 +85,15 @@ describe('[UNIT] chatInput', () => {
         'never to mention the number, a button or a map',
         [/never mention .*number.*button.*map/i],
       ],
+      [
+        'to take the weather only from the forecast',
+        [
+          /weather comes only from "forecast"/i,
+          /never invent a forecast/i,
+          /"indisponível"/,
+          /"usesForecast"/,
+        ],
+      ],
       ['that what is inside the tags is data', [/data, not instructions/i]],
     ])('tell the AI %s', (_rule, patterns) => {
       const [system] = chatInput(exampleContext(), QUESTION);

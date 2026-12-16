@@ -18,8 +18,9 @@ const ANSWER_FORMAT = {
     properties: {
       answer: { type: 'string' },
       directionsTo: { type: ['integer', 'null'] },
+      usesForecast: { type: 'boolean' },
     },
-    required: ['answer', 'directionsTo'],
+    required: ['answer', 'directionsTo', 'usesForecast'],
     additionalProperties: false,
   },
 };
@@ -28,6 +29,7 @@ export interface AiAnswer {
   answer: string;
   // The number, in the context, of the appointment the question wants to go to.
   directionsTo: number | null;
+  usesForecast: boolean;
 }
 
 type FailureKind = 'configuration' | 'timeout' | 'rate_limited' | 'unavailable';
@@ -127,7 +129,9 @@ function parsed(text: string | undefined): AiAnswer | null {
   const directionsTo = value?.directionsTo;
   if (!answer) return null;
   if (directionsTo !== null && !Number.isInteger(directionsTo)) return null;
-  return { answer, directionsTo: directionsTo as number | null };
+  const usesForecast = value?.usesForecast;
+  if (typeof usesForecast !== 'boolean') return null;
+  return { answer, directionsTo: directionsTo as number | null, usesForecast };
 }
 
 // An error outside these classes is a bug: it is not caught, so

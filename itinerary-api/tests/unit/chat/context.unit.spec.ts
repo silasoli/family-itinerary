@@ -304,6 +304,32 @@ describe('[UNIT] tripContext', () => {
     });
   });
 
+  describe('forecast', () => {
+    it('holds the days read', () => {
+      const days = [
+        {
+          date: '2026-12-20',
+          minCelsius: 25,
+          maxCelsius: 31,
+          rainChancePercent: 35,
+        },
+      ];
+
+      expect(
+        tripContext(
+          exampleTrip(),
+          exampleAppointments(),
+          '2026-12-19T15:00',
+          days,
+        ).forecast,
+      ).toEqual(days);
+    });
+
+    it('says so when there is none', () => {
+      expect(contextAt('2026-12-19T15:00').forecast).toBe('indisponível');
+    });
+  });
+
   describe('never', () => {
     it('holds no id, trip id or timestamp of the rows', () => {
       const trip = exampleTrip();

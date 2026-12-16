@@ -4,6 +4,7 @@ import { joinLocal, nextDay, splitLocal } from '../appointments/local-time';
 import { TYPE_LABELS, WEEKDAYS } from '../pdf/constants/labels';
 import { tripState, type TripState } from '../today/today';
 import type { Trip } from '../trips/entities/trip.entity';
+import type { ForecastDay } from './services/forecast.service';
 
 // Picks rather than whole rows, so ids and timestamps cannot reach the AI.
 export type ContextTrip = Pick<
@@ -59,10 +60,12 @@ export interface TripContext {
   appointments: ContextAppointment[];
   nextAppointment: number | null;
   timeToLeave: ContextMoment | typeof NOT_REGISTERED | typeof NO_NEXT;
+  forecast: ForecastDay[] | typeof NO_FORECAST;
 }
 
 const NOT_REGISTERED = 'não registrada';
 const NO_NEXT = 'nenhum outro compromisso';
+const NO_FORECAST = 'indisponível';
 
 // The family registers the time it agreed to leave as an appointment: "Sair da
 // pousada", "Saída para o aeroporto".
@@ -137,6 +140,7 @@ export function tripContext(
   trip: ContextTrip,
   appointments: ContextSource[],
   now: string,
+  forecast: ForecastDay[] | null = null,
 ): TripContext {
   const { date, time } = splitLocal(now);
   const sorted = inContextOrder(appointments);
@@ -155,5 +159,6 @@ export function tripContext(
     appointments: sorted.map(appointmentOf),
     nextAppointment: next,
     timeToLeave: timeToLeave(next === null ? undefined : sorted[next - 1]),
+    forecast: forecast ?? NO_FORECAST,
   };
 }

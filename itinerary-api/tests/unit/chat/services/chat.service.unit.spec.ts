@@ -1,10 +1,14 @@
 import { AppointmentsService } from '../../../../src/appointments/services/appointments.service';
 import { CHAT_ERRORS } from '../../../../src/chat/constants/chat.errors';
-import { NOT_UNDERSTOOD } from '../../../../src/chat/constants/chat.texts';
+import {
+  FORECAST_CREDIT,
+  NOT_UNDERSTOOD,
+} from '../../../../src/chat/constants/chat.texts';
 import { tripContext } from '../../../../src/chat/context';
 import { chatInput } from '../../../../src/chat/prompt';
 import { AiClient } from '../../../../src/chat/services/ai-client.service';
 import { ChatService } from '../../../../src/chat/services/chat.service';
+import { ForecastService } from '../../../../src/chat/services/forecast.service';
 import { Clock } from '../../../../src/common/clock';
 import { TRIP_ERRORS } from '../../../../src/trips/constants/trips.errors';
 import { TripsService } from '../../../../src/trips/services/trips.service';
@@ -18,6 +22,9 @@ import {
 const QUESTION = 'o que temos amanhã?';
 const ANSWER = 'Amanhã, domingo, 20/12, tem o Jantar no Restaurante Amado.';
 // Salvador is UTC−3: 2026-12-19T18:00Z is 15:00 there (spec's "now").
+const FORECAST = [
+  { date: '2026-12-20', minCelsius: 25, maxCelsius: 31, rainChancePercent: 35 },
+];
 const NOW = new Date('2026-12-19T18:00:00Z');
 
 describe('[UNIT] ChatService.answer', () => {
@@ -29,6 +36,7 @@ describe('[UNIT] ChatService.answer', () => {
     update: jest.Mock;
     remove: jest.Mock;
   };
+  let forecast: { read: jest.Mock };
   let aiClient: { ask: jest.Mock };
   let clock: { now: jest.Mock<Date, []> };
 
@@ -50,13 +58,19 @@ describe('[UNIT] ChatService.answer', () => {
       update: jest.fn(),
       remove: jest.fn(),
     };
+    forecast = { read: jest.fn().mockResolvedValue(FORECAST) };
     aiClient = {
-      ask: jest.fn().mockResolvedValue({ answer: ANSWER, directionsTo: null }),
+      ask: jest.fn().mockResolvedValue({
+        answer: ANSWER,
+        directionsTo: null,
+        usesForecast: false,
+      }),
     };
     clock = { now: jest.fn(() => NOW) };
     service = new ChatService(
       trips as unknown as TripsService,
       appointments as unknown as AppointmentsService,
+      forecast as unknown as ForecastService,
       aiClient as unknown as AiClient,
       clock,
     );
@@ -64,7 +78,12 @@ describe('[UNIT] ChatService.answer', () => {
 
   const expectedInput = () =>
     chatInput(
-      tripContext(exampleTrip(), exampleAppointments(), '2026-12-19T15:00'),
+      tripContext(
+        exampleTrip(),
+        exampleAppointments(),
+        '2026-12-19T15:00',
+        FORECAST,
+      ),
       QUESTION,
     );
 
@@ -88,7 +107,11 @@ describe('[UNIT] ChatService.answer', () => {
 
   describe('directions', () => {
     const directionsTo = async (number: number | null) => {
-      aiClient.ask.mockResolvedValue({ answer: ANSWER, directionsTo: number });
+      aiClient.ask.mockResolvedValue({
+        answer: ANSWER,
+        directionsTo: number,
+        usesForecast: false,
+      });
       const { directionsUrl } = await service.answer(TRIP_ID, QUESTION);
       return directionsUrl;
     };
@@ -129,6 +152,7 @@ describe('[UNIT] ChatService.answer', () => {
       aiClient.ask.mockResolvedValue({
         answer: 'Praia do Forte, https://example.com',
         directionsTo: 1,
+        usesForecast: false,
       });
 
       await expect(service.answer(TRIP_ID, QUESTION)).resolves.toEqual({
@@ -174,6 +198,46 @@ describe('[UNIT] ChatService.answer', () => {
     });
   });
 
+  describe('forecast', () => {
+    const weatherAnswer = (usesForecast: boolean) =>
+      aiClient.ask.mockResolvedValue({
+        answer: ANSWER,
+        directionsTo: null,
+        usesForecast,
+      });
+
+    it("reads it for the trip and the destination's date", async () => {
+      await service.answer(TRIP_ID, QUESTION);
+
+      expect(forecast.read.mock.calls).toEqual([[exampleTrip(), '2026-12-19']]);
+    });
+
+    it('adds the credit to an answer that uses it', async () => {
+      weatherAnswer(true);
+
+      await expect(service.answer(TRIP_ID, QUESTION)).resolves.toEqual({
+        answer: `${ANSWER} ${FORECAST_CREDIT}`,
+        directionsUrl: null,
+      });
+    });
+
+    it('answers without it, and with no credit, when there is none', async () => {
+      forecast.read.mockResolvedValue(null);
+      weatherAnswer(true);
+
+      await expect(service.answer(TRIP_ID, QUESTION)).resolves.toEqual({
+        answer: ANSWER,
+        directionsUrl: null,
+      });
+      expect(aiClient.ask).toHaveBeenCalledWith(
+        chatInput(
+          tripContext(exampleTrip(), exampleAppointments(), '2026-12-19T15:00'),
+          QUESTION,
+        ),
+      );
+    });
+  });
+
   describe('order', () => {
     it('lets TRIP-001 out as is, before reading appointments or asking', async () => {
       trips.findOne.mockRejectedValue(TRIP_ERRORS.NOT_FOUND);
@@ -182,6 +246,7 @@ describe('[UNIT] ChatService.answer', () => {
         TRIP_ERRORS.NOT_FOUND,
       );
       expect(appointments.findByTrip).not.toHaveBeenCalled();
+      expect(forecast.read).not.toHaveBeenCalled();
       expect(aiClient.ask).not.toHaveBeenCalled();
     });
 
@@ -211,6 +276,7 @@ describe('[UNIT] ChatService.answer', () => {
       expect(dependencies).toEqual([
         TripsService,
         AppointmentsService,
+        ForecastService,
         AiClient,
         Clock,
       ]);
