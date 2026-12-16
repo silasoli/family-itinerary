@@ -20,6 +20,13 @@
 - Q: Does the chat remember earlier questions? → A: No. Each question is read on its own. An optional `history` field can come later without breaking the installed app (Principle V).
 - Q: Queue, websocket or Redis, as in the owner's Meantime backend? → A: None. Vercel runs a serverless function: the answer is built within the request (Principle VII).
 
+### Session 2026-12-16
+
+- Q: What does the chat answer to a vague question such as "que horas iremos sair?", asked by the owner's mother? → A: It takes it as a question about the next appointment, says which one, when and where, and never gives the start of an appointment as the time to leave. Before this, the real AI answered "Vocês sairão às 08:00" with the time of a flight.
+- Q: Who finds the next appointment? → A: The API's code, from its clock, as Today does. The AI only writes the answer.
+- Q: How does the family learn how long the way takes? → A: A button opens Google Maps with the route from where the phone is. The API builds the link; it calls no maps service, so there is no key, card or cost. A maps API, OpenStreetMap's public servers and a web search by the AI were tried or weighed, and left out.
+- Q: Does the chat compute the time to leave? → A: No. It does not know the length of the way. If the family agreed on a time, they register it as an appointment ("Sair da pousada"), and the chat answers with it.
+
 ## User Scenarios & Testing _(mandatory)_
 
 This is the stretch goal of Principle III. Every must-have (trips #3, appointments #4, Today #5, day PDF #6) is merged, so it delays none of them. It must be merged by 2026-12-12: from 2026-12-13 only fixes ship.
@@ -60,6 +67,12 @@ From a trip, a family member opens the chat and asks, the way they would ask a r
 12. **Given** the AI service is unavailable, over its spending cap, not configured, or takes more than 15 seconds, **When** a question is asked, **Then** the answer is the refusal `CHAT-001`, and the chat shows its message with the button "Tentar de novo", which sends the same question again with no typing.
 13. **Given** the phone has no signal, or no answer comes within 20 seconds, **When** a question is asked, **Then** "Pensando…" gives way to "Sem internet agora. Confira a conexão e tente de novo." with the same button, and the question is kept.
 14. **Given** more than 10 chat requests came from the same IP address within a minute, **When** the next one is sent, **Then** it is refused with `REQ-001`, and the AI is not called.
+15. **Given** it is 2026-12-21T07:30, **When** they ask "que horas iremos sair?", **Then** the answer names the Passeio de barco, today at 09:00, at the Terminal Náutico, says that the time to leave is not registered, and brings the directions link to "Terminal Náutico, Salvador".
+16. **Given** it is 2026-12-16T15:00, before the trip, **When** they ask "que horas iremos sair?", **Then** the answer names the Voo para Salvador, on 17/12 at 08:00, says that the time to leave is not registered, never says that they leave at 08:00, and brings no link, since the flight has no place and no address.
+17. **Given** an appointment "Sair da pousada" on 2026-12-21 at 08:15, and it is 07:30 that day, **When** they ask "que horas iremos sair?", **Then** the answer says 08:15.
+18. **Given** the example trip, **When** they ask "como chego na pousada?", **Then** the answer holds "Rua das Flores, 10, Barra" and brings the directions link to "Rua das Flores, 10, Barra, Salvador", although the lodging is not the next appointment.
+19. **Given** the example trip, **When** they ask "qual o código da reserva da pousada?" or "vai chover amanhã?", **Then** the answer brings no link.
+20. **Given** it is 2027-01-03T16:00, after the start of the last appointment, **When** they ask "que horas iremos sair?", **Then** the answer says that no other appointment is registered, and brings no link.
 
 ---
 
@@ -77,6 +90,10 @@ They come back after the trip, once Principle III is amended to set the scope af
 - **Which trip**: the chat belongs to the trip it was opened from, sent by the app with every question. An unknown or malformed trip id is refused with `TRIP-001`.
 - **One question at a time**: each question is read on its own, with nothing before it.
 - **Dates and weekdays**: the API, not the AI, decides what "hoje" and "amanhã" are. It sends the trip's calendar: each day of the trip with its weekday in Portuguese, with today and tomorrow at the destination marked, from the API's clock read once per request in the trip's zone, as Today reads it (feature #5). The AI picks days from that calendar, never from its own idea of the date. A day the calendar does not list is outside the trip, and the answer says so.
+- **The next appointment**: the first one, in the trip view's order, that has not started, as Today reads it (feature #5): one that starts in the current minute still counts, one under way does not. The API marks it in what it sends; the AI never works it out.
+- **Where the link goes**: to the appointment's address or, with none, its place. The trip's destination is added at the end ("Terminal Náutico, Salvador") unless the text already holds it, whatever the case and accents. It is not added for a flight or transport, which may start in another city ("Aeroporto de Guarulhos"). An appointment with no address and no place gets no link: its title is never used as a place.
+- **A wrong pick by the AI**: the AI only says which appointment the question is about, by its number. A number that is not in the trip gives no link, and the answer is still shown.
+- **The phone with no location**: Google Maps asks the family member for the starting point. The app never reads or sends the phone's location.
 - **Before and after the trip**: the calendar still lists the trip's days; today is marked only when it falls inside. The context says whether the trip has not started, is in progress or has ended.
 - **What the AI may answer**: only what the trip's data says. When the data does not hold the answer (weather, prices, opening hours, anything outside the trip), it says it does not know, and never invents an appointment, a time or a code.
 - **Read only**: the chat has no tool and no write path. A request to add, change or delete gets an answer that points to the trip screen.
@@ -93,20 +110,22 @@ They come back after the trip, once Principle III is amended to set the scope af
 - **FR-001**: Only logged-in family members can use the chat. A request without a valid session is refused with `AUTH-003` before any data is read or the AI is called.
 - **FR-002**: Every logged-in family member can use the chat on any trip. There are no owners, roles or per-trip participants.
 - **FR-003**: The chat is one request on a trip, `POST /trips/{id}/chat`, that carries one detail, the family's question, as `message`: a text of 1 to 500 characters after removing the whitespace around it. A missing, empty or whitespace-only message, a longer one, or any other detail is refused with `VAL-001`, every problem named in one refusal.
-- **FR-004**: The answer, HTTP 200, carries one text for the family, `answer`, in Brazilian Portuguese, and carries `Cache-Control: no-store` (it may hold booking codes, as the PDF does).
+- **FR-004**: The answer, HTTP 200, carries one text for the family, `answer`, in Brazilian Portuguese, and carries `Cache-Control: no-store` (it may hold booking codes, as the PDF does). It also carries `directionsUrl`: a Google Maps link, or `null` (FR-020).
 - **FR-005**: The chat never creates, changes or deletes any data, the trip's or its own. It stores no question and no answer (Principle II).
 - **FR-006**: The AI receives exactly what the edge cases list ("What the AI receives"), read once per request: the trip, its appointments, and the clock at the destination, read once from the API's clock in the trip's zone. The phone's time zone and clock never change it.
-- **FR-007**: The instructions tell the AI to answer only from the data it receives, to say so when the data does not hold the answer, to answer write requests by pointing to the trip screen, and to write short plain text in Brazilian Portuguese.
+- **FR-007**: The instructions tell the AI to answer only from the data it receives, to say so when the data does not hold the answer, to answer write requests by saying that nothing was changed and pointing to the trip screen, to read a vague question about leaving or about what comes next as one about the next appointment, never to give the start of an appointment as the time to leave, and to write short plain text in Brazilian Portuguese.
 - **FR-008**: When the AI's answer is empty, or was cut by the output limit, the chat answers 200 with the fixed text "Não consegui entender a pergunta. Tente perguntar de outro jeito, por exemplo: o que temos amanhã?".
 - **FR-009**: When the AI's key is missing, or the AI cannot be reached, refuses the key, is over its rate or spending limit, fails, or does not answer within 15 seconds, the request is refused with `CHAT-001`. Nothing is retried, in the background or in the request, and nothing is saved (Principle VII).
 - **FR-010**: The chat allows at most 10 requests per minute, tighter than the global limit, to protect the spending cap. It is counted as the API's throttling already counts: per IP address and in each running instance. Beyond it, requests are refused with `REQ-001` and the AI is not called.
 - **FR-011**: Only the backend talks to the AI. Its key lives only in the backend's configuration and never appears in an answer, a log or the app. It is optional at boot: a missing key logs a warning, as an empty allow list does, and every chat request is refused with `CHAT-001`, while the rest of the API keeps working.
 - **FR-012**: Each chat request logs one line with the model, the input and output tokens, the time taken and, on failure, its kind, so the owner can follow the spending. No log holds the question, the trip's data, the instructions, the answer or the key (Principles II and IV).
 - **FR-013**: Every refusal comes from the error catalog, with a stable identifier and a message in Brazilian Portuguese (see Refusals), in this order: `REQ-001`, `AUTH-003`, `VAL-001`, `TRIP-001`, `CHAT-001`.
+- **FR-020**: When the question is about leaving for, going to or finding the place of an appointment, the answer brings `directionsUrl`, a link that opens Google Maps with the way by car to that appointment ("Where the link goes"), with no starting point, so Google Maps uses where the phone is. In every other case it is `null`. The AI says which appointment; the API's code builds the link, and never from text the AI wrote.
+- **FR-021**: The API calls no maps service. Google receives the place only when the family member taps the button.
 
 ### What the family sees
 
-The chat screen lives in the app, which is not in this repository. These requirements say how it looks so the API answers what it needs; the app follows them.
+The chat screen lives in the app, `itinerary-app/`. These requirements say how it looks so the API answers what it needs; the app follows them.
 
 - **FR-014**: The entry. The trip screen and Today, when Today shows a trip, have a button "Perguntar sobre a viagem", the whole width of the screen, at the top. It opens the chat for that trip.
 - **FR-015**: The chat screen, from top to bottom: a header with "Perguntas" and the trip's name; the messages, the family member's on the right and the chat's on the left, in bubbles of different colors; at the bottom, a text box that reads "Escreva sua pergunta" and a button "Enviar".
@@ -114,6 +133,7 @@ The chat screen lives in the app, which is not in this repository. These require
 - **FR-017**: Waiting and failing. While an answer is on its way, the chat shows "Pensando…" in a bubble on the left, and "Enviar" does not answer. A refusal replaces it with the refusal's message. With no answer after 20 seconds, or on a network error, the app stops waiting and shows "Sem internet agora. Confira a conexão e tente de novo.". Below that message and below `CHAT-001`, a button "Tentar de novo" sends the same question again.
 - **FR-018**: Sizes. Every text of the chat is at least 18 sp and grows with the phone's font size setting. Every button of the chat and the entry button are at least 56 dp tall.
 - **FR-019**: Leaving. The messages live only on the screen. Leaving it, or closing the app, discards them, with no question asked.
+- **FR-022**: The way. An answer with `directionsUrl` has a button below its text, inside the bubble: "Ver trajeto no Google Maps", with the sizes of FR-018. It opens the link in Google Maps, or in the browser when the phone has no Google Maps. When neither opens, the app says "Não consegui abrir o mapa.". The AI's text never mentions the button, since an app installed before it does not show one.
 
 ### Refusals
 
@@ -130,7 +150,7 @@ The chat screen lives in the app, which is not in this repository. These require
 ### Key Entities
 
 - **Question** (not stored): the family member's text, sent with the trip in one request.
-- **Answer** (not stored): the AI's text, or the fixed text of FR-008.
+- **Answer** (not stored): the AI's text, or the fixed text of FR-008, and the directions link, when there is one.
 - **Trip context** (not stored): the trip, its calendar, today at the destination and its appointments, built for one request and sent to the AI.
 - **Trip** (feature #3) and **Appointment** (feature #4): read only.
 
@@ -138,7 +158,7 @@ The chat screen lives in the app, which is not in this repository. These require
 
 ### Measurable Outcomes
 
-- **SC-001**: For a fixed list of 20 questions written the way the family asks, kept with the tests, the real AI gives the right answer for at least 18: it holds the expected facts (title, day, time, code) and no appointment, time or code that the data does not hold; for a question outside the trip, it says it does not know. Checked locally before the delivery.
+- **SC-001**: For a fixed list of 20 questions written the way the family asks, kept with the tests, the real AI gives the right answer for at least 18: it holds the expected facts (title, day, time, code) and no appointment, time or code that the data does not hold; for a question outside the trip, it says it does not know. For a question about leaving, it never gives the start of an appointment as the time to leave, and the link is there or not as FR-020 says. Checked locally before the delivery.
 - **SC-002**: The chat never writes: after any number of chat requests, the trips and appointments are unchanged.
 - **SC-003**: Measured locally, 9 answers in 10 arrive in under 5 seconds, and none takes more than 15 seconds before `CHAT-001`.
 - **SC-004**: Every answer of the evaluation is in Brazilian Portuguese with no Markdown, and no refusal carries an identifier outside the catalog.
@@ -155,7 +175,8 @@ The chat screen lives in the app, which is not in this repository. These require
 - **A constitution amendment**: Principle VII forbids a paid service, and Principle IV asks for the amendment when no free provider fits. The amendment, the first task of this feature, allows one paid service, the LLM provider, under a hard monthly cap set at the provider. The owner merges it with the feature's pull request.
 - **New configuration values**: `OPENAI_API_KEY` (optional at boot, with a warning) and `OPENAI_MODEL` (default `gpt-4.1-mini`), documented in the example environment file and set in production before the merge.
 - **No schema change**: nothing is stored, so no migration is needed.
-- **Merged by 2026-12-12**: the API's part ships before the cut-off (Principle III). The app's chat screen ships in the APK installed by 2026-12-15.
+- **Shipping**: the deadline below was missed, and Principle III lets only fixes reach production from 2026-12-13. The chat merges when the owner amends that principle, after the trip.
+- **Merged by 2026-12-12** (missed): the API's part ships before the cut-off (Principle III). The app's chat screen ships in the APK installed by 2026-12-15.
 - **Contract**: one new endpoint. Nothing is renamed or removed (Principle V).
-- **Out of scope**: creating, editing or deleting appointments through the chat, conversation history, other trips, voice inside the app (the keyboard's microphone works), images and attachments.
+- **Out of scope**: creating, editing or deleting appointments through the chat, conversation history, other trips, the length of the way or the time to leave computed by the chat, ways by foot or public transport, a starting point given in the question, voice inside the app (the keyboard's microphone works), images and attachments.
 - **Dependencies**: trips (#3), appointments (#4) and Today (#5), whose clock the chat uses, all merged.

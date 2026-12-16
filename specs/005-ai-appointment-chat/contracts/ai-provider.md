@@ -20,6 +20,22 @@ client.responses.create(
     ],
     max_output_tokens: 400,
     store: false,
+    text: {
+      format: {
+        type: 'json_schema',
+        name: 'chat_answer',
+        strict: true,
+        schema: {
+          type: 'object',
+          properties: {
+            answer: { type: 'string' },
+            directionsTo: { type: ['integer', 'null'] },
+          },
+          required: ['answer', 'directionsTo'],
+          additionalProperties: false,
+        },
+      },
+    },
   },
   { signal: AbortSignal.timeout(15_000), maxRetries: 0 },
 );
@@ -33,7 +49,8 @@ Authorization: Bearer {OPENAI_API_KEY}
 Content-Type: application/json
 ```
 
-- No `temperature`, no `tools`, no `text.format`: a plain-text answer in one round (research R1, R4, R6).
+- No `temperature` and no `tools`: one round (research R1, R4).
+- `text.format` makes the model answer JSON with the text and the number of the appointment the family wants to go to, or `null` (research R12).
 - `store: false`: OpenAI keeps no response for later retrieval.
 - The client is built once, with `{ apiKey: OPENAI_API_KEY, maxRetries: 0 }`, only when the key is set (research R2).
 
@@ -52,7 +69,7 @@ Content-Type: application/json
       "content": [
         {
           "type": "output_text",
-          "text": "Amanhã, domingo (20/12), tem o Jantar no Restaurante Amado, das 20:00 às 21:00."
+          "text": "{\"answer\":\"Amanhã, domingo (20/12), tem o Jantar no Restaurante Amado, das 20:00 às 21:00.\",\"directionsTo\":null}"
         }
       ]
     }
@@ -65,16 +82,16 @@ Content-Type: application/json
 
 ## Failures
 
-| Provider result                         | `AiClient`                                           | Log   |
-| --------------------------------------- | ---------------------------------------------------- | ----- |
-| `completed`, non-blank text             | returns the text, trimmed                            | log   |
-| `incomplete`, or blank text             | returns `null` (the chat's "Não consegui entender…") | log   |
-| no client (`OPENAI_API_KEY` empty)      | throws `CHAT-001`, no request                        | error |
-| the signal aborted (15 s)               | throws `CHAT-001`                                    | warn  |
-| 429 `insufficient_quota` (the US$5 cap) | throws `CHAT-001`                                    | error |
-| 429 otherwise                           | throws `CHAT-001`                                    | warn  |
-| 5xx, connection error, 408, 409         | throws `CHAT-001`                                    | warn  |
-| any other status (401, 403, 400, 404…)  | throws `CHAT-001`                                    | error |
+| Provider result                                              | `AiClient`                                           | Log   |
+| ------------------------------------------------------------ | ---------------------------------------------------- | ----- |
+| `completed`, JSON with a non-blank `answer`                  | returns `{ answer, directionsTo }`                   | log   |
+| `incomplete`, blank text, a blank `answer`, or not that JSON | returns `null` (the chat's "Não consegui entender…") | log   |
+| no client (`OPENAI_API_KEY` empty)                           | throws `CHAT-001`, no request                        | error |
+| the signal aborted (15 s)                                    | throws `CHAT-001`                                    | warn  |
+| 429 `insufficient_quota` (the US$5 cap)                      | throws `CHAT-001`                                    | error |
+| 429 otherwise                                                | throws `CHAT-001`                                    | warn  |
+| 5xx, connection error, 408, 409                              | throws `CHAT-001`                                    | warn  |
+| any other status (401, 403, 400, 404…)                       | throws `CHAT-001`                                    | error |
 
 One request per question: no retry. No log holds the key, the instructions, the context, the question or the answer (FR-012).
 

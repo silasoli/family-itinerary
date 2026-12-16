@@ -16,6 +16,7 @@ The feature adds a `chat` module and touches a few shared files:
 - **Synchronous**: everything within the request. No queue, websocket or Redis (R3).
 - **A constitution amendment**: Principles IV and VII allow one paid service, the LLM provider, under a hard monthly cap (T002).
 - **Schema**: unchanged, no migration. Two optional environment variables (R9).
+- **The next appointment and the way there** (added 2026-12-16, R12): the context marks the next appointment, the AI answers JSON with its text and the appointment the question wants to go to, and the code builds a Google Maps link (`src/chat/directions.ts`). No maps service is called. The app shows the link as a button.
 
 Decisions, alternatives, and what was taken from or left out of the owner's Meantime and gift-message projects are in [research.md](./research.md).
 
@@ -135,6 +136,7 @@ src/
 │   │   ├── ai-client.service.ts                  # responses.create, 15 s, no retry, R7's mapping, R8's log line
 │   │   └── openai-client.provider.ts             # OPENAI_CLIENT: an OpenAI client, or null with no key
 │   ├── context.ts                                # tripContext (pure)
+│   ├── directions.ts                             # directionsUrl (pure)
 │   └── prompt.ts                                 # chatInput (pure)
 ├── common/
 │   ├── constants/throttler.options.ts            # + CHAT_THROTTLE (10 a minute)
@@ -188,6 +190,7 @@ Done in [research.md](./research.md). No `NEEDS CLARIFICATION` left. Main decisi
 - **R8. Logs**: tokens, time and outcome, never text (gift-message's `logOutcome`).
 - **R9. Configuration**: `OPENAI_API_KEY` (optional, warning), `OPENAI_MODEL`.
 - **R10. Endpoint**: `POST /trips/:id/chat`, 200, no-store, `CHAT_THROTTLE`.
+- **R12. The next appointment and the way there**: marked in code, a JSON answer, a link built in code.
 - **R11. Tests**: unit tests in CI with everything mocked; `test:eval` locally, after gift-message's eval runner.
 
 ## Phase 1: Design
@@ -210,7 +213,8 @@ Two points are worth the owner's eye:
 ## Open Items
 
 - **The owner's OpenAI setup, before T016**: a project with a US$5 hard monthly limit, one key, the data-usage page re-read (contracts/ai-provider.md). Set `OPENAI_API_KEY` locally, and on Vercel before the merge.
-- **The deadline**: the API's part must merge by 2026-12-12, so 23 tasks in three days; the app's chat screen (FR-014 to FR-019), outside this repository, must ship in the APK of 2026-12-15 and is the larger risk.
+- **Shipping** (2026-12-16): the deadline below was missed. Principle III lets only fixes reach production from 2026-12-13, so the merge waits for the owner to amend it.
+- **The deadline** (missed): the API's part must merge by 2026-12-12, so 23 tasks in three days; the app's chat screen (FR-014 to FR-019), outside this repository, must ship in the APK of 2026-12-15 and is the larger risk.
 - **The 20 questions of SC-001**: T021 drafts them from the spec; the owner reviews them, ideally with questions the parents would really ask.
 - **Issue #28**: its title and text still describe creating appointments with Groq; the owner updates it (in Portuguese) or asks for it.
 - **Validate on Vercel**: checked locally only, with no production check before the MVP is ready. The first production deploy is the first call to OpenAI from the serverless runtime.

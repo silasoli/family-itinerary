@@ -147,3 +147,22 @@ The names are the SDK's own and the ones Meantime and gift-message use. `AI_BASE
 - The owner's code, read on 2026-12-09: `meantime-backend/src/chat/**`, `src/openai/**`; `gift-message-api/src/modules/suggestions/**`, `src/config/params.ts`, `src/composition-root.ts`, `scripts/eval-runner.ts`, `scripts/evals-results/gift-message.v1.json`.
 - This repository: `src/today/services/today.service.ts` (one clock reading), `src/appointments/local-time.ts` (`localAt`, `nextDay`), `src/pdf/constants/labels.ts` (`TYPE_LABELS`, `WEEKDAYS`), `src/appointments/services/appointments.service.ts` (`findByTrip`).
 - To be re-read by the owner when creating the key: OpenAI's API data-usage and pricing pages.
+
+## R12. The next appointment and the way there (2026-12-16)
+
+**Problem**: "que horas iremos sair?", a real question of the owner's mother, asked 5 times at two moments of the example trip with the T020 prompt. The day before the flight, the model answered that the family leaves at 08:00, the time of the flight. On the morning of the boat tour, 2 answers in 5 named only the first flight, four days in the past.
+
+**Decision**:
+
+1. The code marks the next appointment in the context, with the rule of `nextAppointment` (`src/today/today.ts`). A prototype with the next move written by hand in the input never gave a wrong time to leave in 10 answers.
+2. The model answers JSON (`text.format`, strict): `answer` and `directionsTo`, the number of the appointment the question wants to go to, or `null`.
+3. The code builds a Google Maps link from that appointment's saved address or place. The model never writes a link: it could get the format or the address wrong.
+
+**Alternatives considered**:
+
+- **A link in every answer, to the next appointment**: no `text.format`, but "vai chover amanhã?" would get a button, and "como chego na pousada?" the wrong place.
+- **Keywords in the code** ("sair", "chegar"): misses the ways people ask, which is what the model is good at.
+- **Google's Routes API**: minutes with live traffic, but it asks for a card, which Principle VII forbids.
+- **OpenStreetMap's public servers** (Nominatim and OSRM): no key. In a local test they found 5 places in 6, with no traffic and no guarantee of being up. Their policies also ask that no personal data be sent.
+- **OpenAI's `web_search`**: stable answers in 8 tries of 8, about US$0.013 each, nine times the price of a question, with no live traffic.
+- **Asking "onde você está?"**: needs a conversation, which comes after the trip. With no `origin` in the link, Google Maps starts from the phone's location.

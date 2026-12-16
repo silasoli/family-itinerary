@@ -30,15 +30,30 @@ Now 2026-12-19T15:00 at the destination, the spec's example trip.
 
 ```json
 {
-  "answer": "Amanhã, domingo (20/12), tem o Jantar no Restaurante Amado, das 20:00 às 21:00."
+  "answer": "Amanhã, domingo (20/12), tem o Jantar no Restaurante Amado, das 20:00 às 21:00.",
+  "directionsUrl": null
 }
 ```
+
+### 200: an answer with the way
+
+Now 2026-12-21T07:30, the question "que horas iremos sair?".
+
+```json
+{
+  "answer": "O próximo compromisso é o Passeio de barco, hoje às 09:00, no Terminal Náutico. A hora de sair não está registrada.",
+  "directionsUrl": "https://www.google.com/maps/dir/?api=1&destination=Terminal+N%C3%A1utico%2C+Salvador&travelmode=driving"
+}
+```
+
+`directionsUrl` is always present, `null` when the question is not about going somewhere or the appointment has no address and no place (FR-020).
 
 ### 200: not understood
 
 ```json
 {
-  "answer": "Não consegui entender a pergunta. Tente perguntar de outro jeito, por exemplo: o que temos amanhã?"
+  "answer": "Não consegui entender a pergunta. Tente perguntar de outro jeito, por exemplo: o que temos amanhã?",
+  "directionsUrl": null
 }
 ```
 
@@ -64,4 +79,4 @@ Tag `Trips`, bearer auth, the request and answer DTOs with examples, and one res
 
 ## Compatibility
 
-A new endpoint: nothing existing changes (Principle V). A conversation (post-trip) would add an optional field to the body; the answer would keep `answer`. Creating appointments by message (post-trip) would add optional fields to the answer.
+A new endpoint: nothing existing changes (Principle V). An app that does not know `directionsUrl` ignores it, and `answer` makes sense without it. A conversation (post-trip) would add an optional field to the body; the answer would keep `answer`. Creating appointments by message (post-trip) would add optional fields to the answer.

@@ -23,27 +23,29 @@ Any other field is refused by the global pipe (`forbidNonWhitelisted`), with the
 
 `tripContext(trip, appointments, now)` (pure, `src/chat/context.ts`), with `now = localAt(clock.now(), trip.timeZone)` from one `Clock` call. `TripContext`:
 
-| Field          | Content                                                                              | Example (spec's example trip, now 2026-12-19T15:00)                       |
-| -------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
-| `trip`         | `name`, `destination`, `startDate`, `endDate`, `timeZone`                            | "Férias de dezembro", "Salvador", 2026-12-17, 2027-01-03, `America/Bahia` |
-| `state`        | `tripState(trip, today)`: `upcoming`, `in_progress` or `ended`                       | `in_progress`                                                             |
-| `today`        | `date`, `weekday` (pt-BR, `WEEKDAYS`), `time`                                        | `2026-12-19`, "sábado", `15:00`                                           |
-| `calendar`     | every trip day, in order: `date`, `weekday`, and `mark` (`hoje`, `amanhã` or absent) | `{ date: "2026-12-19", weekday: "sábado", mark: "hoje" }`, … (18 days)    |
-| `appointments` | `ContextAppointment[]`, sorted by start, then end, then title                        | 5 items                                                                   |
+| Field             | Content                                                                              | Example (spec's example trip, now 2026-12-19T15:00)                       |
+| ----------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| `trip`            | `name`, `destination`, `startDate`, `endDate`, `timeZone`                            | "Férias de dezembro", "Salvador", 2026-12-17, 2027-01-03, `America/Bahia` |
+| `state`           | `tripState(trip, today)`: `upcoming`, `in_progress` or `ended`                       | `in_progress`                                                             |
+| `today`           | `date`, `weekday` (pt-BR, `WEEKDAYS`), `time`                                        | `2026-12-19`, "sábado", `15:00`                                           |
+| `calendar`        | every trip day, in order: `date`, `weekday`, and `mark` (`hoje`, `amanhã` or absent) | `{ date: "2026-12-19", weekday: "sábado", mark: "hoje" }`, … (18 days)    |
+| `appointments`    | `ContextAppointment[]`, sorted by start, then end, then title                        | 5 items                                                                   |
+| `nextAppointment` | the `number` of the first appointment whose start is at or after now, or `null`      | `3` (the dinner)                                                          |
 
 `ContextAppointment`:
 
-| Field         | Content                   | Example                                |
-| ------------- | ------------------------- | -------------------------------------- |
-| `type`        | `TYPE_LABELS[type]`       | "Refeição ou passeio"                  |
-| `title`       | as saved                  | "Jantar no Restaurante Amado"          |
-| `start`       | `{ date, weekday, time }` | `{ "2026-12-20", "domingo", "20:00" }` |
-| `end`         | idem                      | `{ "2026-12-20", "domingo", "21:00" }` |
-| `place`       | only when it has one      | "Restaurante Amado"                    |
-| `address`     | idem                      |                                        |
-| `bookingCode` | idem                      |                                        |
-| `notes`       | idem                      |                                        |
-| `link`        | idem                      |                                        |
+| Field         | Content                                                                                     | Example                                |
+| ------------- | ------------------------------------------------------------------------------------------- | -------------------------------------- |
+| `number`      | its position in the list, from 1: how the AI names an appointment, since ids never reach it | `3`                                    |
+| `type`        | `TYPE_LABELS[type]`                                                                         | "Refeição ou passeio"                  |
+| `title`       | as saved                                                                                    | "Jantar no Restaurante Amado"          |
+| `start`       | `{ date, weekday, time }`                                                                   | `{ "2026-12-20", "domingo", "20:00" }` |
+| `end`         | idem                                                                                        | `{ "2026-12-20", "domingo", "21:00" }` |
+| `place`       | only when it has one                                                                        | "Restaurante Amado"                    |
+| `address`     | idem                                                                                        |                                        |
+| `bookingCode` | idem                                                                                        |                                        |
+| `notes`       | idem                                                                                        |                                        |
+| `link`        | idem                                                                                        |                                        |
 
 Never in the context: `id`, `tripId`, `createdAt`, `updatedAt`, any email, other trips (spec, "What the AI receives"). The functions take `Pick`s of `Trip` and `Appointment` without those fields, so the compiler keeps them out.
 
@@ -62,11 +64,11 @@ Never in the context: `id`, `tripId`, `createdAt`, `updatedAt`, any email, other
 
 `AiClient.ask(input)` (contracts/ai-provider.md): one `responses.create`, then:
 
-| Provider result                                | `ask` returns                    |
-| ---------------------------------------------- | -------------------------------- |
-| `status: "completed"`, non-blank `output_text` | the text, trimmed                |
-| `status: "incomplete"`, or blank `output_text` | `null`                           |
-| any failure of research R7                     | throws `CHAT_ERRORS.UNAVAILABLE` |
+| Provider result                                                                              | `ask` returns                                |
+| -------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `status: "completed"`, JSON with a non-blank `answer`                                        | `{ answer, directionsTo }`, `answer` trimmed |
+| `status: "incomplete"`, blank `output_text`, a blank `answer`, or text that is not that JSON | `null`                                       |
+| any failure of research R7                                                                   | throws `CHAT_ERRORS.UNAVAILABLE`             |
 
 It also reports, for the log line, the model, the tokens and the outcome (research R8).
 
@@ -74,9 +76,22 @@ It also reports, for the log line, the model, the tokens and the outcome (resear
 
 `ChatAnswerDto`, HTTP 200, `Cache-Control: no-store`:
 
-| Field    | Type   | Rules                                                                     |
-| -------- | ------ | ------------------------------------------------------------------------- |
-| `answer` | string | the AI's text, trimmed, or `TEXTS.NOT_UNDERSTOOD` when `ask` gives `null` |
+| Field           | Type             | Rules                                                                                                                                                            |
+| --------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `answer`        | string           | the AI's text, trimmed, or `TEXTS.NOT_UNDERSTOOD` when `ask` gives `null`                                                                                        |
+| `directionsUrl` | string or `null` | `directionsUrl(trip, appointment)` of the appointment that `directionsTo` names; `null` when it names none, a number not in the list, or when `ask` gives `null` |
+
+## The directions link
+
+`directionsUrl(trip, appointment)` (pure, `src/chat/directions.ts`):
+
+| Step  | Rule                                                                                                                                                                          |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| where | `address`, or else `place`; with neither, `null`                                                                                                                              |
+| city  | `, {trip.destination}` at the end, unless the type is `transport` or the text already holds the destination (compared without case or accents)                                |
+| link  | `https://www.google.com/maps/dir/?api=1&destination={where}&travelmode=driving`, encoded with `URLSearchParams`; no `origin`, so Google Maps starts from the phone's location |
+
+Example: `https://www.google.com/maps/dir/?api=1&destination=Terminal+N%C3%A1utico%2C+Salvador&travelmode=driving`.
 
 ## Fixed text
 

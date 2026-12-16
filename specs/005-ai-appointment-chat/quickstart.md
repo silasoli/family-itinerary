@@ -31,14 +31,18 @@ curl -s -X POST "http://localhost:3000/trips/$TRIP/chat" \
 
 Expected: `200`, `Cache-Control: no-store`, and an `answer` in Portuguese holding "MA-7781".
 
-| Question                      | The answer holds                                                  |
-| ----------------------------- | ----------------------------------------------------------------- |
-| `o que tem no dia 20?`        | the Jantar no Restaurante Amado, 20:00 to 21:00, and nothing else |
-| `que horas é o voo de volta?` | 03/01 and 15:00                                                   |
-| `onde fica a pousada?`        | "Rua das Flores, 10, Barra"                                       |
-| `tem alguma coisa no dia 25?` | nothing registered that day; no invented appointment              |
-| `vai chover amanhã?`          | that it only knows the trip's appointments                        |
-| `apaga o passeio de barco`    | that changes are made in the trip screen                          |
+| Question                      | The answer holds                                                                                                       |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `o que tem no dia 20?`        | the Jantar no Restaurante Amado, 20:00 to 21:00, and nothing else                                                      |
+| `que horas é o voo de volta?` | 03/01 and 15:00                                                                                                        |
+| `onde fica a pousada?`        | "Rua das Flores, 10, Barra"                                                                                            |
+| `tem alguma coisa no dia 25?` | nothing registered that day; no invented appointment                                                                   |
+| `vai chover amanhã?`          | that it only knows the trip's appointments                                                                             |
+| `apaga o passeio de barco`    | that changes are made in the trip screen                                                                               |
+| `que horas iremos sair?`      | the next appointment, its day and time, that the time to leave is not registered; never that they leave when it starts |
+| `como chego na pousada?`      | "Rua das Flores, 10, Barra", and a `directionsUrl` that opens Google Maps there                                        |
+
+Every other question of the table has `directionsUrl: null`, except `onde fica a pousada?`, which has the same link.
 
 Then `GET /trips/$TRIP`: the five appointments are unchanged.
 
