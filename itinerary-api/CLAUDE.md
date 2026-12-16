@@ -85,6 +85,16 @@ npm run migration:run
   one copy before `hpp`, or `hpp` could not keep the last value of a repeated
   parameter.
 
+- `new OpenAI()` throws without a key, so the client exists only when
+  `OPENAI_API_KEY` is set; without one the chat answers `CHAT-001` and the rest
+  of the API works.
+- Unit tests never call OpenAI or Open-Meteo: a real `OpenAI` client runs over
+  a fake `fetch` (`tests/unit/chat/helpers/openai-fake.ts`). Asking the real
+  AI costs money against the US$5 cap.
+- An antivirus that intercepts TLS makes Node refuse OpenAI and Open-Meteo
+  ("unable to verify the first certificate"): the chat answers `CHAT-001` at
+  once. Start the API with `NODE_OPTIONS=--use-system-ca`.
+
 # Decisions
 
 - Auth is passwordless: an emailed OTP code exchanged for a JWT. Only addresses
@@ -119,3 +129,14 @@ npm run migration:run
   through `printable` (`src/pdf/printable-text.ts`): a character outside the
   supported set, emoji included, is left out with the space it would double,
   never drawn as a "□".
+- The chat (`POST /trips/:id/chat`) answers questions and writes nothing,
+  through OpenAI's Responses API with `store: false`, under a US$5 monthly hard
+  limit set at OpenAI. The code decides the facts (the calendar, the next
+  appointment, the time to leave, the Google Maps link) and the AI only writes
+  the text: rules in the prompt alone were not reliable.
+- The chat's weather comes from Open-Meteo, which receives only the trip's
+  destination. A forecast that fails never fails the question.
+- The chat searches the web in a second call to the AI, which receives no trip
+  data but the destination and the clock there, and the code refuses a search
+  that holds a booking code. Never give `web_search` to the call that reads the
+  trip.

@@ -8,7 +8,11 @@ const BASE_ENV = {
   ALLOWED_EMAILS: 'ana@example.com',
   PORT: '3000',
   CORS_ORIGINS: 'http://localhost:3001',
+  OPENAI_API_KEY: 'sk-test-key',
 };
+
+const AI_KEY_WARNING =
+  'OPENAI_API_KEY is empty: the chat answers CHAT-001 until you set it.';
 
 const INVALID_FLAG_WARNING =
   'API_DOCS_ENABLED must be "true" or "false"; the API docs stay off.';
@@ -67,5 +71,87 @@ describe('[UNIT] validateEnv - API_DOCS_ENABLED', () => {
     });
 
     expect(warn).not.toHaveBeenCalled();
+  });
+});
+
+describe('[UNIT] validateEnv - AI variables', () => {
+  let warn: jest.SpyInstance;
+
+  beforeEach(() => {
+    warn = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+  });
+
+  afterEach(() => warn.mockRestore());
+
+  describe('OPENAI_API_KEY', () => {
+    it('warns once and boots when the key is missing', () => {
+      const env: Record<string, unknown> = { ...BASE_ENV };
+      delete env.OPENAI_API_KEY;
+
+      expect(() => validateEnv(env)).not.toThrow();
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledWith(AI_KEY_WARNING);
+    });
+
+    it.each(['', '   '])('warns once and boots when the key is %p', (value) => {
+      expect(() =>
+        validateEnv({ ...BASE_ENV, OPENAI_API_KEY: value }),
+      ).not.toThrow();
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledWith(AI_KEY_WARNING);
+    });
+
+    it('does not warn when the key is set', () => {
+      validateEnv(BASE_ENV);
+
+      expect(warn).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('OPENAI_MODEL', () => {
+    it.each(['', 'gpt-4.1-mini', 'not a model'])(
+      'is not checked: %p gives no warning',
+      (value) => {
+        expect(() =>
+          validateEnv({ ...BASE_ENV, OPENAI_MODEL: value }),
+        ).not.toThrow();
+        expect(warn).not.toHaveBeenCalled();
+      },
+    );
+  });
+
+  describe("the key's value", () => {
+    const KEY = 'sk-never-in-a-log-9f3a';
+
+    // Every other check fails, so every message the function can write is
+    // looked at, with the key set alongside them.
+    it.each([
+      ['a missing JWT_SECRET', { JWT_SECRET: '' }],
+      ['a short JWT_SECRET', { JWT_SECRET: 'short' }],
+    ])('is in no warning or error, with %s', (_case, jwt) => {
+      let error = '';
+      try {
+        validateEnv({
+          OPENAI_API_KEY: KEY,
+          DATABASE_URL: 'mysql://localhost',
+          ALLOWED_EMAILS: '',
+          PORT: '',
+          CORS_ORIGINS: '',
+          API_DOCS_ENABLED: 'yes',
+          ...jwt,
+        });
+      } catch (thrown) {
+        error = (thrown as Error).message;
+      }
+
+      expect(error).toContain('DATABASE_URL');
+      expect(warn).toHaveBeenCalled();
+      warn.mock.calls.forEach((args) =>
+        expect(JSON.stringify(args)).not.toContain(KEY),
+      );
+      expect(error).not.toContain(KEY);
+    });
   });
 });

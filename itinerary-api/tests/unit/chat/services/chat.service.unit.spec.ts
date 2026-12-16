@@ -1,0 +1,418 @@
+import { AppointmentsService } from '../../../../src/appointments/services/appointments.service';
+import { CHAT_ERRORS } from '../../../../src/chat/constants/chat.errors';
+import {
+  FORECAST_CREDIT,
+  NOT_UNDERSTOOD,
+  SEARCH_WARNING,
+} from '../../../../src/chat/constants/chat.texts';
+import { tripContext } from '../../../../src/chat/context';
+import { chatInput } from '../../../../src/chat/prompt';
+import { searchInput } from '../../../../src/chat/search';
+import { AiClient } from '../../../../src/chat/services/ai-client.service';
+import { ChatService } from '../../../../src/chat/services/chat.service';
+import { ForecastService } from '../../../../src/chat/services/forecast.service';
+import { Clock } from '../../../../src/common/clock';
+import { TRIP_ERRORS } from '../../../../src/trips/constants/trips.errors';
+import { TripsService } from '../../../../src/trips/services/trips.service';
+import { TRIP_ID } from '../../trips/helpers/trips-test-app';
+import {
+  chatAppointment,
+  exampleAppointments,
+  exampleTrip,
+} from '../helpers/chat-fixtures';
+
+const QUESTION = 'o que temos amanhã?';
+const ANSWER = 'Amanhã, domingo, 20/12, tem o Jantar no Restaurante Amado.';
+// Salvador is UTC−3: 2026-12-19T18:00Z is 15:00 there (spec's "now").
+const FORECAST = [
+  { date: '2026-12-20', minCelsius: 25, maxCelsius: 31, rainChancePercent: 35 },
+];
+const FOUND =
+  'O elevador fecha às 22h. ([a.com](https://a.com/x?utm_source=openai))';
+const SIGNAL = expect.any(AbortSignal) as AbortSignal;
+const NOW = new Date('2026-12-19T18:00:00Z');
+
+describe('[UNIT] ChatService.answer', () => {
+  let service: ChatService;
+  let trips: { findOne: jest.Mock };
+  let appointments: {
+    findByTrip: jest.Mock;
+    create: jest.Mock;
+    update: jest.Mock;
+    remove: jest.Mock;
+  };
+  let forecast: { read: jest.Mock };
+  let aiClient: { ask: jest.Mock; search: jest.Mock };
+  let clock: { now: jest.Mock<Date, []> };
+
+  // The server's zone must never decide "hoje" or "amanhã" (scenario 8).
+  const serverZone = process.env.TZ;
+  beforeAll(() => {
+    process.env.TZ = 'Pacific/Kiritimati';
+  });
+  afterAll(() => {
+    if (serverZone === undefined) delete process.env.TZ;
+    else process.env.TZ = serverZone;
+  });
+
+  beforeEach(() => {
+    trips = { findOne: jest.fn().mockResolvedValue(exampleTrip()) };
+    appointments = {
+      findByTrip: jest.fn().mockResolvedValue(exampleAppointments()),
+      create: jest.fn(),
+      update: jest.fn(),
+      remove: jest.fn(),
+    };
+    forecast = { read: jest.fn().mockResolvedValue(FORECAST) };
+    aiClient = {
+      search: jest.fn().mockResolvedValue(FOUND),
+      ask: jest.fn().mockResolvedValue({
+        answer: ANSWER,
+        directionsTo: null,
+        usesForecast: false,
+        searchFor: null,
+      }),
+    };
+    clock = { now: jest.fn(() => NOW) };
+    service = new ChatService(
+      trips as unknown as TripsService,
+      appointments as unknown as AppointmentsService,
+      forecast as unknown as ForecastService,
+      aiClient as unknown as AiClient,
+      clock,
+    );
+  });
+
+  const expectedInput = () =>
+    chatInput(
+      tripContext(
+        exampleTrip(),
+        exampleAppointments(),
+        '2026-12-19T15:00',
+        FORECAST,
+      ),
+      QUESTION,
+    );
+
+  describe('answers', () => {
+    it("returns the AI's text as the answer", async () => {
+      await expect(service.answer(TRIP_ID, QUESTION)).resolves.toEqual({
+        answer: ANSWER,
+        directionsUrl: null,
+      });
+    });
+
+    it('returns the fixed text when the AI gives nothing usable', async () => {
+      aiClient.ask.mockResolvedValue(null);
+
+      await expect(service.answer(TRIP_ID, QUESTION)).resolves.toEqual({
+        answer: NOT_UNDERSTOOD,
+        directionsUrl: null,
+      });
+    });
+  });
+
+  describe('directions', () => {
+    const directionsTo = async (number: number | null) => {
+      aiClient.ask.mockResolvedValue({
+        answer: ANSWER,
+        directionsTo: number,
+        usesForecast: false,
+        searchFor: null,
+      });
+      const { directionsUrl } = await service.answer(TRIP_ID, QUESTION);
+      return directionsUrl;
+    };
+    const destinationOf = (url: string | null) =>
+      new URL(url ?? '').searchParams.get('destination');
+
+    it.each([
+      ['with an address', 2, 'Rua das Flores, 10, Barra, Salvador'],
+      ['with only a place', 4, 'Terminal Náutico, Salvador'],
+    ])('links to the appointment named, %s', async (_case, number, place) => {
+      expect(destinationOf(await directionsTo(number))).toBe(place);
+    });
+
+    it('counts in the order of the context, whatever the order read', async () => {
+      appointments.findByTrip.mockResolvedValue(
+        exampleAppointments().reverse(),
+      );
+
+      expect(destinationOf(await directionsTo(4))).toBe(
+        'Terminal Náutico, Salvador',
+      );
+    });
+
+    it.each([
+      ['it names none', null],
+      ['the appointment has no address and no place', 1],
+      ['the number is 0', 0],
+      ['the number is negative', -1],
+      ['the number is past the end', 6],
+    ])('is null when %s', async (_case, number) => {
+      expect(await directionsTo(number)).toBeNull();
+    });
+
+    it("never uses the AI's text", async () => {
+      appointments.findByTrip.mockResolvedValue([
+        chatAppointment('Praia', '2026-12-22T09:00', '2026-12-22T12:00'),
+      ]);
+      aiClient.ask.mockResolvedValue({
+        answer: 'Praia do Forte, https://example.com',
+        directionsTo: 1,
+        usesForecast: false,
+        searchFor: null,
+      });
+
+      await expect(service.answer(TRIP_ID, QUESTION)).resolves.toEqual({
+        answer: 'Praia do Forte, https://example.com',
+        directionsUrl: null,
+      });
+    });
+  });
+
+  describe('context', () => {
+    it('reads the clock once per answer', async () => {
+      await service.answer(TRIP_ID, QUESTION);
+      expect(clock.now).toHaveBeenCalledTimes(1);
+
+      await service.answer(TRIP_ID, QUESTION);
+      expect(clock.now).toHaveBeenCalledTimes(2);
+    });
+
+    it("sends the trip's context at the destination's clock and the question", async () => {
+      await service.answer(TRIP_ID, QUESTION);
+
+      expect(aiClient.ask).toHaveBeenCalledTimes(1);
+      expect(aiClient.ask).toHaveBeenCalledWith(expectedInput(), SIGNAL);
+    });
+
+    it("sends the same input whatever the server's zone", async () => {
+      process.env.TZ = 'Pacific/Pago_Pago';
+      try {
+        await service.answer(TRIP_ID, QUESTION);
+      } finally {
+        process.env.TZ = 'Pacific/Kiritimati';
+      }
+
+      expect(aiClient.ask).toHaveBeenCalledWith(expectedInput(), SIGNAL);
+    });
+
+    it("reads the appointments of the trip's id", async () => {
+      await service.answer(TRIP_ID, QUESTION);
+
+      expect(trips.findOne).toHaveBeenCalledWith(TRIP_ID);
+      expect(appointments.findByTrip).toHaveBeenCalledTimes(1);
+      expect(appointments.findByTrip.mock.calls[0][0]).toBe(TRIP_ID);
+    });
+  });
+
+  describe('forecast', () => {
+    const RAIN = 'Amanhã a chance de chuva é de 35%.';
+    const weatherAnswer = (usesForecast: boolean, answer = RAIN) =>
+      aiClient.ask.mockResolvedValue({
+        answer,
+        directionsTo: null,
+        usesForecast,
+        searchFor: null,
+      });
+
+    it('counts the reading in the 15 seconds of the question', async () => {
+      const timeout = jest.spyOn(AbortSignal, 'timeout');
+      forecast.read.mockImplementation(() => {
+        expect(timeout).toHaveBeenCalledWith(15_000);
+        return Promise.resolve(FORECAST);
+      });
+
+      await service.answer(TRIP_ID, QUESTION);
+
+      expect(forecast.read).toHaveBeenCalledTimes(1);
+      timeout.mockRestore();
+    });
+
+    it("reads it for the trip and the destination's date", async () => {
+      await service.answer(TRIP_ID, QUESTION);
+
+      expect(forecast.read.mock.calls).toEqual([[exampleTrip(), '2026-12-19']]);
+    });
+
+    it('adds the credit to an answer that uses it', async () => {
+      weatherAnswer(true);
+
+      await expect(service.answer(TRIP_ID, QUESTION)).resolves.toEqual({
+        answer: `${RAIN} ${FORECAST_CREDIT}`,
+        directionsUrl: null,
+      });
+    });
+
+    it('adds it to temperatures with no chance of rain', async () => {
+      weatherAnswer(true, 'Entre 25 °C e 31 °C.');
+
+      const { answer } = await service.answer(TRIP_ID, QUESTION);
+
+      expect(answer).toBe(`Entre 25 °C e 31 °C. ${FORECAST_CREDIT}`);
+    });
+
+    it('adds no credit when the answer only says there is no forecast', async () => {
+      const none = 'Ainda não há previsão para 03/01.';
+      weatherAnswer(true, none);
+
+      const { answer } = await service.answer(TRIP_ID, QUESTION);
+
+      expect(answer).toBe(none);
+    });
+
+    it('answers without it, and with no credit, when there is none', async () => {
+      forecast.read.mockResolvedValue(null);
+      weatherAnswer(true);
+
+      await expect(service.answer(TRIP_ID, QUESTION)).resolves.toEqual({
+        answer: RAIN,
+        directionsUrl: null,
+      });
+      expect(aiClient.ask).toHaveBeenCalledWith(
+        chatInput(
+          tripContext(exampleTrip(), exampleAppointments(), '2026-12-19T15:00'),
+          QUESTION,
+        ),
+        SIGNAL,
+      );
+    });
+  });
+
+  describe('search', () => {
+    const SEARCH = 'horário do Elevador Lacerda, Salvador';
+    const askingFor = (searchFor: string | null) =>
+      aiClient.ask.mockResolvedValue({
+        answer: 'Pesquisando.',
+        directionsTo: 4,
+        usesForecast: true,
+        searchFor,
+      });
+
+    it('makes none when the AI asks for none', async () => {
+      await service.answer(TRIP_ID, QUESTION);
+
+      expect(aiClient.search).not.toHaveBeenCalled();
+    });
+
+    it('answers what it found, cleaned, with the warning and no link', async () => {
+      askingFor(SEARCH);
+
+      await expect(service.answer(TRIP_ID, QUESTION)).resolves.toEqual({
+        answer: `O elevador fecha às 22h. ${SEARCH_WARNING}`,
+        directionsUrl: null,
+      });
+    });
+
+    it('sends only the search, the destination and the clock there', async () => {
+      askingFor(SEARCH);
+
+      await service.answer(TRIP_ID, QUESTION);
+
+      expect(aiClient.search.mock.calls).toEqual([
+        [
+          searchInput(SEARCH, exampleTrip(), '2026-12-19T15:00'),
+          'America/Bahia',
+          SIGNAL,
+        ],
+      ]);
+      expect(JSON.stringify(aiClient.search.mock.calls)).not.toContain(
+        QUESTION,
+      );
+    });
+
+    it('gives both calls one 15-second signal', async () => {
+      const timeout = jest.spyOn(AbortSignal, 'timeout');
+      askingFor(SEARCH);
+
+      await service.answer(TRIP_ID, QUESTION);
+
+      expect(timeout.mock.calls).toEqual([[15_000]]);
+      const [asked] = aiClient.ask.mock.calls as unknown[][];
+      const [searched] = aiClient.search.mock.calls as unknown[][];
+      expect(searched[2]).toBe(asked[1]);
+      timeout.mockRestore();
+    });
+
+    it.each(['código MA-7781 Pousada Mar Azul', ''])(
+      'refuses the search "%s", with the fixed text',
+      async (text) => {
+        askingFor(text);
+
+        await expect(service.answer(TRIP_ID, QUESTION)).resolves.toEqual({
+          answer: NOT_UNDERSTOOD,
+          directionsUrl: null,
+        });
+        expect(aiClient.search).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([null, '([a.com](https://a.com))'])(
+      'returns the fixed text when it finds nothing usable (%s)',
+      async (found) => {
+        askingFor(SEARCH);
+        aiClient.search.mockResolvedValue(found);
+
+        await expect(service.answer(TRIP_ID, QUESTION)).resolves.toEqual({
+          answer: NOT_UNDERSTOOD,
+          directionsUrl: null,
+        });
+      },
+    );
+
+    it('lets CHAT-001 out as is', async () => {
+      askingFor(SEARCH);
+      aiClient.search.mockRejectedValue(CHAT_ERRORS.UNAVAILABLE);
+
+      await expect(service.answer(TRIP_ID, QUESTION)).rejects.toBe(
+        CHAT_ERRORS.UNAVAILABLE,
+      );
+    });
+  });
+
+  describe('order', () => {
+    it('lets TRIP-001 out as is, before reading appointments or asking', async () => {
+      trips.findOne.mockRejectedValue(TRIP_ERRORS.NOT_FOUND);
+
+      await expect(service.answer('abc', QUESTION)).rejects.toBe(
+        TRIP_ERRORS.NOT_FOUND,
+      );
+      expect(appointments.findByTrip).not.toHaveBeenCalled();
+      expect(forecast.read).not.toHaveBeenCalled();
+      expect(aiClient.ask).not.toHaveBeenCalled();
+    });
+
+    it('lets CHAT-001 out as is', async () => {
+      aiClient.ask.mockRejectedValue(CHAT_ERRORS.UNAVAILABLE);
+
+      await expect(service.answer(TRIP_ID, QUESTION)).rejects.toBe(
+        CHAT_ERRORS.UNAVAILABLE,
+      );
+    });
+  });
+
+  describe('nothing written', () => {
+    it('never creates, updates or removes an appointment', async () => {
+      await service.answer(TRIP_ID, 'marca um jantar amanhã às 20h');
+      await service.answer(TRIP_ID, 'apaga o passeio de barco');
+
+      expect(appointments.create).not.toHaveBeenCalled();
+      expect(appointments.update).not.toHaveBeenCalled();
+      expect(appointments.remove).not.toHaveBeenCalled();
+    });
+
+    it('depends on no DataSource or repository', () => {
+      const dependencies: unknown[] =
+        Reflect.getMetadata('design:paramtypes', ChatService) ?? [];
+
+      expect(dependencies).toEqual([
+        TripsService,
+        AppointmentsService,
+        ForecastService,
+        AiClient,
+        Clock,
+      ]);
+    });
+  });
+});

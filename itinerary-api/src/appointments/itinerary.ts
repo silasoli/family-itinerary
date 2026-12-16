@@ -80,7 +80,12 @@ function compareText(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-export function compareAppointments(a: Appointment, b: Appointment): number {
+export type Schedule = Pick<
+  Appointment,
+  'title' | 'startDate' | 'startTime' | 'endDate' | 'endTime'
+>;
+
+export function compareSchedule(a: Schedule, b: Schedule): number {
   return (
     compareText(
       joinLocal(a.startDate, a.startTime),
@@ -90,9 +95,12 @@ export function compareAppointments(a: Appointment, b: Appointment): number {
       joinLocal(a.endDate, a.endTime),
       joinLocal(b.endDate, b.endTime),
     ) ||
-    byTitle.compare(a.title, b.title) ||
-    a.createdAt.getTime() - b.createdAt.getTime()
+    byTitle.compare(a.title, b.title)
   );
+}
+
+export function compareAppointments(a: Appointment, b: Appointment): number {
+  return compareSchedule(a, b) || a.createdAt.getTime() - b.createdAt.getTime();
 }
 
 export interface TripDay {

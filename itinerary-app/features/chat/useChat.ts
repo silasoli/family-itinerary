@@ -1,5 +1,6 @@
 import { isAxiosError } from 'axios'
 import { useRef, useState } from 'react'
+import { Alert, Linking } from 'react-native'
 
 import { useAskChat } from '@/hooks/mutations/useAskChat'
 import { getApiErrorId, getApiErrorMessages } from '@/lib/api-error'
@@ -12,7 +13,12 @@ const NO_CONNECTION = 'Sem internet agora. Confira a conexão e tente de novo.'
 
 export type ChatMessage =
   | { id: string; kind: 'question'; text: string }
-  | { id: string; kind: 'answer'; text: string }
+  | {
+      id: string
+      kind: 'answer'
+      text: string
+      directionsUrl?: string | null
+    }
   | { id: string; kind: 'thinking' }
   // `question` is set when "Tentar de novo" may send it again.
   | { id: string; kind: 'error'; text: string; question?: string }
@@ -34,7 +40,8 @@ export function useChat(tripId: string) {
 
     let reply: ChatMessage
     try {
-      reply = { id: newId(), kind: 'answer', text: await ask({ tripId, message: question }) }
+      const { answer, directionsUrl } = await ask({ tripId, message: question })
+      reply = { id: newId(), kind: 'answer', text: answer, directionsUrl }
     } catch (err) {
       // No answer at all (no signal, or 20 s gone) and the AI being down are
       // worth trying again as they are; any other refusal is not.
@@ -65,8 +72,18 @@ export function useChat(tripId: string) {
 
   const retry = (errorId: string, question: string) => {
     if (isPending) return
-    setMessages((current) => current.filter((message) => message.id !== errorId))
+    setMessages((current) =>
+      current.filter((message) => message.id !== errorId),
+    )
     fetchAnswer(question)
+  }
+
+  const openDirections = async (url: string) => {
+    try {
+      await Linking.openURL(url)
+    } catch {
+      Alert.alert('Não consegui abrir o mapa.')
+    }
   }
 
   return {
@@ -77,5 +94,6 @@ export function useChat(tripId: string) {
     canSend: draft.trim().length > 0 && !isPending,
     send,
     retry,
+    openDirections,
   }
 }

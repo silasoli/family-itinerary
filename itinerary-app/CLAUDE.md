@@ -87,9 +87,9 @@ Mirrors avelloz-mobile:
   with technical data only, never the family's.
 - The chat (Perguntar) only asks `POST /trips/:id/chat` about the trip Today
   shows; the AI is the API's business. Its screen follows the API's spec
-  `005-ai-appointment-chat` (texts, 18/56 sizes, "Tentar de novo"). The
-  messages live only on screen. The tab is hidden (`href: null`) until the API
-  ships the chat (#28).
+  `005-ai-appointment-chat` (texts, 18/56 sizes, "Tentar de novo",
+  and "Ver trajeto no Google Maps" when the answer brings `directionsUrl`). The
+  messages live only on screen.
 
 # Working style
 

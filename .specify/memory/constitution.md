@@ -31,7 +31,10 @@ The API stores only what the family needs to plan and follow a trip.
 - The API MUST NOT store identity document numbers (passport, CPF, RG) or payment card data.
 - No analytics, tracking, advertising or third-party SDK may receive user data. The only third
   parties that see data are the hosting, the database, the email provider and, for the AI
-  chat, the LLM provider (Principle IV).
+  chat, the LLM provider (Principle IV) and a free weather service, which receives the trip's
+  destination and nothing else.
+- The LLM provider may search the internet for the AI chat, only in a call that carries no
+  trip data but the destination, the date and time there and the subject searched.
 - Secrets never appear in logs or responses: login codes are stored hashed, and logs MUST NOT
   contain login codes, tokens, signing secrets or provider credentials.
 - Trip data is kept indefinitely as the family's history. Nothing expires or is purged
@@ -58,7 +61,9 @@ trip starts on **2026-12-17**. Until delivery, scope is cut to what the trip nee
 - Before 2026-12-15, work that does not serve a must-have MUST wait, and the stretch goal MUST
   NOT delay a must-have. Each change is the smallest one that works: no speculative
   abstraction, no "for later" layers.
-- From 2026-12-13, only fixes ship to production, and no migration runs against it.
+- From 2026-12-13, only fixes ship to production, and no migration runs against it. One
+  exception, allowed by the owner on 2026-12-16: the AI chat that only answers questions
+  (issue #28), which writes nothing and needs no migration.
 - The project continues after the trip: the data model MUST support many trips, and nothing
   may be hard-coded to the December 2026 trip.
 
@@ -76,8 +81,7 @@ The AI chat is an assistant. It never changes the family's data on its own.
 - The provider receives only the trip data the question needs, never email addresses, login
   codes or tokens.
 - AI answers are in Brazilian Portuguese, like every text the user sees.
-- The provider MUST fit the zero-cost rule (Principle VII). If none does, this constitution is
-  amended before the AI chat ships.
+- The provider MUST fit Principle VII, its exception included.
 
 Rationale: a model can misread a question, and a wrong appointment found at the airport costs
 more than one extra tap.
@@ -131,7 +135,10 @@ changed zones would put appointments on the wrong day.
   and documented in the example environment file.
 - Files that must ship with the build, such as email templates, are declared as build assets.
 - Infrastructure costs nothing: the free plans of Vercel, Neon and an SMTP provider. A
-  dependency on a paid service, or on one that asks for a card, MUST NOT be added.
+  dependency on a paid service, or on one that asks for a card, MUST NOT be added, with one
+  exception: the LLM provider of the AI chat may be a paid service, under a hard monthly limit
+  of US$5 set at the provider, so that going over it refuses requests instead of billing. Every
+  other dependency stays free.
 - The security baseline stays on: secure HTTP headers, protection against HTTP parameter
   pollution, the CORS allow list, global rate limiting and tighter limits on the login
   endpoints.
@@ -163,7 +170,7 @@ before the family does.
 - Hosting: a Vercel serverless function, deployed by Vercel's Git integration on every push to
   `main`.
 - Client: the family's Android app, built with Expo and installed as an APK.
-- AI (stretch goal): an LLM provider called only from the backend, within the zero-cost rule.
+- AI (stretch goal): OpenAI's API, called only from the backend, under the cap of Principle VII.
 
 A new runtime dependency is justified in the plan of the feature that needs it.
 
@@ -193,4 +200,4 @@ A new runtime dependency is justified in the plan of the feature that needs it.
   Complexity Tracking table, or the plan changes. Reviews check the principles above.
 - Principle III MUST be amended by 2026-12-31 to set the scope horizon after the trip.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-04 | **Last Amended**: 2026-12-04
+**Version**: 1.3.0 | **Ratified**: 2026-12-04 | **Last Amended**: 2026-12-16

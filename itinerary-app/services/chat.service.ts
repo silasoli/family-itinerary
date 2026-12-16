@@ -4,14 +4,18 @@ import api from './api'
 // the API's refusal arrives before the app gives up.
 const CHAT_TIMEOUT_MS = 20_000
 
+export type ChatAnswer = {
+  answer: string
+  directionsUrl: string | null
+}
+
 export async function apiAskChat(
   tripId: string,
   message: string,
-): Promise<string> {
-  const { data } = await api.post<{ answer: string }>(
-    `/trips/${tripId}/chat`,
-    { message },
-    { timeout: CHAT_TIMEOUT_MS },
-  )
-  return data.answer
+): Promise<ChatAnswer> {
+  const { data } = await api.post<{
+    answer: string
+    directionsUrl?: string | null
+  }>(`/trips/${tripId}/chat`, { message }, { timeout: CHAT_TIMEOUT_MS })
+  return { answer: data.answer, directionsUrl: data.directionsUrl ?? null }
 }

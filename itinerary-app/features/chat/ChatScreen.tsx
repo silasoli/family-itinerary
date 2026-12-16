@@ -47,8 +47,16 @@ export function ChatScreen() {
 }
 
 function Conversation({ tripId }: { tripId: string }) {
-  const { messages, draft, setDraft, isWaiting, canSend, send, retry } =
-    useChat(tripId)
+  const {
+    messages,
+    draft,
+    setDraft,
+    isWaiting,
+    canSend,
+    send,
+    retry,
+    openDirections,
+  } = useChat(tripId)
   // An inverted list starts at its end: the newest message stays at the
   // bottom, above the text box, while the keyboard opens and answers arrive.
   const newestFirst = useMemo(() => [...messages].reverse(), [messages])
@@ -70,6 +78,7 @@ function Conversation({ tripId }: { tripId: string }) {
                 ? () => retry(item.id, item.question!)
                 : undefined
             }
+            onOpenDirections={openDirections}
           />
         )}
       />
@@ -105,9 +114,11 @@ function Conversation({ tripId }: { tripId: string }) {
 function Bubble({
   message,
   onRetry,
+  onOpenDirections,
 }: {
   message: ChatMessage
   onRetry?: () => void
+  onOpenDirections: (url: string) => void
 }) {
   if (message.kind === 'question') {
     return (
@@ -161,12 +172,25 @@ function Bubble({
     )
   }
 
+  const { directionsUrl } = message
   return (
     <View style={styles.row}>
       <View style={[styles.bubble, styles.bubbleAnswer]}>
         <Text selectable style={styles.bubbleText}>
           {message.text}
         </Text>
+        {directionsUrl ? (
+          <Button
+            variant="Secondary"
+            label="Ver trajeto no Google Maps"
+            labelStyle={styles.directionsLabel}
+            style={styles.send}
+            iconStart={
+              <Ionicons name="navigate" size={18} color={colors.primary} />
+            }
+            onPress={() => onOpenDirections(directionsUrl)}
+          />
+        ) : null}
       </View>
     </View>
   )

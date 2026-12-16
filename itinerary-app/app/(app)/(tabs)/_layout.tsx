@@ -53,8 +53,6 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="chat"
         options={{
-          // Hidden until the API ships the chat (#28): delete this line then.
-          href: null,
           title: 'Perguntar',
           tabBarIcon: ({ color, focused, size }) => (
             <Ionicons
