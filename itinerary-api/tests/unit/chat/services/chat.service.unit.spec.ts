@@ -208,9 +208,10 @@ describe('[UNIT] ChatService.answer', () => {
   });
 
   describe('forecast', () => {
-    const weatherAnswer = (usesForecast: boolean) =>
+    const RAIN = 'Amanhã a chance de chuva é de 35%.';
+    const weatherAnswer = (usesForecast: boolean, answer = RAIN) =>
       aiClient.ask.mockResolvedValue({
-        answer: ANSWER,
+        answer,
         directionsTo: null,
         usesForecast,
         searchFor: null,
@@ -226,9 +227,26 @@ describe('[UNIT] ChatService.answer', () => {
       weatherAnswer(true);
 
       await expect(service.answer(TRIP_ID, QUESTION)).resolves.toEqual({
-        answer: `${ANSWER} ${FORECAST_CREDIT}`,
+        answer: `${RAIN} ${FORECAST_CREDIT}`,
         directionsUrl: null,
       });
+    });
+
+    it('adds it to temperatures with no chance of rain', async () => {
+      weatherAnswer(true, 'Entre 25 °C e 31 °C.');
+
+      const { answer } = await service.answer(TRIP_ID, QUESTION);
+
+      expect(answer).toBe(`Entre 25 °C e 31 °C. ${FORECAST_CREDIT}`);
+    });
+
+    it('adds no credit when the answer only says there is no forecast', async () => {
+      const none = 'Ainda não há previsão para 03/01.';
+      weatherAnswer(true, none);
+
+      const { answer } = await service.answer(TRIP_ID, QUESTION);
+
+      expect(answer).toBe(none);
     });
 
     it('answers without it, and with no credit, when there is none', async () => {
@@ -236,7 +254,7 @@ describe('[UNIT] ChatService.answer', () => {
       weatherAnswer(true);
 
       await expect(service.answer(TRIP_ID, QUESTION)).resolves.toEqual({
-        answer: ANSWER,
+        answer: RAIN,
         directionsUrl: null,
       });
       expect(aiClient.ask).toHaveBeenCalledWith(

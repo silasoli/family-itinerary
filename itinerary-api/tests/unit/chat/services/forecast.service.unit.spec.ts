@@ -204,7 +204,7 @@ describe('[UNIT] ForecastService.read', () => {
       await expectNoForecast();
     });
 
-    it('gives null and one warning when the 2 seconds are gone', async () => {
+    it('gives null and one warning when the 3 seconds are gone', async () => {
       const realTimeout = AbortSignal.timeout.bind(AbortSignal);
       const timeout = jest
         .spyOn(AbortSignal, 'timeout')
@@ -217,7 +217,7 @@ describe('[UNIT] ForecastService.read', () => {
 
       await expectNoForecast();
       // One signal for the two requests together.
-      expect(timeout.mock.calls).toEqual([[2_000]]);
+      expect(timeout.mock.calls).toEqual([[3_000]]);
     });
   });
 });

@@ -5,7 +5,8 @@ import type { Trip } from '../../trips/entities/trip.entity';
 const CITIES_URL = 'https://geocoding-api.open-meteo.com/v1/search';
 const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
 const DAYS_AHEAD = 15;
-const TIMEOUT_MS = 2_000;
+// The two requests take some 1.7 s from Brazil.
+const TIMEOUT_MS = 3_000;
 
 export interface ForecastDay {
   date: string;

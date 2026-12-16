@@ -62,7 +62,7 @@ describe('[UNIT] searchInput', () => {
     expect(user).toEqual({
       role: 'user',
       content:
-        'Now: sábado, 2026-12-19, 15:00, in "Salvador".\n<search>\n"restaurantes perto da Barra"\n</search>',
+        'Now: sábado, 2026-12-19, 15:00, in "Salvador".\n<search>\n"restaurantes perto da Barra"\n</search>\nAnswer in at most 50 words, naming at most three places.',
     });
   });
 
@@ -93,6 +93,25 @@ describe('[UNIT] searchInput', () => {
 });
 
 describe('[UNIT] plainAnswer', () => {
+  const sentence = (n: number) =>
+    `O restaurante ${n} fica na Av. Oceânica, 10.`;
+  const long = Array.from({ length: 30 }, (_, n) => sentence(n)).join(' ');
+
+  it('cuts a long answer after a whole sentence, within 400 characters', () => {
+    const text = plainAnswer(long);
+
+    expect(text.length).toBeLessThanOrEqual(400);
+    expect(text.length).toBeGreaterThan(300);
+    expect(text.endsWith('Oceânica, 10.')).toBe(true);
+  });
+
+  it('cuts a long answer with no sentence end at a word', () => {
+    const text = plainAnswer('restaurante '.repeat(60));
+
+    expect(text.length).toBeLessThanOrEqual(400);
+    expect(text.endsWith('restaurante…')).toBe(true);
+  });
+
   it.each([
     [
       'removes a source in brackets',

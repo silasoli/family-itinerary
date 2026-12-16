@@ -48,7 +48,7 @@ Decisions, alternatives, and what was taken from or left out of the owner's Mean
 **Performance Goals**:
 
 - SC-003: 9 answers in 10 under 5 seconds, none over 15 (the client's limit), measured locally by `test:eval`.
-- One trip read, one appointments read, one forecast reading (two small requests, 2 seconds at most, alongside the appointments) and one call to OpenAI per request, or two when it searches. 15 seconds for the two calls together.
+- One trip read, one appointments read, one forecast reading (two small requests, 3 seconds at most, alongside the appointments) and one call to OpenAI per request, or two when it searches. 15 seconds for the two calls together.
 
 **Constraints**:
 

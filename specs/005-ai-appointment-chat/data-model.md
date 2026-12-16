@@ -93,11 +93,11 @@ It also reports, for the log line, the model, the tokens and the outcome (resear
 
 Pure functions of `src/chat/search.ts`, used only when `searchFor` is not `null`:
 
-| Function                            | Rule                                                                                                                                                                                                                               |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `allowedSearch(text, appointments)` | `false` when the text is blank, or holds the `bookingCode` of an appointment, both compared without case, accents, spaces or punctuation; `true` otherwise. A code under 4 characters is not looked for: "12" would match any date |
-| `searchInput(text, trip, now)`      | two messages: the search's instructions, and the destination, the date, weekday and time there and the text inside `<search>`, escaped as in `chatInput`. Nothing else of the trip                                                 |
-| `plainAnswer(text)`                 | removes each source link, named after its site, and its brackets; turns a link named after a place into its name; removes bare addresses, the marks of bold, italics, headings and lists, and doubled spaces                       |
+| Function                            | Rule                                                                                                                                                                                                                                                                         |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `allowedSearch(text, appointments)` | `false` when the text is blank, or holds the `bookingCode` of an appointment, both compared without case, accents, spaces or punctuation; `true` otherwise. A code under 4 characters is not looked for: "12" would match any date                                           |
+| `searchInput(text, trip, now)`      | two messages: the search's instructions, and the destination, the date, weekday and time there and the text inside `<search>`, escaped as in `chatInput`. Nothing else of the trip                                                                                           |
+| `plainAnswer(text)`                 | removes each source link, named after its site, and its brackets; turns a link named after a place into its name; removes bare addresses, the marks of bold, italics, headings and lists, and doubled spaces; then keeps at most 400 characters, up to the end of a sentence |
 
 `AiClient.search(input)` makes the second call (contracts/ai-provider.md, "The search") and returns the text, or `null` when the answer is blank or was cut.
 
@@ -105,10 +105,10 @@ Pure functions of `src/chat/search.ts`, used only when `searchFor` is not `null`
 
 `ChatAnswerDto`, HTTP 200, `Cache-Control: no-store`:
 
-| Field           | Type             | Rules                                                                                                                                                                                                                                               |
-| --------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `answer`        | string           | the first call's text, then a space and `FORECAST_CREDIT` when `usesForecast` is true and there is a forecast; or the searched text, then a space and `SEARCH_WARNING`; or `TEXTS.NOT_UNDERSTOOD` when a call gives `null` or the search is refused |
-| `directionsUrl` | string or `null` | `directionsUrl(trip, appointment)` of the appointment that `directionsTo` names; `null` when it names none, a number not in the list, when `ask` gives `null`, or when it searched                                                                  |
+| Field           | Type             | Rules                                                                                                                                                                                                                                                                                             |
+| --------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `answer`        | string           | the first call's text, then a space and `FORECAST_CREDIT` when `usesForecast` is true, there is a forecast and the text holds a percentage or a temperature; or the searched text, then a space and `SEARCH_WARNING`; or `TEXTS.NOT_UNDERSTOOD` when a call gives `null` or the search is refused |
+| `directionsUrl` | string or `null` | `directionsUrl(trip, appointment)` of the appointment that `directionsTo` names; `null` when it names none, a number not in the list, when `ask` gives `null`, or when it searched                                                                                                                |
 
 ## The directions link
 

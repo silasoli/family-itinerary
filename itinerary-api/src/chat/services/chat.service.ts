@@ -16,6 +16,10 @@ import { allowedSearch, plainAnswer, searchInput } from '../search';
 import { AiClient, chatDeadline } from './ai-client.service';
 import { ForecastService } from './forecast.service';
 
+// The AI also says that it used the forecast when it answers that there is
+// none: only a number earns the credit.
+const WEATHER_NUMBER = /\d\s*(%|°|graus)/i;
+
 // Reads only: no transaction and no itinerary lock, since nothing is written.
 @Injectable()
 export class ChatService {
@@ -64,7 +68,7 @@ export class ChatService {
         : inContextOrder(appointments)[reply.directionsTo - 1];
     return {
       answer:
-        reply.usesForecast && forecast
+        reply.usesForecast && forecast && WEATHER_NUMBER.test(reply.answer)
           ? `${reply.answer} ${FORECAST_CREDIT}`
           : reply.answer,
       directionsUrl: target ? directionsUrl(trip, target) : null,

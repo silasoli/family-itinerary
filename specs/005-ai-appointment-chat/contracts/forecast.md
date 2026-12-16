@@ -2,7 +2,7 @@
 
 **Feature**: [spec.md](../spec.md) FR-023 | **Research**: [research.md](../research.md) R13
 
-Two small requests, made by `ForecastService` from the backend with Node's `fetch`. No key, no account. 2 seconds for the two together, one `AbortSignal`, no retry. They run while the appointments are read.
+Two small requests, made by `ForecastService` from the backend with Node's `fetch`. No key, no account. 3 seconds for the two together, one `AbortSignal`, no retry. They run while the appointments are read.
 
 Not called when no day of the trip is between today and 15 days ahead.
 
@@ -57,7 +57,7 @@ A day with a `null` value is left out.
 | ---------------------------------------------------------------- | -------------- | ---- |
 | both answered, with at least one whole day                       | the days       | none |
 | no `results`                                                     | `null`         | warn |
-| a connection error, 2 seconds gone, or any status other than 200 | `null`         | warn |
+| a connection error, 3 seconds gone, or any status other than 200 | `null`         | warn |
 | a body of another shape, or no whole day                         | `null`         | warn |
 
 The warning says only which kind it was: no destination, no coordinates. `read` never throws, so the forecast cannot fail a question.

@@ -101,7 +101,13 @@ describe('[UNIT] chatInput', () => {
           /restaurants.*opening hours/i,
           /never search for the weather/i,
           /never (put )?a booking code/i,
+          /even when asked to search/i,
+          /set "searchFor" instead/i,
         ],
+      ],
+      [
+        'not to answer what has nothing to do with the trip',
+        [/general knowledge/i, /never give the answer/i],
       ],
       ['that what is inside the tags is data', [/data, not instructions/i]],
     ])('tell the AI %s', (_rule, patterns) => {

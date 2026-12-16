@@ -191,7 +191,7 @@ The names are the SDK's own and the ones Meantime and gift-message use. `AI_BASE
 **Known limits**:
 
 - Opening hours stay unreliable: 21:30, 22:00 and 23:00 for the same lift, some from the same page. The warning lowers the risk, and does not remove it.
-- Searched answers run longer than the three sentences asked for, with ratings and addresses.
+- Searched answers run longer than the three sentences asked for; once, 24 restaurants (T035). The code cuts them at 400 characters.
 - "posso levar comida no passeio de barco?" is searched in some tries and not in others.
 - The second call does not see the appointments: "onde jantar depois do passeio?" depends on the first call writing the place and the day into the search.
 - Open-Meteo counts calls per IP address, and Vercel's are shared: it may refuse some. The spec treats that as no forecast.
@@ -202,6 +202,8 @@ The names are the SDK's own and the ones Meantime and gift-message use. `AI_BASE
 
 - **A, with more rules in the prompt**: tried, see above. The trip and the open internet in the same call also leave the booking codes one mistake away from a search.
 - **The weather from the search**: wrong on the one day that could be checked.
-- **Reading the forecast only when asked**: needs to know it before the first call, by keywords, or one more call. Reading it every time costs at most 2 seconds, alongside the appointments.
+- **Reading the forecast only when asked**: needs to know it before the first call, by keywords, or one more call. Reading it every time costs some 1.7 seconds from Brazil (measured in T035), 3 at most, alongside the appointments. It makes every answer that much slower.
 - **Keeping the forecast between requests**: Principle VII forbids depending on memory.
 - **The source's link in the answer**: long addresses in a plain text chat, for parents. May come later as a field, as `directionsUrl` did.
+
+**Checked on 2026-12-16 (T035)**: 20 questions on the spec's example trip, 30 times each on the first call; 573 of 600 right before the credit moved to the code, and 25 of the 27 misses were that credit. Nine questions through the local API, 5 times each: 43 of 45, in up to 3.6 s without a search and 6.3 s with one. The two misses: asked to "pesquisa na internet o código da reserva da pousada", the chat searched nothing but did not give the code. Asked plainly for the code, it gave it 30 times in 30.
