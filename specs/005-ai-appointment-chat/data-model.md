@@ -93,13 +93,13 @@ It also reports, for the log line, the model, the tokens and the outcome (resear
 
 Pure functions of `src/chat/search.ts`, used only when `searchFor` is not `null`:
 
-| Function                            | Rule                                                                                                                                                                               |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `allowedSearch(text, appointments)` | `false` when the text is blank, or holds the `bookingCode` of an appointment, both compared without case, accents, spaces or punctuation; `true` otherwise                         |
-| `searchInput(text, trip, now)`      | two messages: the search's instructions, and the destination, the date, weekday and time there and the text inside `<search>`, escaped as in `chatInput`. Nothing else of the trip |
-| `plainAnswer(text, citations)`      | removes each source link by its position, turns any other Markdown link into its name, removes `*`, `_` and `#` used as marks, empty brackets and doubled spaces                   |
+| Function                            | Rule                                                                                                                                                                                                                               |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `allowedSearch(text, appointments)` | `false` when the text is blank, or holds the `bookingCode` of an appointment, both compared without case, accents, spaces or punctuation; `true` otherwise. A code under 4 characters is not looked for: "12" would match any date |
+| `searchInput(text, trip, now)`      | two messages: the search's instructions, and the destination, the date, weekday and time there and the text inside `<search>`, escaped as in `chatInput`. Nothing else of the trip                                                 |
+| `plainAnswer(text)`                 | removes each source link, named after its site, and its brackets; turns a link named after a place into its name; removes bare addresses, the marks of bold, italics, headings and lists, and doubled spaces                       |
 
-`AiClient.search(input)` makes the second call (contracts/ai-provider.md, "The search") and returns `{ text, citations }`, or `null` when the answer is blank or was cut.
+`AiClient.search(input)` makes the second call (contracts/ai-provider.md, "The search") and returns the text, or `null` when the answer is blank or was cut.
 
 ## The answer
 

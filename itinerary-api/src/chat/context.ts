@@ -73,7 +73,7 @@ const DEPARTURE = /^\s*(sair|sa[ií]da)(?![\p{L}])/iu;
 
 const DETAILS = ['place', 'address', 'bookingCode', 'notes', 'link'] as const;
 
-function weekdayOf(date: string): string {
+export function weekdayOf(date: string): string {
   const [year, month, day] = date.split('-').map(Number);
   return WEEKDAYS[new Date(Date.UTC(year, month - 1, day)).getUTCDay()];
 }

@@ -25,7 +25,7 @@ const INSTRUCTIONS = [
 
 // JSON.stringify leaves "<" as is, so a title or the question could close
 // a tag and pass its text off as instructions. "<" parses back to "<".
-const escaped = (value: unknown) =>
+export const escaped = (value: unknown) =>
   JSON.stringify(value).replaceAll('<', '\\u003c');
 
 export function chatInput(

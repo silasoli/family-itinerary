@@ -111,7 +111,7 @@ client.responses.create(
       },
     ],
     tool_choice: { type: "web_search" },
-    max_output_tokens: 500,
+    max_output_tokens: 800,
     store: false,
   },
   { signal, maxRetries: 0 },
@@ -121,7 +121,8 @@ client.responses.create(
 - `signal` is the one of the first call: 15 seconds for the two together.
 - `tool_choice` forces the search: left free, the model said that pharmacies were open without searching, 2 times in 3.
 - No `text.format`: with it, restaurant answers came with broken accents and links, 4 times in 5.
-- `AiClient` reads `output_text` and the `url_citation` annotations, whose positions `plainAnswer` removes.
+- `AiClient` reads `output_text`; `plainAnswer` removes its links and marks.
+- 800 output tokens: answers about restaurants reached 461 when asked for three sentences, and a cut one is lost.
 
 ## Failures
 
