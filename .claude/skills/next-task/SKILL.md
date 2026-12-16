@@ -28,7 +28,8 @@ Implement exactly one task of the current feature, then stop.
     its place.
   - Say so in the summary of step 2.
 - Read what the task points to: its user story in `spec.md`, and the parts of
-  `plan.md`, `data-model.md`, `contracts/` and `research.md` it cites.
+  `plan.md`, `data-model.md`, `contracts/` and `research.md` it cites. Specs
+  001 to 005 name code paths (`src/`, `tests/`) relative to `itinerary-api/`.
 
 ## 2. Ask for the go-ahead
 
@@ -52,9 +53,11 @@ Then ask for the ok, and wait. Touch no file before the user agrees.
 
 ## 4. Check, mark and commit
 
-1. Run the checks of the Stop hook (`.claude/hooks/stop-checks.mjs`):
-   `npm run typecheck`, `npm run lint:check` and `npm run test:unit`. Fix until
-   all pass. Run them yourself: after the commit the tree is clean, and the
+1. Run the checks of the Stop hook (`.claude/hooks/stop-checks.mjs`) from the
+   folder of each project the task changed. In `itinerary-api`:
+   `npm run typecheck`, `npm run lint:check` and `npm run test:unit`. In
+   `itinerary-app`: `npm run typecheck`, `npm run lint` and `npm test`. Fix
+   until all pass. Run them yourself: after the commit the tree is clean, and the
    hook skips them.
 2. Mark the task `[X]` in `tasks.md`, so the mark goes into the same commit.
 3. Commit only the files of this task, with one `-m` that follows the Git

@@ -20,6 +20,9 @@ jobs:
   lint:
     name: Run Linters
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: itinerary-api
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -29,6 +32,7 @@ jobs:
         with:
           node-version: 22
           cache: 'npm'
+          cache-dependency-path: itinerary-api/package-lock.json
 
       - name: Install dependencies
         run: npm ci
@@ -42,6 +46,9 @@ jobs:
   test_unit:
     name: Run Unit Tests
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: itinerary-api
     needs: lint
     steps:
       - uses: actions/checkout@v4
@@ -49,12 +56,14 @@ jobs:
         with:
           node-version: 22
           cache: 'npm'
+          cache-dependency-path: itinerary-api/package-lock.json
 
       - name: Install dependencies
         run: npm ci
 
       - name: Run Hook Tests
-        run: npm run test:hooks
+        working-directory: .
+        run: node --test ".claude/hooks/*.test.mjs"
 
       - name: Run Script Tests
         run: npm run test:scripts
@@ -67,11 +76,14 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: coverage-unit
-          path: coverage/unit
+          path: itinerary-api/coverage/unit
 
   build:
     name: Build Application
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: itinerary-api
     needs: [lint, test_unit]
     steps:
       - name: Checkout repository
@@ -82,6 +94,7 @@ jobs:
         with:
           node-version: 22
           cache: 'npm'
+          cache-dependency-path: itinerary-api/package-lock.json
 
       - name: Install dependencies
         run: npm ci
@@ -106,4 +119,33 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: build
-          path: dist
+          path: itinerary-api/dist
+
+  app:
+    name: Check the App
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: itinerary-app
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: itinerary-app/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run Type Check
+        run: npm run typecheck
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: Run Tests
+        run: npm test
