@@ -31,7 +31,10 @@ The API stores only what the family needs to plan and follow a trip.
 - The API MUST NOT store identity document numbers (passport, CPF, RG) or payment card data.
 - No analytics, tracking, advertising or third-party SDK may receive user data. The only third
   parties that see data are the hosting, the database, the email provider and, for the AI
-  chat, the LLM provider (Principle IV).
+  chat, the LLM provider (Principle IV) and a free weather service, which receives the trip's
+  destination and nothing else.
+- The LLM provider may search the internet for the AI chat, only in a call that carries no
+  trip data but the destination, the date and time there and the subject searched.
 - Secrets never appear in logs or responses: login codes are stored hashed, and logs MUST NOT
   contain login codes, tokens, signing secrets or provider credentials.
 - Trip data is kept indefinitely as the family's history. Nothing expires or is purged
@@ -195,4 +198,4 @@ A new runtime dependency is justified in the plan of the feature that needs it.
   Complexity Tracking table, or the plan changes. Reviews check the principles above.
 - Principle III MUST be amended by 2026-12-31 to set the scope horizon after the trip.
 
-**Version**: 1.1.0 | **Ratified**: 2026-12-04 | **Last Amended**: 2026-12-09
+**Version**: 1.2.0 | **Ratified**: 2026-12-04 | **Last Amended**: 2026-12-16
