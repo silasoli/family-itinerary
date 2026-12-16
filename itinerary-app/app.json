@@ -29,6 +29,17 @@
     ],
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "d07550f3-10ca-4052-a73a-c2772c842a5b"
+      }
+    },
+    "owner": "silasoli"
   }
 }
