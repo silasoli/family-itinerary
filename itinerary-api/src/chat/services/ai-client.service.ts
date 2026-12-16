@@ -7,7 +7,14 @@ import { OPENAI_CLIENT } from './openai-client.provider';
 
 const DEFAULT_MODEL = 'gpt-4.1-mini';
 const MAX_OUTPUT_TOKENS = 400;
+// Longer than the three sentences asked for: the model overshoots them, and a
+// cut answer is lost.
+const MAX_SEARCH_TOKENS = 800;
 const TIMEOUT_MS = 15_000;
+
+// One for the whole question, so that a search cannot outlast the app's
+// 20-second wait.
+export const chatDeadline = () => AbortSignal.timeout(TIMEOUT_MS);
 
 const ANSWER_FORMAT = {
   type: 'json_schema' as const,
@@ -19,8 +26,9 @@ const ANSWER_FORMAT = {
       answer: { type: 'string' },
       directionsTo: { type: ['integer', 'null'] },
       usesForecast: { type: 'boolean' },
+      searchFor: { type: ['string', 'null'] },
     },
-    required: ['answer', 'directionsTo', 'usesForecast'],
+    required: ['answer', 'directionsTo', 'usesForecast', 'searchFor'],
     additionalProperties: false,
   },
 };
@@ -30,12 +38,16 @@ export interface AiAnswer {
   // The number, in the context, of the appointment the question wants to go to.
   directionsTo: number | null;
   usesForecast: boolean;
+  // What to search the web for: the answer is then in that search.
+  searchFor: string | null;
 }
 
 type FailureKind = 'configuration' | 'timeout' | 'rate_limited' | 'unavailable';
+type Call = 'answer' | 'search';
 type Level = 'log' | 'warn' | 'error';
 
 interface Outcome {
+  call: Call;
   model: string;
   latencyMs: number;
   outcome: 'answered' | 'not_understood' | FailureKind;
@@ -59,13 +71,65 @@ export class AiClient {
     private readonly configService: ConfigService,
   ) {}
 
-  async ask(input: ChatMessage[]): Promise<AiAnswer | null> {
+  ask(
+    input: ChatMessage[],
+    signal: AbortSignal = chatDeadline(),
+  ): Promise<AiAnswer | null> {
+    return this.call(
+      'answer',
+      {
+        input,
+        max_output_tokens: MAX_OUTPUT_TOKENS,
+        text: { format: ANSWER_FORMAT },
+      },
+      signal,
+      parsed,
+    );
+  }
+
+  search(
+    input: ChatMessage[],
+    timeZone: string,
+    signal: AbortSignal = chatDeadline(),
+  ): Promise<string | null> {
+    return this.call(
+      'search',
+      {
+        input,
+        tools: [
+          {
+            type: 'web_search',
+            search_context_size: 'low',
+            user_location: {
+              type: 'approximate',
+              country: 'BR',
+              timezone: timeZone,
+            },
+          },
+        ],
+        // Left free, the model said that pharmacies were open without looking
+        // (research R13).
+        tool_choice: 'required',
+        max_output_tokens: MAX_SEARCH_TOKENS,
+      },
+      signal,
+      (text) => text?.trim() || null,
+    );
+  }
+
+  private async call<T>(
+    call: Call,
+    body: OpenAI.Responses.ResponseCreateParamsNonStreaming,
+    signal: AbortSignal,
+    read: (text: string | undefined) => T | null,
+  ): Promise<T | null> {
     const model = this.configService.get<string>('OPENAI_MODEL', DEFAULT_MODEL);
     const startedAt = Date.now();
     const latency = () => Date.now() - startedAt;
 
     if (!this.openai) {
       this.logOutcome('error', {
+        call,
         model,
         latencyMs: 0,
         outcome: 'configuration',
@@ -79,19 +143,14 @@ export class AiClient {
       // double the cost of a failing minute, and 15 s leave no room for a
       // second attempt behind the app's 20-second wait.
       response = await this.openai.responses.create(
-        {
-          model,
-          input,
-          max_output_tokens: MAX_OUTPUT_TOKENS,
-          store: false,
-          text: { format: ANSWER_FORMAT },
-        },
-        { signal: AbortSignal.timeout(TIMEOUT_MS), maxRetries: 0 },
+        { ...body, model, store: false },
+        { signal, maxRetries: 0 },
       );
     } catch (error) {
       const kind = failureKind(error);
       if (!kind) throw error;
       this.logOutcome(LEVEL_OF[kind], {
+        call,
         model,
         latencyMs: latency(),
         outcome: kind,
@@ -100,8 +159,9 @@ export class AiClient {
     }
 
     const answer =
-      response.status === 'completed' ? parsed(response.output_text) : null;
+      response.status === 'completed' ? read(response.output_text) : null;
     this.logOutcome('log', {
+      call,
       model: response.model ?? model,
       inputTokens: response.usage?.input_tokens,
       outputTokens: response.usage?.output_tokens,
@@ -126,12 +186,17 @@ function parsed(text: string | undefined): AiAnswer | null {
     return null;
   }
   const answer = typeof value?.answer === 'string' ? value.answer.trim() : '';
-  const directionsTo = value?.directionsTo;
-  if (!answer) return null;
+  const { directionsTo, usesForecast, searchFor } = value ?? {};
   if (directionsTo !== null && !Number.isInteger(directionsTo)) return null;
-  const usesForecast = value?.usesForecast;
   if (typeof usesForecast !== 'boolean') return null;
-  return { answer, directionsTo: directionsTo as number | null, usesForecast };
+  if (searchFor !== null && typeof searchFor !== 'string') return null;
+  if (!answer && searchFor === null) return null;
+  return {
+    answer,
+    directionsTo: directionsTo as number | null,
+    usesForecast,
+    searchFor: searchFor?.trim() ?? null,
+  };
 }
 
 // An error outside these classes is a bug: it is not caught, so

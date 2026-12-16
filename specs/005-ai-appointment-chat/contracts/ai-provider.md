@@ -11,9 +11,9 @@ client.responses.create(
   {
     model: OPENAI_MODEL, // gpt-4.1-mini by default
     input: [
-      { role: "system", content: "<instructions of research R5>" },
+      { role: 'system', content: '<instructions of research R5>' },
       {
-        role: "user",
+        role: 'user',
         content:
           '<trip_data>\n{…context…}\n</trip_data>\n<question>\n"o que temos amanhã?"\n</question>',
       },
@@ -22,18 +22,18 @@ client.responses.create(
     store: false,
     text: {
       format: {
-        type: "json_schema",
-        name: "chat_answer",
+        type: 'json_schema',
+        name: 'chat_answer',
         strict: true,
         schema: {
-          type: "object",
+          type: 'object',
           properties: {
-            answer: { type: "string" },
-            directionsTo: { type: ["integer", "null"] },
-            usesForecast: { type: "boolean" },
-            searchFor: { type: ["string", "null"] },
+            answer: { type: 'string' },
+            directionsTo: { type: ['integer', 'null'] },
+            usesForecast: { type: 'boolean' },
+            searchFor: { type: ['string', 'null'] },
           },
-          required: ["answer", "directionsTo", "usesForecast", "searchFor"],
+          required: ['answer', 'directionsTo', 'usesForecast', 'searchFor'],
           additionalProperties: false,
         },
       },
@@ -92,25 +92,25 @@ client.responses.create(
   {
     model: OPENAI_MODEL,
     input: [
-      { role: "system", content: "<instructions of research R13>" },
+      { role: 'system', content: '<instructions of research R13>' },
       {
-        role: "user",
+        role: 'user',
         content:
           'Now: sábado, 2026-12-19, 15:00, in "Salvador".\n<search>\n"restaurantes perto da Barra, Salvador, 19/12/2026"\n</search>',
       },
     ],
     tools: [
       {
-        type: "web_search",
-        search_context_size: "low",
+        type: 'web_search',
+        search_context_size: 'low',
         user_location: {
-          type: "approximate",
-          country: "BR",
-          timezone: "America/Bahia",
+          type: 'approximate',
+          country: 'BR',
+          timezone: 'America/Bahia',
         },
       },
     ],
-    tool_choice: { type: "web_search" },
+    tool_choice: 'required',
     max_output_tokens: 800,
     store: false,
   },
@@ -119,7 +119,7 @@ client.responses.create(
 ```
 
 - `signal` is the one of the first call: 15 seconds for the two together.
-- `tool_choice` forces the search: left free, the model said that pharmacies were open without searching, 2 times in 3.
+- `tool_choice: "required"`, with one tool, forces the search: left free, the model said that pharmacies were open without searching, 2 times in 3.
 - No `text.format`: with it, restaurant answers came with broken accents and links, 4 times in 5.
 - `AiClient` reads `output_text`; `plainAnswer` removes its links and marks.
 - 800 output tokens: answers about restaurants reached 461 when asked for three sentences, and a cut one is lost.

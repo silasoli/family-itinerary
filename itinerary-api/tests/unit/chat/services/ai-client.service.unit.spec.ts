@@ -29,7 +29,9 @@ const reply = (
   answer: unknown = ANSWER,
   directionsTo: unknown = null,
   usesForecast: unknown = false,
-) => completed(JSON.stringify({ answer, directionsTo, usesForecast }));
+  searchFor: unknown = null,
+) =>
+  completed(JSON.stringify({ answer, directionsTo, usesForecast, searchFor }));
 
 const configWith = (values: Record<string, string> = {}): ConfigService =>
   ({
@@ -89,8 +91,9 @@ describe('AiClient.ask', () => {
                 answer: { type: 'string' },
                 directionsTo: { type: ['integer', 'null'] },
                 usesForecast: { type: 'boolean' },
+                searchFor: { type: ['string', 'null'] },
               },
-              required: ['answer', 'directionsTo', 'usesForecast'],
+              required: ['answer', 'directionsTo', 'usesForecast', 'searchFor'],
               additionalProperties: false,
             },
           },
@@ -127,7 +130,19 @@ describe('AiClient.ask', () => {
           answer: ANSWER,
           directionsTo,
           usesForecast: false,
+          searchFor: null,
         });
+      },
+    );
+
+    it.each(['Pesquisando.', ''])(
+      'returns the search asked for, trimmed, whatever the answer ("%s")',
+      async (answer) => {
+        const fake = answering(reply(answer, null, false, ' farmácia Barra '));
+
+        await expect(clientOver(fake.client).ask(INPUT)).resolves.toMatchObject(
+          { searchFor: 'farmácia Barra' },
+        );
       },
     );
 
@@ -149,6 +164,7 @@ describe('AiClient.ask', () => {
       ['JSON with a fractional directionsTo', reply(ANSWER, 1.5)],
       ['JSON without directionsTo', completed(`{"answer":"${ANSWER}"}`)],
       ['JSON with a usesForecast that is no boolean', reply(ANSWER, null, 1)],
+      ['JSON with a searchFor that is no text', reply(ANSWER, null, false, 1)],
       ['JSON null', completed('null')],
       ['not JSON', completed(ANSWER)],
     ])('returns null when the answer is %s', async (_name, body) => {
@@ -344,5 +360,93 @@ describe('AiClient.ask', () => {
           expect(logged).not.toContain(secret);
       },
     );
+  });
+});
+
+describe('AiClient.search', () => {
+  const FOUND = 'O Elevador Lacerda fecha às 22h.';
+  const search = (openai: OpenAI | null, signal?: AbortSignal) =>
+    clientOver(openai).search(INPUT, 'America/Bahia', signal);
+  let log: jest.SpyInstance;
+  let warn: jest.SpyInstance;
+
+  beforeEach(() => {
+    log = jest.spyOn(Logger.prototype, 'log').mockImplementation();
+    warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    jest.spyOn(Logger.prototype, 'error').mockImplementation();
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('sends the contract body, with the search forced', async () => {
+    const fake = answering(completed(FOUND));
+
+    await search(fake.client);
+
+    expect(fake.fetch).toHaveBeenCalledTimes(1);
+    expect(fake.sentBody()).toEqual({
+      model: 'gpt-4.1-mini',
+      input: INPUT,
+      tools: [
+        {
+          type: 'web_search',
+          search_context_size: 'low',
+          user_location: {
+            type: 'approximate',
+            country: 'BR',
+            timezone: 'America/Bahia',
+          },
+        },
+      ],
+      tool_choice: 'required',
+      max_output_tokens: 800,
+      store: false,
+    });
+  });
+
+  it('returns the text, trimmed', async () => {
+    const fake = answering(completed(` ${FOUND} `));
+
+    await expect(search(fake.client)).resolves.toBe(FOUND);
+  });
+
+  it.each([
+    ['incomplete', incomplete()],
+    ['blank', blank()],
+    ['without a message output', withoutMessage()],
+  ])('returns null when the answer is %s', async (_name, body) => {
+    await expect(search(answering(body).client)).resolves.toBeNull();
+  });
+
+  it.each([
+    ['429', () => apiError(429, 'insufficient_quota')],
+    ['500', () => apiError(500)],
+    ['400', () => apiError(400, 'invalid_request')],
+  ])('refuses with CHAT-001 after one request on %s', async (_name, fail) => {
+    const fake = openAiAnswering(() => Promise.resolve(fail()));
+
+    await expect(search(fake.client)).rejects.toBe(CHAT_ERRORS.UNAVAILABLE);
+    expect(fake.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops with the signal it is given, as a timeout', async () => {
+    const fake = openAiAnswering(waitForAbort);
+
+    await expect(search(fake.client, AbortSignal.timeout(20))).rejects.toBe(
+      CHAT_ERRORS.UNAVAILABLE,
+    );
+    expect(JSON.stringify(warn.mock.calls)).toContain('timeout');
+  });
+
+  it('logs one line that says it is the search, with no text', async () => {
+    const fake = answering(completed(FOUND));
+
+    await search(fake.client);
+
+    expect(log).toHaveBeenCalledTimes(1);
+    const line = JSON.stringify(log.mock.calls);
+    expect(line).toContain('search');
+    expect(line).toContain('answered');
+    for (const secret of ['sk-test', SYSTEM_TEXT, 'Férias', FOUND])
+      expect(line).not.toContain(secret);
   });
 });

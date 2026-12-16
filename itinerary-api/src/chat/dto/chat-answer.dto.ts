@@ -5,7 +5,7 @@ export class ChatAnswerDto {
     example:
       'Amanhã, domingo (20/12), tem o Jantar no Restaurante Amado, das 20:00 às 21:00.',
     description:
-      'The AI answer, trimmed, or a fixed text when it could not understand the question.',
+      'The AI answer, trimmed, or a fixed text when it could not understand the question. It ends with "Previsão: Open-Meteo." when it gives the weather, and with "Encontrei na internet. Confira antes de ir." when it comes from a web search.',
   })
   answer: string;
 

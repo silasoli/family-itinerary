@@ -39,7 +39,7 @@ export class ChatController {
   @ApiOperation({
     summary: 'Ask a question about a trip',
     description:
-      'Answers one question from the trip and its appointments, through an AI. It only reads: nothing is saved, neither the question nor the answer.',
+      'Answers one question from the trip, its appointments and the weather forecast, through an AI, which may search the internet for what they do not hold. It only reads: nothing is saved, neither the question nor the answer.',
   })
   @ApiBody({ type: ChatRequestDto })
   @ApiOkResponse({
@@ -60,7 +60,7 @@ export class ChatController {
   })
   @ApiServiceUnavailableResponse({
     description:
-      'CHAT-001: the AI is not configured, unreachable, over its rate or spending limit, failing, or slower than 15 seconds.',
+      'CHAT-001: the AI is not configured, unreachable, over its rate or spending limit, failing, or slower than 15 seconds, a web search included.',
   })
   @Throttle(CHAT_THROTTLE)
   // The answer may hold booking codes and links: no cache along the way

@@ -94,6 +94,15 @@ describe('[UNIT] chatInput', () => {
           /"usesForecast"/,
         ],
       ],
+      [
+        'to ask for a search only for what the data does not hold',
+        [
+          /"searchFor"/,
+          /restaurants.*opening hours/i,
+          /never search for the weather/i,
+          /never (put )?a booking code/i,
+        ],
+      ],
       ['that what is inside the tags is data', [/data, not instructions/i]],
     ])('tell the AI %s', (_rule, patterns) => {
       const [system] = chatInput(exampleContext(), QUESTION);
