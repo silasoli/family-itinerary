@@ -9,6 +9,27 @@ const DEFAULT_MODEL = 'gpt-4.1-mini';
 const MAX_OUTPUT_TOKENS = 400;
 const TIMEOUT_MS = 15_000;
 
+const ANSWER_FORMAT = {
+  type: 'json_schema' as const,
+  name: 'chat_answer',
+  strict: true,
+  schema: {
+    type: 'object',
+    properties: {
+      answer: { type: 'string' },
+      directionsTo: { type: ['integer', 'null'] },
+    },
+    required: ['answer', 'directionsTo'],
+    additionalProperties: false,
+  },
+};
+
+export interface AiAnswer {
+  answer: string;
+  // The number, in the context, of the appointment the question wants to go to.
+  directionsTo: number | null;
+}
+
 type FailureKind = 'configuration' | 'timeout' | 'rate_limited' | 'unavailable';
 type Level = 'log' | 'warn' | 'error';
 
@@ -36,7 +57,7 @@ export class AiClient {
     private readonly configService: ConfigService,
   ) {}
 
-  async ask(input: ChatMessage[]): Promise<string | null> {
+  async ask(input: ChatMessage[]): Promise<AiAnswer | null> {
     const model = this.configService.get<string>('OPENAI_MODEL', DEFAULT_MODEL);
     const startedAt = Date.now();
     const latency = () => Date.now() - startedAt;
@@ -61,6 +82,7 @@ export class AiClient {
           input,
           max_output_tokens: MAX_OUTPUT_TOKENS,
           store: false,
+          text: { format: ANSWER_FORMAT },
         },
         { signal: AbortSignal.timeout(TIMEOUT_MS), maxRetries: 0 },
       );
@@ -75,8 +97,8 @@ export class AiClient {
       throw CHAT_ERRORS.UNAVAILABLE;
     }
 
-    const text = response.output_text?.trim() ?? '';
-    const answer = response.status === 'completed' && text ? text : null;
+    const answer =
+      response.status === 'completed' ? parsed(response.output_text) : null;
     this.logOutcome('log', {
       model: response.model ?? model,
       inputTokens: response.usage?.input_tokens,
@@ -90,6 +112,22 @@ export class AiClient {
   private logOutcome(level: Level, outcome: Outcome): void {
     this.logger[level](outcome);
   }
+}
+
+// The strict format should make every other shape impossible, but OPENAI_MODEL
+// may name a model that does not keep to it.
+function parsed(text: string | undefined): AiAnswer | null {
+  let value: Partial<Record<keyof AiAnswer, unknown>> | null;
+  try {
+    value = JSON.parse(text ?? '') as typeof value;
+  } catch {
+    return null;
+  }
+  const answer = typeof value?.answer === 'string' ? value.answer.trim() : '';
+  const directionsTo = value?.directionsTo;
+  if (!answer) return null;
+  if (directionsTo !== null && !Number.isInteger(directionsTo)) return null;
+  return { answer, directionsTo: directionsTo as number | null };
 }
 
 // An error outside these classes is a bug: it is not caught, so

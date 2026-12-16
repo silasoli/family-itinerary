@@ -25,6 +25,8 @@ const INPUT: ChatMessage[] = [
   { role: 'user', content: USER_TEXT },
 ];
 const ANSWER = 'Amanhã tem o jantar.';
+const reply = (answer: unknown = ANSWER, directionsTo: unknown = null) =>
+  completed(JSON.stringify({ answer, directionsTo }));
 
 const configWith = (values: Record<string, string> = {}): ConfigService =>
   ({
@@ -73,10 +75,25 @@ describe('AiClient.ask', () => {
         input: INPUT,
         max_output_tokens: 400,
         store: false,
+        text: {
+          format: {
+            type: 'json_schema',
+            name: 'chat_answer',
+            strict: true,
+            schema: {
+              type: 'object',
+              properties: {
+                answer: { type: 'string' },
+                directionsTo: { type: ['integer', 'null'] },
+              },
+              required: ['answer', 'directionsTo'],
+              additionalProperties: false,
+            },
+          },
+        },
       });
       expect(body).not.toHaveProperty('temperature');
       expect(body).not.toHaveProperty('tools');
-      expect(body).not.toHaveProperty('text');
     });
 
     it('uses OPENAI_MODEL when it is set', async () => {
@@ -97,16 +114,29 @@ describe('AiClient.ask', () => {
   });
 
   describe('answers', () => {
-    it('returns the completed text, trimmed', async () => {
-      const fake = answering(completed(` ${ANSWER} `));
+    it.each([null, 4])(
+      'returns the answer, trimmed, with directionsTo %s',
+      async (directionsTo) => {
+        const fake = answering(reply(` ${ANSWER} `, directionsTo));
 
-      await expect(clientOver(fake.client).ask(INPUT)).resolves.toBe(ANSWER);
-    });
+        await expect(clientOver(fake.client).ask(INPUT)).resolves.toEqual({
+          answer: ANSWER,
+          directionsTo,
+        });
+      },
+    );
 
     it.each([
       ['incomplete', incomplete()],
       ['blank', blank()],
       ['without a message output', withoutMessage()],
+      ['JSON with a blank answer', reply('  ')],
+      ['JSON with no text as the answer', reply(42)],
+      ['JSON with a directionsTo that is no number', reply(ANSWER, '4')],
+      ['JSON with a fractional directionsTo', reply(ANSWER, 1.5)],
+      ['JSON without directionsTo', completed(`{"answer":"${ANSWER}"}`)],
+      ['JSON null', completed('null')],
+      ['not JSON', completed(ANSWER)],
     ])('returns null when the answer is %s', async (_name, body) => {
       const fake = answering(body);
 
@@ -180,7 +210,7 @@ describe('AiClient.ask', () => {
     const failureFields = ['model', 'latencyMs', 'outcome'];
 
     it('logs one line with the model, tokens, time and outcome on an answer', async () => {
-      const fake = answering(completed(ANSWER));
+      const fake = answering(reply());
 
       await clientOver(fake.client).ask(INPUT);
 
@@ -192,8 +222,11 @@ describe('AiClient.ask', () => {
       expect(line).toContain('answered');
     });
 
-    it('logs not_understood at log level when there is no usable answer', async () => {
-      const fake = answering(incomplete());
+    it.each([
+      ['a cut answer', incomplete()],
+      ['an answer that is not JSON', completed(ANSWER)],
+    ])('logs not_understood at log level on %s', async (_name, body) => {
+      const fake = answering(body);
 
       await clientOver(fake.client).ask(INPUT);
 
@@ -273,7 +306,8 @@ describe('AiClient.ask', () => {
     });
 
     it.each([
-      ['an answer', () => json(completed(` ${ANSWER} `))],
+      ['an answer', () => json(reply())],
+      ['an answer that is not JSON', () => json(completed(ANSWER))],
       ['a refusal', () => apiError(401, 'invalid_api_key')],
     ])(
       'never logs the key, the input texts or the answer on %s',

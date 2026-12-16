@@ -46,7 +46,9 @@ describe('[UNIT] ChatService.answer', () => {
       update: jest.fn(),
       remove: jest.fn(),
     };
-    aiClient = { ask: jest.fn().mockResolvedValue(ANSWER) };
+    aiClient = {
+      ask: jest.fn().mockResolvedValue({ answer: ANSWER, directionsTo: null }),
+    };
     clock = { now: jest.fn(() => NOW) };
     service = new ChatService(
       trips as unknown as TripsService,

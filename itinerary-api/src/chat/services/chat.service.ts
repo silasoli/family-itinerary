@@ -24,9 +24,9 @@ export class ChatService {
     const now = localAt(this.clock.now(), trip.timeZone);
     const appointments = await this.appointmentsService.findByTrip(trip.id);
 
-    const answer = await this.aiClient.ask(
+    const reply = await this.aiClient.ask(
       chatInput(tripContext(trip, appointments, now), message),
     );
-    return { answer: answer ?? NOT_UNDERSTOOD };
+    return { answer: reply?.answer ?? NOT_UNDERSTOOD };
   }
 }

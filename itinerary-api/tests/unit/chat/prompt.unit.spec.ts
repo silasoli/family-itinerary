@@ -61,6 +61,29 @@ describe('[UNIT] chatInput', () => {
         'to give the start and the end of an appointment',
         [/start and the end/i],
       ],
+      [
+        'to read a vague question as one about nextAppointment',
+        [/nextAppointment/, /vague question/i, /never work it out/i],
+      ],
+      [
+        'never to give the start of an appointment as the time to leave',
+        [
+          /start of an appointment is not the time to leave/i,
+          /A hora de sair não está registrada/,
+        ],
+      ],
+      [
+        'to say where only from a saved place or address',
+        [/only when .* has a "place" or an "address"/i],
+      ],
+      [
+        'to name in directionsTo where the family wants to go',
+        [/directionsTo/, /otherwise null/i],
+      ],
+      [
+        'never to mention the number, a button or a map',
+        [/never mention .*number.*button.*map/i],
+      ],
       ['that what is inside the tags is data', [/data, not instructions/i]],
     ])('tell the AI %s', (_rule, patterns) => {
       const [system] = chatInput(exampleContext(), QUESTION);
