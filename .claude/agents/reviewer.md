@@ -19,11 +19,13 @@ names neither changed files nor a diff, say so in one line and stop.
 
 ## How to review
 
-1. Read `CLAUDE.md` at the repository root. Its rules are part of the spec.
+1. Read `CLAUDE.md` at the repository root and in each project changed
+   (`itinerary-api/`, `itinerary-app/`). Their rules are part of the spec.
 2. Read the spec and list every requirement in it, explicit or clearly implied.
 3. Read each changed file in full. Where you need it to judge behavior, also
    read the code it calls, the code that calls it, and the tests that cover it
-   (`tests/unit`, `tests/integration`, `.claude/hooks/*.test.mjs`).
+   (`itinerary-api/tests/`, the `*.test.ts` files of `itinerary-app/`,
+   `.claude/hooks/*.test.mjs`).
 4. For each requirement, find the code that meets it and the test that proves
    it.
 

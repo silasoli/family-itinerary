@@ -1,29 +1,14 @@
-# Dependencies
-/node_modules
-
-# Build output
-/dist
-*.tsbuildinfo
-
-# Test coverage
-/coverage
+# Each project ignores its own output in its own .gitignore.
 
 # Environment
 .env
 .env.local
 .env.*.local
 
-# Logs
-*.log
-npm-debug.log*
-
 # Editor / OS
 .idea
 .vscode
 .DS_Store
-
-# Vercel
-.vercel
 
 # Claude Code (personal, per-machine)
 .claude/settings.local.json
