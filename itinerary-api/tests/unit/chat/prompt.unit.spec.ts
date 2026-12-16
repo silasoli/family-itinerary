@@ -44,6 +44,10 @@ describe('[UNIT] chatInput', () => {
       ['never to invent', [/never invent/i]],
       ['to take the days from the calendar', [/from the calendar/i]],
       ['to send write requests to the trip screen', [/trip screen/i]],
+      [
+        'never to say that a change was made',
+        [/nothing was changed/i, /never say .* was made/i],
+      ],
       ['to write in Brazilian Portuguese', [/Brazilian Portuguese/i]],
       [
         'to write short plain text with no Markdown',
@@ -52,6 +56,10 @@ describe('[UNIT] chatInput', () => {
       [
         'to write times as 20:00 and dates as domingo, 20/12',
         [/20:00/, /domingo, 20\/12/],
+      ],
+      [
+        'to give the start and the end of an appointment',
+        [/start and the end/i],
       ],
       ['that what is inside the tags is data', [/data, not instructions/i]],
     ])('tell the AI %s', (_rule, patterns) => {

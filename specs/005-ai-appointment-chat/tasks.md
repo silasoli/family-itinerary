@@ -122,7 +122,7 @@ The app's side of the story (the entry button, the screen, "Pensando…", "Tenta
   - src/chat/dto/chat-answer.dto.ts: data-model.md `ChatAnswerDto.answer`, with a Swagger example from contracts/chat-api.md.
 - [X] T018 [US1] Implement `ChatService.answer(tripId, message)` in src/chat/services/chat.service.ts so that T014 passes: `TripsService.findOne`; one `Clock` reading with `localAt`; `AppointmentsService.findByTrip`; `tripContext`; `chatInput`; `AiClient.ask`; the fixed text when it gives `null`. No transaction, no lock: nothing is written.
 - [X] T019 [US1] Add the route `POST /trips/:id/chat` to src/chat/controllers/chat.controller.ts so that T015 passes: `@HttpCode(200)`, `@Throttle(CHAT_THROTTLE)`, `@Header('Cache-Control', 'no-store')` with a comment on the booking codes, the `:id` as a plain string with no `ParseUUIDPipe` (as src/trips/controllers/trips.controller.ts), and the Swagger operation, body, answer and one response per refusal of contracts/chat-api.md.
-- [ ] T020 [US1] Check the story end to end: `npm run test:unit`, `npm run lint:check`, `npm run format:check` and `npm run build` are green; with the local API and a real key, quickstart.md steps 2 and 4 give the expected answers. Fix what they show.
+- [X] T020 [US1] Check the story end to end: `npm run test:unit`, `npm run lint:check`, `npm run format:check` and `npm run build` are green; with the local API and a real key, quickstart.md steps 2 and 4 give the expected answers. Fix what they show.
 
 ### Evaluation of User Story 1 (local, never in CI)
 
