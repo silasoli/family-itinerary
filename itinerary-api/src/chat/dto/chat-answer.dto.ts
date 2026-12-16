@@ -8,4 +8,14 @@ export class ChatAnswerDto {
       'The AI answer, trimmed, or a fixed text when it could not understand the question.',
   })
   answer: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example:
+      'https://www.google.com/maps/dir/?api=1&destination=Restaurante+Amado%2C+Salvador&travelmode=driving',
+    description:
+      'A Google Maps link with the way by car, from where the phone is, to the appointment the question wants to go to. Null when the question is not about going somewhere, or the appointment has no address and no place.',
+  })
+  directionsUrl: string | null;
 }

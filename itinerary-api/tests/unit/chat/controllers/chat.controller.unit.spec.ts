@@ -13,6 +13,8 @@ import {
 const QUESTION = 'o que temos amanhã?';
 const ANSWER =
   'Amanhã, domingo (20/12), tem o Jantar no Restaurante Amado, das 20:00 às 21:00.';
+const DIRECTIONS_URL =
+  'https://www.google.com/maps/dir/?api=1&destination=Restaurante+Amado%2C+Salvador&travelmode=driving';
 
 const SESSION_REFUSAL = {
   id: 'AUTH-003',
@@ -36,7 +38,10 @@ describe('[UNIT] ChatController', () => {
     testApp = await createChatTestApp();
     server = testApp.server;
     service = testApp.service;
-    service.answer.mockResolvedValue({ answer: ANSWER });
+    service.answer.mockResolvedValue({
+      answer: ANSWER,
+      directionsUrl: DIRECTIONS_URL,
+    });
   });
 
   afterEach(async () => {
@@ -59,9 +64,20 @@ describe('[UNIT] ChatController', () => {
 
       expect(response.headers['content-type']).toMatch(/application\/json/);
       expect(response.headers['cache-control']).toBe('no-store');
-      expect(response.body).toEqual({ answer: ANSWER });
+      expect(response.body).toEqual({
+        answer: ANSWER,
+        directionsUrl: DIRECTIONS_URL,
+      });
       expect(service.answer).toHaveBeenCalledTimes(1);
       expect(service.answer).toHaveBeenCalledWith(TRIP_ID, QUESTION);
+    });
+
+    it('keeps directionsUrl in the body when there is no link', async () => {
+      service.answer.mockResolvedValue({ answer: ANSWER, directionsUrl: null });
+
+      const response = await post().expect(200);
+
+      expect(response.body).toEqual({ answer: ANSWER, directionsUrl: null });
     });
 
     it('gives the service the trimmed message', async () => {

@@ -58,7 +58,15 @@ export interface TripContext {
   calendar: CalendarDay[];
   appointments: ContextAppointment[];
   nextAppointment: number | null;
+  timeToLeave: ContextMoment | typeof NOT_REGISTERED | typeof NO_NEXT;
 }
+
+const NOT_REGISTERED = 'não registrada';
+const NO_NEXT = 'nenhum outro compromisso';
+
+// The family registers the time it agreed to leave as an appointment: "Sair da
+// pousada", "Saída para o aeroporto".
+const DEPARTURE = /^\s*(sair|sa[ií]da)(?![\p{L}])/iu;
 
 const DETAILS = ['place', 'address', 'bookingCode', 'notes', 'link'] as const;
 
@@ -98,6 +106,15 @@ function nextNumber(sorted: ContextSource[], now: string): number | null {
   return index === -1 ? null : index + 1;
 }
 
+// Told to the AI rather than left to it: it gave the start of a flight as the
+// time to leave for it.
+function timeToLeave(next?: ContextSource): TripContext['timeToLeave'] {
+  if (!next) return NO_NEXT;
+  return DEPARTURE.test(next.title)
+    ? momentOf(next.startDate, next.startTime)
+    : NOT_REGISTERED;
+}
+
 function appointmentOf(
   source: ContextSource,
   index: number,
@@ -123,6 +140,7 @@ export function tripContext(
 ): TripContext {
   const { date, time } = splitLocal(now);
   const sorted = inContextOrder(appointments);
+  const next = nextNumber(sorted, now);
   return {
     trip: {
       name: trip.name,
@@ -135,6 +153,7 @@ export function tripContext(
     today: momentOf(date, time),
     calendar: calendarOf(trip, date),
     appointments: sorted.map(appointmentOf),
-    nextAppointment: nextNumber(sorted, now),
+    nextAppointment: next,
+    timeToLeave: timeToLeave(next === null ? undefined : sorted[next - 1]),
   };
 }

@@ -155,8 +155,9 @@ The names are the SDK's own and the ones Meantime and gift-message use. `AI_BASE
 **Decision**:
 
 1. The code marks the next appointment in the context, with the rule of `nextAppointment` (`src/today/today.ts`). A prototype with the next move written by hand in the input never gave a wrong time to leave in 10 answers.
-2. The model answers JSON (`text.format`, strict): `answer` and `directionsTo`, the number of the appointment the question wants to go to, or `null`.
-3. The code builds a Google Maps link from that appointment's saved address or place. The model never writes a link: it could get the format or the address wrong.
+2. The code also sends the time to leave, or "não registrada" (`timeToLeave`, T028). Rules in the prompt alone were not enough: asked "q horas a gente sai amanhã", the model still gave the time of the flight.
+3. The model answers JSON (`text.format`, strict): `answer` and `directionsTo`, the number of the appointment the question wants to go to, or `null`.
+4. The code builds a Google Maps link from that appointment's saved address or place. The model never writes a link: it could get the format or the address wrong.
 
 **Alternatives considered**:
 

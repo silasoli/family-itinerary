@@ -270,6 +270,40 @@ describe('[UNIT] tripContext', () => {
     });
   });
 
+  describe('time to leave', () => {
+    const leaving = (title: string) =>
+      contextAt('2026-12-21T07:30', [
+        ...exampleAppointments(),
+        chatAppointment(title, '2026-12-21T08:15', '2026-12-21T08:30'),
+      ]).timeToLeave;
+
+    it.each(['Sair da pousada', 'SAÍDA para o passeio', ' saida do hotel'])(
+      'is the start of a next appointment titled "%s"',
+      (title) => {
+        expect(leaving(title)).toStrictEqual(
+          at('2026-12-21', 'segunda-feira', '08:15'),
+        );
+      },
+    );
+
+    it.each(['Café da manhã', 'Passeio com saída do cais', 'Sairé, feira'])(
+      'is not registered when the next appointment is "%s"',
+      (title) => {
+        expect(leaving(title)).toBe('não registrada');
+      },
+    );
+
+    it('is not registered before a flight', () => {
+      expect(contextAt('2026-12-16T15:00').timeToLeave).toBe('não registrada');
+    });
+
+    it('says so when every appointment has started', () => {
+      expect(contextAt('2027-01-03T16:00').timeToLeave).toBe(
+        'nenhum outro compromisso',
+      );
+    });
+  });
+
   describe('never', () => {
     it('holds no id, trip id or timestamp of the rows', () => {
       const trip = exampleTrip();

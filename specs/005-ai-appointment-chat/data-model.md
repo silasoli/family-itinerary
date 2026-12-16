@@ -32,6 +32,8 @@ Any other field is refused by the global pipe (`forbidNonWhitelisted`), with the
 | `appointments`    | `ContextAppointment[]`, sorted by start, then end, then title                        | 5 items                                                                   |
 | `nextAppointment` | the `number` of the first appointment whose start is at or after now, or `null`      | `3` (the dinner)                                                          |
 
+`TripContext` also holds `timeToLeave`: the start of the next appointment (`{ date, weekday, time }`) when its title begins with "Sair" or "Saída", in any case, "nenhum outro compromisso" when there is no next appointment, and "não registrada" in every other case, so the AI never takes the start of a flight for the time to leave.
+
 `ContextAppointment`:
 
 | Field         | Content                                                                                     | Example                                |

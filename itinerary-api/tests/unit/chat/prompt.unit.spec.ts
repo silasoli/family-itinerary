@@ -69,6 +69,7 @@ describe('[UNIT] chatInput', () => {
         'never to give the start of an appointment as the time to leave',
         [
           /start of an appointment is not the time to leave/i,
+          /"timeToLeave"/,
           /A hora de sair não está registrada/,
         ],
       ],

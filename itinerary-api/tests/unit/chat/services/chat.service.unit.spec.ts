@@ -9,7 +9,11 @@ import { Clock } from '../../../../src/common/clock';
 import { TRIP_ERRORS } from '../../../../src/trips/constants/trips.errors';
 import { TripsService } from '../../../../src/trips/services/trips.service';
 import { TRIP_ID } from '../../trips/helpers/trips-test-app';
-import { exampleAppointments, exampleTrip } from '../helpers/chat-fixtures';
+import {
+  chatAppointment,
+  exampleAppointments,
+  exampleTrip,
+} from '../helpers/chat-fixtures';
 
 const QUESTION = 'o que temos amanhã?';
 const ANSWER = 'Amanhã, domingo, 20/12, tem o Jantar no Restaurante Amado.';
@@ -68,6 +72,7 @@ describe('[UNIT] ChatService.answer', () => {
     it("returns the AI's text as the answer", async () => {
       await expect(service.answer(TRIP_ID, QUESTION)).resolves.toEqual({
         answer: ANSWER,
+        directionsUrl: null,
       });
     });
 
@@ -76,6 +81,59 @@ describe('[UNIT] ChatService.answer', () => {
 
       await expect(service.answer(TRIP_ID, QUESTION)).resolves.toEqual({
         answer: NOT_UNDERSTOOD,
+        directionsUrl: null,
+      });
+    });
+  });
+
+  describe('directions', () => {
+    const directionsTo = async (number: number | null) => {
+      aiClient.ask.mockResolvedValue({ answer: ANSWER, directionsTo: number });
+      const { directionsUrl } = await service.answer(TRIP_ID, QUESTION);
+      return directionsUrl;
+    };
+    const destinationOf = (url: string | null) =>
+      new URL(url ?? '').searchParams.get('destination');
+
+    it.each([
+      ['with an address', 2, 'Rua das Flores, 10, Barra, Salvador'],
+      ['with only a place', 4, 'Terminal Náutico, Salvador'],
+    ])('links to the appointment named, %s', async (_case, number, place) => {
+      expect(destinationOf(await directionsTo(number))).toBe(place);
+    });
+
+    it('counts in the order of the context, whatever the order read', async () => {
+      appointments.findByTrip.mockResolvedValue(
+        exampleAppointments().reverse(),
+      );
+
+      expect(destinationOf(await directionsTo(4))).toBe(
+        'Terminal Náutico, Salvador',
+      );
+    });
+
+    it.each([
+      ['it names none', null],
+      ['the appointment has no address and no place', 1],
+      ['the number is 0', 0],
+      ['the number is negative', -1],
+      ['the number is past the end', 6],
+    ])('is null when %s', async (_case, number) => {
+      expect(await directionsTo(number)).toBeNull();
+    });
+
+    it("never uses the AI's text", async () => {
+      appointments.findByTrip.mockResolvedValue([
+        chatAppointment('Praia', '2026-12-22T09:00', '2026-12-22T12:00'),
+      ]);
+      aiClient.ask.mockResolvedValue({
+        answer: 'Praia do Forte, https://example.com',
+        directionsTo: 1,
+      });
+
+      await expect(service.answer(TRIP_ID, QUESTION)).resolves.toEqual({
+        answer: 'Praia do Forte, https://example.com',
+        directionsUrl: null,
       });
     });
   });
