@@ -81,6 +81,12 @@ export const styles = StyleSheet.create({
   send: {
     minHeight: CHAT_TOUCH,
   },
+  // Wraps beside the icon on a narrow phone or with a large font, instead of
+  // running out of the button.
+  directionsLabel: {
+    flexShrink: 1,
+    fontSize: CHAT_TEXT,
+  },
   empty: {
     margin: spacing.s500,
     backgroundColor: colors.surface,
