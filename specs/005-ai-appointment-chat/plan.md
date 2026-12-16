@@ -94,7 +94,9 @@ Development workflow: issue #28, branch `feat/28-ai-appointment-chat`, Spec Kit 
 - **Principle II**, the third parties that see data: the LLM provider may also search the internet for the AI chat, in a call that carries no trip data but the destination, the date and the subject searched; and a free weather service may receive the trip's destination, and nothing else.
 - Version 1.2.0 (MINOR: guidance expanded, no principle removed), Last Amended on the day of the commit. It ships in this feature's PR, as the first.
 
-It does not touch Principle III: from 2026-12-13 only fixes ship to production, and the chat still needs the owner's decision on that.
+### The third amendment
+
+Principle III lets only fixes reach production from 2026-12-13. On 2026-12-16 the owner allowed one exception, the chat that only answers questions (version 1.3.0): it writes nothing, needs no migration, and without it the rest of the app works as before. T021 and T022 move to after the delivery.
 
 Notes for the PR:
 
