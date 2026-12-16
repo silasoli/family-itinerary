@@ -1,6 +1,6 @@
 import type { Appointment } from '../appointments/entities/appointment.entity';
 import { compareSchedule } from '../appointments/itinerary';
-import { nextDay, splitLocal } from '../appointments/local-time';
+import { joinLocal, nextDay, splitLocal } from '../appointments/local-time';
 import { TYPE_LABELS, WEEKDAYS } from '../pdf/constants/labels';
 import { tripState, type TripState } from '../today/today';
 import type { Trip } from '../trips/entities/trip.entity';
@@ -39,6 +39,7 @@ export interface CalendarDay {
 }
 
 export interface ContextAppointment {
+  number: number;
   type: string;
   title: string;
   start: ContextMoment;
@@ -56,6 +57,7 @@ export interface TripContext {
   today: ContextMoment;
   calendar: CalendarDay[];
   appointments: ContextAppointment[];
+  nextAppointment: number | null;
 }
 
 const DETAILS = ['place', 'address', 'bookingCode', 'notes', 'link'] as const;
@@ -83,8 +85,25 @@ function calendarOf(trip: ContextTrip, today: string): CalendarDay[] {
   return days;
 }
 
-function appointmentOf(source: ContextSource): ContextAppointment {
+// The AI names an appointment by its position here, since ids never reach it.
+export const inContextOrder = <T extends ContextSource>(appointments: T[]) =>
+  [...appointments].sort(compareSchedule);
+
+// Today's rule: one starting in the current minute still counts, one under
+// way does not.
+function nextNumber(sorted: ContextSource[], now: string): number | null {
+  const index = sorted.findIndex(
+    ({ startDate, startTime }) => joinLocal(startDate, startTime) >= now,
+  );
+  return index === -1 ? null : index + 1;
+}
+
+function appointmentOf(
+  source: ContextSource,
+  index: number,
+): ContextAppointment {
   const appointment: ContextAppointment = {
+    number: index + 1,
     type: TYPE_LABELS[source.type],
     title: source.title,
     start: momentOf(source.startDate, source.startTime),
@@ -103,6 +122,7 @@ export function tripContext(
   now: string,
 ): TripContext {
   const { date, time } = splitLocal(now);
+  const sorted = inContextOrder(appointments);
   return {
     trip: {
       name: trip.name,
@@ -114,6 +134,7 @@ export function tripContext(
     state: tripState(trip, date),
     today: momentOf(date, time),
     calendar: calendarOf(trip, date),
-    appointments: [...appointments].sort(compareSchedule).map(appointmentOf),
+    appointments: sorted.map(appointmentOf),
+    nextAppointment: nextNumber(sorted, now),
   };
 }

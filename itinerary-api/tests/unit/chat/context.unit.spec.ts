@@ -115,6 +115,7 @@ describe('[UNIT] tripContext', () => {
     it('gives each one its type in Portuguese, times and only the details it has', () => {
       expect(contextAt('2026-12-19T15:00').appointments).toStrictEqual([
         {
+          number: 1,
           type: 'Voo ou transporte',
           title: 'Voo para Salvador',
           start: at('2026-12-17', 'quinta-feira', '08:00'),
@@ -122,6 +123,7 @@ describe('[UNIT] tripContext', () => {
           bookingCode: 'LA3456',
         },
         {
+          number: 2,
           type: 'Hospedagem',
           title: 'Pousada Mar Azul',
           start: at('2026-12-17', 'quinta-feira', '14:00'),
@@ -130,6 +132,7 @@ describe('[UNIT] tripContext', () => {
           bookingCode: 'MA-7781',
         },
         {
+          number: 3,
           type: 'Refeição ou passeio',
           title: 'Jantar no Restaurante Amado',
           start: at('2026-12-20', 'domingo', '20:00'),
@@ -137,6 +140,7 @@ describe('[UNIT] tripContext', () => {
           place: 'Restaurante Amado',
         },
         {
+          number: 4,
           type: 'Refeição ou passeio',
           title: 'Passeio de barco',
           start: at('2026-12-21', 'segunda-feira', '09:00'),
@@ -146,6 +150,7 @@ describe('[UNIT] tripContext', () => {
           notes: 'Levar chapéu',
         },
         {
+          number: 5,
           type: 'Voo ou transporte',
           title: 'Voo de volta',
           start: at('2027-01-03', 'domingo', '15:00'),
@@ -172,6 +177,7 @@ describe('[UNIT] tripContext', () => {
 
       expect(contextAt('2026-12-19T15:00', [tour]).appointments).toStrictEqual([
         {
+          number: 1,
           type: 'Horário livre',
           title: 'Passeio no Pelourinho',
           start: at('2026-12-22', 'terça-feira', '09:00'),
@@ -220,6 +226,47 @@ describe('[UNIT] tripContext', () => {
 
     it('lists none for a trip with no appointments', () => {
       expect(contextAt('2026-12-19T15:00', []).appointments).toEqual([]);
+    });
+  });
+
+  describe('next appointment', () => {
+    it.each<[string, string, number | null]>([
+      ['before the trip', '2026-12-16T15:00', 1],
+      ['in the minute one starts', '2026-12-17T08:00', 1],
+      ['once it is under way', '2026-12-17T08:01', 2],
+      ['during the lodging', '2026-12-19T15:00', 3],
+      ['between two', '2026-12-21T07:30', 4],
+      ['after the last one started', '2027-01-03T16:00', null],
+      ['after the trip', '2027-01-05T09:00', null],
+    ])('is the first that has not started, %s', (_case, now, number) => {
+      expect(contextAt(now).nextAppointment).toBe(number);
+    });
+
+    it('is numbered in the sorted order, whatever the input order', () => {
+      const context = contextAt(
+        '2026-12-21T07:30',
+        exampleAppointments().reverse(),
+      );
+
+      expect(context.appointments.map(({ number }) => number)).toEqual([
+        1, 2, 3, 4, 5,
+      ]);
+      expect(context.nextAppointment).toBe(4);
+    });
+
+    it('is the first of the list when two start together', () => {
+      const sameStart = [
+        chatAppointment('Caminhada', '2026-12-22T07:00', '2026-12-22T09:00'),
+        chatAppointment('Praia', '2026-12-22T07:00', '2026-12-22T08:00'),
+      ];
+      const context = contextAt('2026-12-22T06:00', sameStart);
+
+      expect(context.nextAppointment).toBe(1);
+      expect(context.appointments[0].title).toBe('Praia');
+    });
+
+    it('is null for a trip with no appointments', () => {
+      expect(contextAt('2026-12-19T15:00', []).nextAppointment).toBeNull();
     });
   });
 
