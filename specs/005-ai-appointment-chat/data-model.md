@@ -53,6 +53,21 @@ Never in the context: `id`, `tripId`, `createdAt`, `updatedAt`, any email, other
 
 `tomorrow` is `nextDay(today.date)`; a mark is set only on a calendar day, so before or after the trip no day is marked.
 
+`forecast` (added 2026-12-16, R13): the days `ForecastService.read` gives, or "indisponível" when it gives `null`.
+
+## The forecast, read once per request
+
+`ForecastService.read(trip, today)` (`src/chat/services/forecast.service.ts`, contracts/forecast.md) returns `ForecastDay[]` or `null`, and never throws:
+
+| Field               | Content                                        | Example      |
+| ------------------- | ---------------------------------------------- | ------------ |
+| `date`              | a day of the trip, from today to 15 days ahead | `2026-12-20` |
+| `minCelsius`        | the day's lowest temperature, rounded          | `25`         |
+| `maxCelsius`        | the day's highest temperature, rounded         | `31`         |
+| `rainChancePercent` | the day's highest chance of rain               | `35`         |
+
+`null` when no day of the trip is within reach, the destination is not found, or the service fails.
+
 ## The input sent to the AI
 
 `chatInput(context, question)` (pure, `src/chat/prompt.ts`) returns two messages for the Responses API `input`:
@@ -66,22 +81,34 @@ Never in the context: `id`, `tripId`, `createdAt`, `updatedAt`, any email, other
 
 `AiClient.ask(input)` (contracts/ai-provider.md): one `responses.create`, then:
 
-| Provider result                                                                              | `ask` returns                                |
-| -------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| `status: "completed"`, JSON with a non-blank `answer`                                        | `{ answer, directionsTo }`, `answer` trimmed |
-| `status: "incomplete"`, blank `output_text`, a blank `answer`, or text that is not that JSON | `null`                                       |
-| any failure of research R7                                                                   | throws `CHAT_ERRORS.UNAVAILABLE`             |
+| Provider result                                                                              | `ask` returns                                                         |
+| -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `status: "completed"`, JSON with a non-blank `answer`                                        | `{ answer, directionsTo, usesForecast, searchFor }`, `answer` trimmed |
+| `status: "incomplete"`, blank `output_text`, a blank `answer`, or text that is not that JSON | `null`                                                                |
+| any failure of research R7                                                                   | throws `CHAT_ERRORS.UNAVAILABLE`                                      |
 
 It also reports, for the log line, the model, the tokens and the outcome (research R8).
+
+## The search
+
+Pure functions of `src/chat/search.ts`, used only when `searchFor` is not `null`:
+
+| Function                            | Rule                                                                                                                                                                               |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `allowedSearch(text, appointments)` | `false` when the text is blank, or holds the `bookingCode` of an appointment, both compared without case, accents, spaces or punctuation; `true` otherwise                         |
+| `searchInput(text, trip, now)`      | two messages: the search's instructions, and the destination, the date, weekday and time there and the text inside `<search>`, escaped as in `chatInput`. Nothing else of the trip |
+| `plainAnswer(text, citations)`      | removes each source link by its position, turns any other Markdown link into its name, removes `*`, `_` and `#` used as marks, empty brackets and doubled spaces                   |
+
+`AiClient.search(input)` makes the second call (contracts/ai-provider.md, "The search") and returns `{ text, citations }`, or `null` when the answer is blank or was cut.
 
 ## The answer
 
 `ChatAnswerDto`, HTTP 200, `Cache-Control: no-store`:
 
-| Field           | Type             | Rules                                                                                                                                                            |
-| --------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `answer`        | string           | the AI's text, trimmed, or `TEXTS.NOT_UNDERSTOOD` when `ask` gives `null`                                                                                        |
-| `directionsUrl` | string or `null` | `directionsUrl(trip, appointment)` of the appointment that `directionsTo` names; `null` when it names none, a number not in the list, or when `ask` gives `null` |
+| Field           | Type             | Rules                                                                                                                                                                                                                                               |
+| --------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `answer`        | string           | the first call's text, then a space and `FORECAST_CREDIT` when `usesForecast` is true and there is a forecast; or the searched text, then a space and `SEARCH_WARNING`; or `TEXTS.NOT_UNDERSTOOD` when a call gives `null` or the search is refused |
+| `directionsUrl` | string or `null` | `directionsUrl(trip, appointment)` of the appointment that `directionsTo` names; `null` when it names none, a number not in the list, when `ask` gives `null`, or when it searched                                                                  |
 
 ## The directions link
 
@@ -99,9 +126,11 @@ Example: `https://www.google.com/maps/dir/?api=1&destination=Terminal+N%C3%A1uti
 
 `src/chat/constants/chat.texts.ts`. End-user text, in Brazilian Portuguese (CLAUDE.md).
 
-| Name             | Text                                                                                                 | Spec   |
-| ---------------- | ---------------------------------------------------------------------------------------------------- | ------ |
-| `NOT_UNDERSTOOD` | "Não consegui entender a pergunta. Tente perguntar de outro jeito, por exemplo: o que temos amanhã?" | FR-008 |
+| Name              | Text                                                                                                 | Spec   |
+| ----------------- | ---------------------------------------------------------------------------------------------------- | ------ |
+| `NOT_UNDERSTOOD`  | "Não consegui entender a pergunta. Tente perguntar de outro jeito, por exemplo: o que temos amanhã?" | FR-008 |
+| `FORECAST_CREDIT` | "Previsão: Open-Meteo."                                                                              | FR-023 |
+| `SEARCH_WARNING`  | "Encontrei na internet. Confira antes de ir."                                                        | FR-024 |
 
 The app's own texts (the opening message, "Pensando…", "Sem internet agora…", "Tentar de novo") live in the app (spec, FR-014 to FR-019).
 

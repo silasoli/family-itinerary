@@ -12,6 +12,8 @@ Prebuilt in `CHAT_ERRORS.UNAVAILABLE` (`src/chat/constants/chat.errors.ts`), thr
 
 An answer of the provider that is empty or cut is **not** a refusal: the chat answers 200 with the fixed text "Não consegui entender a pergunta…" (FR-008).
 
+The forecast has no error of its own: without it, the chat answers as usual (FR-023). A refused search is not a refusal either: the chat answers with the fixed text (FR-025).
+
 ## New `VAL-001` messages
 
 | Field     | Problem                                    | Message                                   |
@@ -36,4 +38,4 @@ An answer of the provider that is empty or cut is **not** a refusal: the chat an
 2. `AUTH-003`: `AuthJwtGuard`.
 3. `VAL-001`: the global `ValidationPipe`.
 4. `TRIP-001`: `TripsService.findOne`, before the AI is called.
-5. `CHAT-001`: the key, then the call to the AI.
+5. `CHAT-001`: the key, then the call to the AI, then the search.

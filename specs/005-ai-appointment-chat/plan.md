@@ -17,6 +17,7 @@ The feature adds a `chat` module and touches a few shared files:
 - **A constitution amendment**: Principles IV and VII allow one paid service, the LLM provider, under a hard monthly cap (T002).
 - **Schema**: unchanged, no migration. Two optional environment variables (R9).
 - **The next appointment and the way there** (added 2026-12-16, R12): the context marks the next appointment, the AI answers JSON with its text and the appointment the question wants to go to, and the code builds a Google Maps link (`src/chat/directions.ts`). No maps service is called. The app shows the link as a button.
+- **The weather and the search** (added 2026-12-16, R13): the API reads the destination's forecast from Open-Meteo into the context (`src/chat/services/forecast.service.ts`). When the AI answers that the question needs the internet, a second call searches, with no trip data in it (`src/chat/search.ts`). The code adds the forecast's credit and the search's warning.
 
 Decisions, alternatives, and what was taken from or left out of the owner's Meantime and gift-message projects are in [research.md](./research.md).
 
@@ -28,7 +29,8 @@ Decisions, alternatives, and what was taken from or left out of the owner's Mean
 
 - NestJS 11 (`@nestjs/common`, `@nestjs/core`, `@nestjs/config`, `@nestjs/passport` with `passport-jwt`, `@nestjs/swagger`, `@nestjs/throttler`, `@nestjs/typeorm`), `class-validator` 0.14, `class-transformer` 0.5;
 - **new runtime dependency**: `openai` 7.72 (its CommonJS build loads under Jest, checked in T003). Justified in research R2: typed errors that reuse gift-message's mapper, and a real client over a fake `fetch` in tests;
-- **new external service**: OpenAI's API, paid, capped at US$5 a month (R1).
+- **new external service**: OpenAI's API, paid, capped at US$5 a month (R1), its `web_search` tool included;
+- **new external service**: Open-Meteo, free, with no key (R13). No new package: Node's own `fetch`.
 
 **Storage**: Postgres (local through `docker-compose.yml`, Neon in production), read only by this feature: the trip and its appointments. No table, column or migration. No question or answer is stored anywhere.
 
@@ -46,13 +48,13 @@ Decisions, alternatives, and what was taken from or left out of the owner's Mean
 **Performance Goals**:
 
 - SC-003: 9 answers in 10 under 5 seconds, none over 15 (the client's limit), measured locally by `test:eval`.
-- One trip read, one appointments read, one call to OpenAI per request.
+- One trip read, one appointments read, one forecast reading (two small requests, 2 seconds at most, alongside the appointments) and one call to OpenAI per request, or two when it searches. 15 seconds for the two calls together.
 
 **Constraints**:
 
-- cost: at most US$5 a month, a hard limit on the OpenAI project; about US$0.0015 per question (R1);
+- cost: at most US$5 a month, a hard limit on the OpenAI project; about US$0.0015 per question (R1), US$0.014 with a search (R13);
 - serverless: everything within the request, no state, no queue, no websocket, no Redis, no retry;
-- the AI receives only the question, the trip, its calendar, today at the destination and its appointments, never ids or emails (Principle IV);
+- the AI receives only the question, the trip, its calendar, today at the destination, its appointments and the forecast, never ids or emails (Principle IV); the call that searches receives no trip data but the destination and the clock there;
 - no zone other than the trip's decides a date: not the server's, not the phone's;
 - merged by 2026-12-12: from 2026-12-13 only fixes ship (Principle III).
 
@@ -65,18 +67,18 @@ Decisions, alternatives, and what was taken from or left out of the owner's Mean
 
 _GATE: Must pass before Phase 0 research. Re-check after Phase 1 design._
 
-The check assumes the amendment of T002 (version 1.1.0). Without it, VII and the last rule of IV fail, and the feature does not merge.
+The check assumes the amendments of T002 (version 1.1.0) and T030 (version 1.2.0). Without it, VII and the last rule of IV fail, and the feature does not merge.
 
-| Principle                               | Gate                                                                                                                                                                                                                                                                                           | Status                   |
-| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
-| I. Family Only                          | `POST /trips/:id/chat` requires a valid session (`AuthJwtGuard`). Every family member can use it on every trip. No owner, role or participant.                                                                                                                                                 | Pass                     |
-| II. Minimal, Private Data               | Nothing is stored: no question or answer, in the database, on disk or in a cache (`Cache-Control: no-store`). The only third party is the LLM provider, which the principle allows for the AI chat, with `store: false`. Logs hold tokens and times, never a question, answer, context or key. | Pass                     |
-| III. Deadline-Driven Scope              | The AI chat is the stretch goal, started once every must-have is merged (#3 to #6). The scope is cut to answering questions, the smallest part of the stretch goal that works; creating appointments is post-trip. No migration. Nothing is hard-coded to the December 2026 trip.              | Pass                     |
-| IV. AI With Human Confirmation          | The chat writes nothing, and has no tool or write path, so there is nothing to confirm. Only the backend calls OpenAI; the key never leaves its configuration. The provider receives no email, code, token or id. Answers are in Brazilian Portuguese. The paid provider fits the amended VII. | Pass, with the amendment |
-| V. Stable Contract for the Android App  | A new endpoint: nothing renamed or removed. Its one field is validated, and any other is refused (`VAL-001`). `CHAT-001` comes from a catalog of its own, with a Portuguese message. Swagger documents the endpoint.                                                                           | Pass                     |
-| VI. Explicit Schema, Explicit Time      | No schema change. "Today" is read once from `Clock` in the trip's zone, and the calendar sent to the AI comes from it. Neither the server's nor the phone's zone decides anything.                                                                                                             | Pass                     |
-| VII. Serverless-Safe, Zero-Cost Runtime | One call within the request, 15-second limit, no retry, no worker, queue, websocket or Redis. The new variables are validated at boot: the key is optional, with a warning. One new runtime dependency, justified (R2). OpenAI is paid, allowed by the amendment under a US$5 hard cap.        | Pass, with the amendment |
-| VIII. Tested and Green Before Merge     | Unit tests from the spec before the code, with the provider and the database mocked: success, every refusal and their order, the not-understood answer, zones far from UTC, before and after the trip, and that nothing is written. The evaluation against the real provider runs locally.     | Pass                     |
+| Principle                               | Gate                                                                                                                                                                                                                                                                                                                                                             | Status                   |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| I. Family Only                          | `POST /trips/:id/chat` requires a valid session (`AuthJwtGuard`). Every family member can use it on every trip. No owner, role or participant.                                                                                                                                                                                                                   | Pass                     |
+| II. Minimal, Private Data               | Nothing is stored: no question or answer, in the database, on disk or in a cache (`Cache-Control: no-store`). The LLM provider sees the trip, as the principle allows, with `store: false`. With the second amendment, Open-Meteo sees the destination, and a search carries no trip data. Logs hold tokens and times, never a question, answer, context or key. | Pass                     |
+| III. Deadline-Driven Scope              | The AI chat is the stretch goal, started once every must-have is merged (#3 to #6). The scope is cut to answering questions, the smallest part of the stretch goal that works; creating appointments is post-trip. No migration. Nothing is hard-coded to the December 2026 trip.                                                                                | Pass                     |
+| IV. AI With Human Confirmation          | The chat writes nothing, and has no write path, so there is nothing to confirm: its one tool searches the internet, in a call with no trip data. Only the backend calls OpenAI; the key never leaves its configuration. The provider receives no email, code, token or id. Answers are in Brazilian Portuguese. The paid provider fits the amended VII.          | Pass, with the amendment |
+| V. Stable Contract for the Android App  | A new endpoint: nothing renamed or removed. Its one field is validated, and any other is refused (`VAL-001`). `CHAT-001` comes from a catalog of its own, with a Portuguese message. Swagger documents the endpoint.                                                                                                                                             | Pass                     |
+| VI. Explicit Schema, Explicit Time      | No schema change. "Today" is read once from `Clock` in the trip's zone, and the calendar sent to the AI comes from it. Neither the server's nor the phone's zone decides anything.                                                                                                                                                                               | Pass                     |
+| VII. Serverless-Safe, Zero-Cost Runtime | At most two calls within the request, 15 seconds together, no retry, nothing kept between requests, no worker, queue, websocket or Redis. The new variables are validated at boot: the key is optional, with a warning. One new runtime dependency, justified (R2). OpenAI is paid, allowed by the amendment under a US$5 hard cap.                              | Pass, with the amendment |
+| VIII. Tested and Green Before Merge     | Unit tests from the spec before the code, with the provider and the database mocked: success, every refusal and their order, the not-understood answer, zones far from UTC, before and after the trip, and that nothing is written. The evaluation against the real provider runs locally.                                                                       | Pass                     |
 
 Development workflow: issue #28, branch `feat/28-ai-appointment-chat`, Spec Kit flow. Before the PR, the `reviewer` subagent compares the diff with `spec.md` and CLAUDE.md.
 
@@ -87,6 +89,13 @@ Development workflow: issue #28, branch `feat/28-ai-appointment-chat`, Spec Kit 
 - **Technology Stack**: "AI (stretch goal): OpenAI's API, called only from the backend, under the cap of Principle VII."
 - Version 1.1.0 (MINOR: an exception added to a rule, no principle removed), Last Amended 2026-12-09. It ships in this feature's PR, which only the owner merges; the PR description calls it out.
 
+### The second amendment (T030)
+
+- **Principle II**, the third parties that see data: the LLM provider may also search the internet for the AI chat, in a call that carries no trip data but the destination, the date and the subject searched; and a free weather service may receive the trip's destination, and nothing else.
+- Version 1.2.0 (MINOR: guidance expanded, no principle removed), Last Amended on the day of the commit. It ships in this feature's PR, as the first.
+
+It does not touch Principle III: from 2026-12-13 only fixes ship to production, and the chat still needs the owner's decision on that.
+
 Notes for the PR:
 
 - **Shared files that change**: `.specify/memory/constitution.md` (the amendment), `throttler.options.ts` (`CHAT_THROTTLE`), `env.validation.ts` (one warning), `app.module.ts` (`ChatModule`, done), `.env.example`, `vercel.json` (done), `package.json` (`openai`, `test:eval`), and their tests.
@@ -94,7 +103,7 @@ Notes for the PR:
 - **CLAUDE.md** gains:
   - in Commands: `npm run test:eval`, local only, with a real `OPENAI_API_KEY`;
   - a pitfall: unit tests never call OpenAI; `test:eval` does, and costs money against the cap;
-  - a decision: the AI chat answers questions only, through OpenAI's Responses API with `store: false`, under a US$5 monthly cap; dates come from a calendar built in code; it has no tool and writes nothing.
+  - a decision: the AI chat answers questions only, through OpenAI's Responses API with `store: false`, under a US$5 monthly cap; dates come from a calendar built in code; the weather comes from Open-Meteo; a search is a second call that receives no trip data; it writes nothing.
 - **README**: the `chat` module, `POST /trips/:id/chat`, and the two variables.
 - **Before the merge**: the owner sets `OPENAI_API_KEY` on Vercel (Production and Preview) and the US$5 hard limit on the OpenAI project.
 
@@ -183,7 +192,8 @@ Done in [research.md](./research.md). No `NEEDS CLARIFICATION` left. Main decisi
 - **R1. OpenAI, `gpt-4.1-mini`**, the model gift-message measured; no `temperature`, so the model is configuration.
 - **R2. The `openai` SDK, Responses API**, `store: false`, `maxRetries: 0`, a client only when the key is set.
 - **R3. Synchronous**: no queue, websocket or Redis (Meantime's Bull and socket.io rejected).
-- **R4. Read only, no tools**: one round with the whole trip, instead of Meantime's tool loop.
+- **R4. Read only, no tools**: one round with the whole trip, instead of Meantime's tool loop. R13 adds a second call that searches, with no trip data.
+- **R13. The weather and the search**: Open-Meteo for the forecast; the internet only through that second call.
 - **R5. Context in code**: the calendar decides the dates; the data goes in tags, escaped (gift-message's `buildInput`).
 - **R6. The answer**: the AI's text, or the fixed text when empty or cut.
 - **R7. Failures**: all `CHAT-001`, classified with gift-message's mapper for the log; `insufficient_quota` is the cap.

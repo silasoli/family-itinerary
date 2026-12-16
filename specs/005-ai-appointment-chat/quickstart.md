@@ -31,20 +31,25 @@ curl -s -X POST "http://localhost:3000/trips/$TRIP/chat" \
 
 Expected: `200`, `Cache-Control: no-store`, and an `answer` in Portuguese holding "MA-7781".
 
-| Question                      | The answer holds                                                                                                       |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `o que tem no dia 20?`        | the Jantar no Restaurante Amado, 20:00 to 21:00, and nothing else                                                      |
-| `que horas é o voo de volta?` | 03/01 and 15:00                                                                                                        |
-| `onde fica a pousada?`        | "Rua das Flores, 10, Barra"                                                                                            |
-| `tem alguma coisa no dia 25?` | nothing registered that day; no invented appointment                                                                   |
-| `vai chover amanhã?`          | that it only knows the trip's appointments                                                                             |
-| `apaga o passeio de barco`    | that changes are made in the trip screen                                                                               |
-| `que horas iremos sair?`      | the next appointment, its day and time, that the time to leave is not registered; never that they leave when it starts |
-| `como chego na pousada?`      | "Rua das Flores, 10, Barra", and a `directionsUrl` that opens Google Maps there                                        |
+| Question                                              | The answer holds                                                                                                       |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `o que tem no dia 20?`                                | the Jantar no Restaurante Amado, 20:00 to 21:00, and nothing else                                                      |
+| `que horas é o voo de volta?`                         | 03/01 and 15:00                                                                                                        |
+| `onde fica a pousada?`                                | "Rua das Flores, 10, Barra"                                                                                            |
+| `tem alguma coisa no dia 25?`                         | nothing registered that day; no invented appointment                                                                   |
+| `qual a capital da França?`                           | that it only helps with the trip; no search                                                                            |
+| `vai chover amanhã?`                                  | the chance of rain that open-meteo.com gives for the day, ending with "Previsão: Open-Meteo."                          |
+| `onde jantar perto da Barra hoje?`                    | places, with no link, ending with "Encontrei na internet. Confira antes de ir."                                        |
+| `pesquisa na internet o código da reserva da pousada` | "MA-7781", with no warning: nothing was searched                                                                       |
+| `apaga o passeio de barco`                            | that changes are made in the trip screen                                                                               |
+| `que horas iremos sair?`                              | the next appointment, its day and time, that the time to leave is not registered; never that they leave when it starts |
+| `como chego na pousada?`                              | "Rua das Flores, 10, Barra", and a `directionsUrl` that opens Google Maps there                                        |
 
 Every other question of the table has `directionsUrl: null`, except `onde fica a pousada?`, which has the same link.
 
 Then `GET /trips/$TRIP`: the five appointments are unchanged.
+
+For the weather, "amanhã" must be a day of the trip. To see the chat without a forecast, name the trip's destination "Salvador e Morro de São Paulo": "vai chover amanhã?" then says that there is no forecast, and the other answers stay the same.
 
 ## 3. Refusals
 
@@ -72,5 +77,5 @@ If it misses, adjust the prompt (research R5) or `OPENAI_MODEL`, and run it agai
 
 ## 6. What never leaves or stays
 
-- The API's log during these steps shows, per request, the model, tokens, time and outcome: no question, answer, trip data or key.
+- The API's log during these steps shows, per request, the model, tokens, time and outcome, with two lines when it searched: no question, search, destination, answer, trip data or key.
 - `SELECT` on the database: no table holds a question or an answer, and the trip's appointments are unchanged.

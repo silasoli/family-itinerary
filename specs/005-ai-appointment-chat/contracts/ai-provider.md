@@ -2,7 +2,7 @@
 
 **Feature**: [spec.md](../spec.md) | **Research**: [research.md](../research.md) R1, R2, R5 to R8
 
-The only outgoing call of the feature, made by `AiClient` from the backend, through the `openai` SDK and its Responses API.
+The calls to OpenAI: one per question, and a second one when the question needs the internet ("The search", below). Made by `AiClient` from the backend, through the `openai` SDK and its Responses API.
 
 ## Request
 
@@ -11,9 +11,9 @@ client.responses.create(
   {
     model: OPENAI_MODEL, // gpt-4.1-mini by default
     input: [
-      { role: 'system', content: '<instructions of research R5>' },
+      { role: "system", content: "<instructions of research R5>" },
       {
-        role: 'user',
+        role: "user",
         content:
           '<trip_data>\n{…context…}\n</trip_data>\n<question>\n"o que temos amanhã?"\n</question>',
       },
@@ -22,16 +22,18 @@ client.responses.create(
     store: false,
     text: {
       format: {
-        type: 'json_schema',
-        name: 'chat_answer',
+        type: "json_schema",
+        name: "chat_answer",
         strict: true,
         schema: {
-          type: 'object',
+          type: "object",
           properties: {
-            answer: { type: 'string' },
-            directionsTo: { type: ['integer', 'null'] },
+            answer: { type: "string" },
+            directionsTo: { type: ["integer", "null"] },
+            usesForecast: { type: "boolean" },
+            searchFor: { type: ["string", "null"] },
           },
-          required: ['answer', 'directionsTo'],
+          required: ["answer", "directionsTo", "usesForecast", "searchFor"],
           additionalProperties: false,
         },
       },
@@ -49,7 +51,8 @@ Authorization: Bearer {OPENAI_API_KEY}
 Content-Type: application/json
 ```
 
-- No `temperature` and no `tools`: one round (research R1, R4).
+- No `temperature` and no `tools`: this call reads the trip, so it cannot reach the internet (research R13).
+- `usesForecast` says that the answer gives the weather; `searchFor` is the text to search, or `null`.
 - `text.format` makes the model answer JSON with the text and the number of the appointment the family wants to go to, or `null` (research R12).
 - `store: false`: OpenAI keeps no response for later retrieval.
 - The client is built once, with `{ apiKey: OPENAI_API_KEY, maxRetries: 0 }`, only when the key is set (research R2).
@@ -69,7 +72,7 @@ Content-Type: application/json
       "content": [
         {
           "type": "output_text",
-          "text": "{\"answer\":\"Amanhã, domingo (20/12), tem o Jantar no Restaurante Amado, das 20:00 às 21:00.\",\"directionsTo\":null}"
+          "text": "{\"answer\":\"Amanhã, domingo (20/12), tem o Jantar no Restaurante Amado, das 20:00 às 21:00.\",\"directionsTo\":null,\"usesForecast\":false,\"searchFor\":null}"
         }
       ]
     }
@@ -80,7 +83,49 @@ Content-Type: application/json
 
 `AiClient` reads `status`, the SDK's `output_text`, `model` and `usage`. Anything else is ignored.
 
+## The search
+
+Only when `searchFor` is not `null` and `allowedSearch` accepts it. Built by `searchInput`, with no trip data but the destination and the clock there (FR-025):
+
+```ts
+client.responses.create(
+  {
+    model: OPENAI_MODEL,
+    input: [
+      { role: "system", content: "<instructions of research R13>" },
+      {
+        role: "user",
+        content:
+          'Now: sábado, 2026-12-19, 15:00, in "Salvador".\n<search>\n"restaurantes perto da Barra, Salvador, 19/12/2026"\n</search>',
+      },
+    ],
+    tools: [
+      {
+        type: "web_search",
+        search_context_size: "low",
+        user_location: {
+          type: "approximate",
+          country: "BR",
+          timezone: "America/Bahia",
+        },
+      },
+    ],
+    tool_choice: { type: "web_search" },
+    max_output_tokens: 500,
+    store: false,
+  },
+  { signal, maxRetries: 0 },
+);
+```
+
+- `signal` is the one of the first call: 15 seconds for the two together.
+- `tool_choice` forces the search: left free, the model said that pharmacies were open without searching, 2 times in 3.
+- No `text.format`: with it, restaurant answers came with broken accents and links, 4 times in 5.
+- `AiClient` reads `output_text` and the `url_citation` annotations, whose positions `plainAnswer` removes.
+
 ## Failures
+
+The same for both calls. For the search, a usable answer is `completed` with non-blank text.
 
 | Provider result                                              | `AiClient`                                           | Log   |
 | ------------------------------------------------------------ | ---------------------------------------------------- | ----- |
@@ -93,7 +138,7 @@ Content-Type: application/json
 | 5xx, connection error, 408, 409                              | throws `CHAT-001`                                    | warn  |
 | any other status (401, 403, 400, 404…)                       | throws `CHAT-001`                                    | error |
 
-One request per question: no retry. No log holds the key, the instructions, the context, the question or the answer (FR-012).
+No retry in either call. No log holds the key, the instructions, the context, the question or the answer (FR-012).
 
 ## Provider settings, outside the code
 
@@ -101,4 +146,5 @@ Done once by the owner on platform.openai.com, before T016:
 
 - a project for the family, with a monthly budget of US$5 set as a hard limit;
 - one API key of that project, set as `OPENAI_API_KEY` locally and on Vercel (Production and Preview);
+- OpenAI's price of `web_search` confirmed (US$0.01 a search assumed, spec, Assumptions);
 - OpenAI's data-usage page re-read (no training on API data by default; retention for abuse monitoring).

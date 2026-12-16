@@ -57,6 +57,8 @@ The client is built once, in a Nest factory provider (`OPENAI_CLIENT`), only whe
 
 ## R4. Read only: no tools
 
+_Since 2026-12-16 a second call, with no trip data, may use `web_search` (R13). What follows still holds for the call that reads the trip._
+
 **Decision**: the request carries no `tools`. The AI answers in text from the data it is given, in one round. `ChatService` depends on `TripsService`, `AppointmentsService` (reads only), `AiClient` and `Clock`, and never on a `DataSource` or a repository.
 
 **Rationale**: the spec's scope is questions only, and Principle IV forbids writes without confirmation. Sending every appointment of the trip (a few dozen at most) costs one round; Meantime's tool loop (`list_projects`, then `add_hour`, up to 5 rounds) costs several, each with the whole history.
@@ -167,3 +169,39 @@ The names are the SDK's own and the ones Meantime and gift-message use. `AI_BASE
 - **OpenStreetMap's public servers** (Nominatim and OSRM): no key. In a local test they found 5 places in 6, with no traffic and no guarantee of being up. Their policies also ask that no personal data be sent.
 - **OpenAI's `web_search`**: stable answers in 8 tries of 8, about US$0.013 each, nine times the price of a question, with no live traffic.
 - **Asking "onde você está?"**: needs a conversation, which comes after the trip. With no `origin` in the link, Google Maps starts from the phone's location.
+
+## R13. The weather and the search (2026-12-16)
+
+**Problem**: the owner asked about the weather on their phone, and the chat only said that the trip has no such data. They want the AI to look on the internet.
+
+**Measured** with the real key, a test trip to Salvador and a made-up booking code:
+
+| Design                                                                      | Questions | Result                                                                                                                                                                                                                                                   |
+| --------------------------------------------------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A. One call, with the trip and `web_search`                                 | 26        | 2 to 5 s. Rain on Saturday: 0%, "0% a 58%", 0%, against the 57% of Open-Meteo. Pharmacies said to be open with no search, 2 in 3. Restaurants with broken accents ("YemanjÃ¡") and links, 4 in 5; firmer instructions did not help. No code in a search. |
+| B. The forecast in the context; a second call, with no trip data, to search | 33        | No search: about 1 s. With one: 2.6 to 4.9 s, always searched, no broken accent. Rain on Saturday: 57%, 3 in 3. Asked to search for a booking code, it answered from the trip, 3 in 3. No code in a search.                                              |
+
+**Decision**: B.
+
+1. The weather comes from Open-Meteo, read by the code into the context, as the next appointment is (R12). The AI only writes it.
+2. The first call reads the trip and cannot reach the internet. It may ask for a search, in `searchFor`.
+3. The second call searches and does not know the trip. So what a page says cannot make the AI reveal a booking code, and the prompt is not what protects it.
+4. The code refuses a `searchFor` with a booking code, removes links, and adds the warning and the credit.
+
+**Known limits**:
+
+- Opening hours stay unreliable: 21:30, 22:00 and 23:00 for the same lift, some from the same page. The warning lowers the risk, and does not remove it.
+- Searched answers run longer than the three sentences asked for, with ratings and addresses.
+- "posso levar comida no passeio de barco?" is searched in some tries and not in others.
+- The second call does not see the appointments: "onde jantar depois do passeio?" depends on the first call writing the place and the day into the search.
+- Open-Meteo counts calls per IP address, and Vercel's are shared: it may refuse some. The spec treats that as no forecast.
+
+**Cost**: some 8,700 input tokens and US$0.01 per search: about US$0.014 a question, the first call included.
+
+**Alternatives considered**:
+
+- **A, with more rules in the prompt**: tried, see above. The trip and the open internet in the same call also leave the booking codes one mistake away from a search.
+- **The weather from the search**: wrong on the one day that could be checked.
+- **Reading the forecast only when asked**: needs to know it before the first call, by keywords, or one more call. Reading it every time costs at most 2 seconds, alongside the appointments.
+- **Keeping the forecast between requests**: Principle VII forbids depending on memory.
+- **The source's link in the answer**: long addresses in a plain text chat, for parents. May come later as a field, as `directionsUrl` did.

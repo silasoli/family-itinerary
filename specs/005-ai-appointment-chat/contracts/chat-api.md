@@ -2,7 +2,7 @@
 
 **Feature**: [spec.md](../spec.md) | **Data model**: [data-model.md](../data-model.md)
 
-Answers one question of the family about a trip, from its appointments. Reads only: writes nothing (FR-005).
+Answers one question of the family about a trip, from its appointments, the weather forecast and, when needed, a search on the internet. Reads only: writes nothing (FR-005).
 
 ## Request
 
@@ -48,6 +48,28 @@ Now 2026-12-21T07:30, the question "que horas iremos sair?".
 
 `directionsUrl` is always present, `null` when the question is not about going somewhere or the appointment has no address and no place (FR-020).
 
+### 200: the weather
+
+Now 2026-12-19T15:00, the question "vai chover amanhã?" (FR-023).
+
+```json
+{
+  "answer": "Amanhã, domingo (20/12), a chance de chuva é de 35%, com temperaturas entre 25 °C e 31 °C. Previsão: Open-Meteo.",
+  "directionsUrl": null
+}
+```
+
+### 200: found on the internet
+
+The question "onde jantar perto da Barra hoje?" (FR-024). The places are an example.
+
+```json
+{
+  "answer": "Perto da Barra há o Barravento, de frutos do mar, e o Kitanda Gastrobar, de comida regional. Encontrei na internet. Confira antes de ir.",
+  "directionsUrl": null
+}
+```
+
 ### 200: not understood
 
 ```json
@@ -57,26 +79,26 @@ Now 2026-12-21T07:30, the question "que horas iremos sair?".
 }
 ```
 
-When the AI's answer is empty or was cut (FR-008).
+When the AI's answer is empty or was cut, or its search was refused (FR-008, FR-025).
 
 ### Refusals
 
 The usual error body, `{ "id": "...", "message": "..." }`, in this order (FR-013):
 
-| Status | Id         | When                                                                                                       |
-| ------ | ---------- | ---------------------------------------------------------------------------------------------------------- |
-| 429    | `REQ-001`  | more than 10 chat requests in a minute from the same IP address                                            |
-| 401    | `AUTH-003` | no token, or a malformed, expired or invalid one                                                           |
-| 400    | `VAL-001`  | `message` missing, empty, whitespace only, too long, not a text; another field                             |
-| 404    | `TRIP-001` | no trip with this id, a malformed id included                                                              |
-| 503    | `CHAT-001` | the AI is not configured, unreachable, over its rate or spending limit, failing, or slower than 15 seconds |
+| Status | Id         | When                                                                                                                            |
+| ------ | ---------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| 429    | `REQ-001`  | more than 10 chat requests in a minute from the same IP address                                                                 |
+| 401    | `AUTH-003` | no token, or a malformed, expired or invalid one                                                                                |
+| 400    | `VAL-001`  | `message` missing, empty, whitespace only, too long, not a text; another field                                                  |
+| 404    | `TRIP-001` | no trip with this id, a malformed id included                                                                                   |
+| 503    | `CHAT-001` | the AI is not configured, unreachable, over its rate or spending limit, failing, or slower than 15 seconds, the search included |
 
 See [errors.md](./errors.md) for the messages.
 
 ## Swagger
 
-Tag `Trips`, bearer auth, the request and answer DTOs with examples, and one response per status above. The description says that the chat only reads, and that nothing is saved.
+Tag `Trips`, bearer auth, the request and answer DTOs with examples, and one response per status above. The description says that the chat only reads, that nothing is saved, and that it may search the internet.
 
 ## Compatibility
 
-A new endpoint: nothing existing changes (Principle V). An app that does not know `directionsUrl` ignores it, and `answer` makes sense without it. A conversation (post-trip) would add an optional field to the body; the answer would keep `answer`. Creating appointments by message (post-trip) would add optional fields to the answer.
+A new endpoint: nothing existing changes (Principle V). An app that does not know `directionsUrl` ignores it, and `answer` makes sense without it. The forecast's credit and the search's warning are part of `answer`, so the installed app shows them with no change. A conversation (post-trip) would add an optional field to the body; the answer would keep `answer`. Creating appointments by message (post-trip) would add optional fields to the answer.
