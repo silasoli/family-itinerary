@@ -158,10 +158,20 @@ export function plainAnswer(text: string): string {
 const CLOCK_TIME =
   /(?<![\d:,.])([01]?\d|2[0-3])(?:[:h]([0-5]\d)|h|\s?horas?)(?!\d)(?!\s*(?:de (?:viagem|duração|trajeto|percurso)|min))/gi;
 
-export function timesIn(text: string): Set<string> {
-  return new Set(
-    [...text.matchAll(CLOCK_TIME)].map(
-      ([, hours, minutes = '00']) => `${hours.padStart(2, '0')}:${minutes}`,
-    ),
-  );
+export interface ClockTime {
+  time: string;
+  start: number;
+  end: number;
 }
+
+export const clockTimes = (text: string): ClockTime[] =>
+  [...text.matchAll(CLOCK_TIME)].map(
+    ({ 0: whole, 1: hours, 2: minutes, index }) => ({
+      time: `${hours.padStart(2, '0')}:${minutes ?? '00'}`,
+      start: index,
+      end: index + whole.length,
+    }),
+  );
+
+export const timesIn = (text: string): Set<string> =>
+  new Set(clockTimes(text).map(({ time }) => time));

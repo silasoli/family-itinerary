@@ -547,9 +547,8 @@ describe('AiClient.search', () => {
 });
 
 describe('AiClient.choose', () => {
-  const PICKED = 'O ônibus das 12:30, da Citral, chega às 14:45.';
-  const choice = (answer: unknown = PICKED, chosenTime: unknown = '12:30') =>
-    completed(JSON.stringify({ answer, chosenTime }));
+  const choice = (leavingFrom: unknown = 3, goingTo: unknown = 4) =>
+    completed(JSON.stringify({ leavingFrom, goingTo }));
   const choose = (openai: OpenAI | null, signal?: AbortSignal) =>
     clientOver(openai).choose(INPUT, signal);
   let log: jest.SpyInstance;
@@ -582,10 +581,10 @@ describe('AiClient.choose', () => {
           schema: {
             type: 'object',
             properties: {
-              answer: { type: 'string' },
-              chosenTime: { type: ['string', 'null'] },
+              leavingFrom: { type: ['integer', 'null'] },
+              goingTo: { type: ['integer', 'null'] },
             },
-            required: ['answer', 'chosenTime'],
+            required: ['leavingFrom', 'goingTo'],
             additionalProperties: false,
           },
         },
@@ -594,25 +593,28 @@ describe('AiClient.choose', () => {
     expect(body).not.toHaveProperty('tools');
   });
 
-  it.each(['12:30', null])(
-    'returns the answer, trimmed, and the time picked (%s)',
-    async (chosenTime) => {
-      const fake = answering(choice(` ${PICKED} `, chosenTime));
-
-      await expect(choose(fake.client)).resolves.toEqual({
-        answer: PICKED,
-        chosenTime,
-      });
+  it.each<[number | null, number | null]>([
+    [3, 4],
+    [null, 4],
+    [3, null],
+    [null, null],
+  ])(
+    'returns the appointments around the departure (%s, %s)',
+    async (leavingFrom, goingTo) => {
+      await expect(
+        choose(answering(choice(leavingFrom, goingTo)).client),
+      ).resolves.toEqual({ leavingFrom, goingTo });
     },
   );
 
   it.each([
     ['incomplete', incomplete()],
     ['blank', blank()],
-    ['JSON with a blank answer', choice('  ')],
-    ['JSON with a chosenTime that is no time', choice(PICKED, 'meio-dia')],
-    ['JSON with a chosenTime that is no text', choice(PICKED, 1230)],
-    ['not JSON', completed(PICKED)],
+    ['JSON with a leavingFrom that is no number', choice('3')],
+    ['JSON with a fractional goingTo', choice(3, 1.5)],
+    ['JSON without goingTo', completed('{"leavingFrom":3}')],
+    ['JSON null', completed('null')],
+    ['not JSON', completed('o das 11:00')],
   ])('returns null when the answer is %s', async (_name, body) => {
     await expect(choose(answering(body).client)).resolves.toBeNull();
   });
@@ -634,14 +636,12 @@ describe('AiClient.choose', () => {
   });
 
   it('logs one line that says it is the choice, with no text', async () => {
-    const fake = answering(choice());
-
-    await choose(fake.client);
+    await choose(answering(choice()).client);
 
     expect(log).toHaveBeenCalledTimes(1);
     const line = JSON.stringify(log.mock.calls);
     expect(line).toContain('choose');
-    for (const secret of ['sk-test', SYSTEM_TEXT, 'Férias', PICKED, '12:30'])
+    for (const secret of ['sk-test', SYSTEM_TEXT, 'Férias'])
       expect(line).not.toContain(secret);
   });
 });

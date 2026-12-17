@@ -47,18 +47,18 @@ const CHOICE_FORMAT = {
   schema: {
     type: 'object',
     properties: {
-      answer: { type: 'string' },
-      chosenTime: { type: ['string', 'null'] },
+      leavingFrom: { type: ['integer', 'null'] },
+      goingTo: { type: ['integer', 'null'] },
     },
-    required: ['answer', 'chosenTime'],
+    required: ['leavingFrom', 'goingTo'],
     additionalProperties: false,
   },
 };
 
+// The numbers, in the context, of the appointments around the departure.
 export interface AiChoice {
-  answer: string;
-  // When the departure picked leaves, HH:MM, or null when none fits.
-  chosenTime: string | null;
+  leavingFrom: number | null;
+  goingTo: number | null;
 }
 
 export interface AiAnswer {
@@ -268,15 +268,13 @@ function parsedChoice(text: string | undefined): AiChoice | null {
   } catch {
     return null;
   }
-  const answer = typeof value?.answer === 'string' ? value.answer.trim() : '';
-  const chosenTime = value?.chosenTime ?? null;
-  if (!answer) return null;
-  if (
-    chosenTime !== null &&
-    (typeof chosenTime !== 'string' || !/^\d{2}:\d{2}$/.test(chosenTime))
-  )
+  const number = (field: unknown) => field === null || Number.isInteger(field);
+  if (!value || !number(value.leavingFrom) || !number(value.goingTo))
     return null;
-  return { answer, chosenTime };
+  return {
+    leavingFrom: value.leavingFrom as number | null,
+    goingTo: value.goingTo as number | null,
+  };
 }
 
 // An error outside these classes is a bug: it is not caught, so

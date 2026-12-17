@@ -14,5 +14,5 @@ Same request as the search of spec 005 (`web_search`, `tool_choice: "required"`,
 
 - No `tools`. `store: false`, the question's signal, `maxRetries: 0`, `max_output_tokens` 400.
 - Input: instructions, then `<trip_data>` (the context of the first call), `<question>` and `<found>`, each escaped as in spec 005.
-- Strict JSON format `chosen_departure`: `{ "answer": string, "chosenTime": string | null }`, `chosenTime` as `HH:MM`.
-- A reply that is not this shape, or an answer that is blank, is nothing usable (`null`). Failures map to `CHAT-001` as the other calls do. The log line has `call: "choose"`.
+- Strict JSON format `chosen_departure`: `{ "leavingFrom": integer | null, "goingTo": integer | null }`, numbers of appointments in the context.
+- A reply that is not this shape is nothing usable (`null`). A number that is not in the context counts as null. Failures map to `CHAT-001` as the other calls do. The log line has `call: "choose"`.

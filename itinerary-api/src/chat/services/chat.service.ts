@@ -10,6 +10,7 @@ import {
 } from '../constants/chat.texts';
 import { inContextOrder, tripContext, type TripContext } from '../context';
 import { directionsUrl } from '../directions';
+import { departureText, parseDepartures, type Departure } from '../departures';
 import { ChatAnswerDto } from '../dto/chat-answer.dto';
 import type { Trip } from '../../trips/entities/trip.entity';
 import { CHAT_ERRORS } from '../constants/chat.errors';
@@ -19,7 +20,6 @@ import {
   departuresInput,
   plainAnswer,
   searchInput,
-  timesIn,
 } from '../search';
 import { AiClient, chatDeadline } from './ai-client.service';
 import { ForecastService } from './forecast.service';
@@ -51,6 +51,21 @@ export class ChatService {
     const context = tripContext(trip, appointments, now, forecast);
     const reply = await this.aiClient.ask(chatInput(context, message), signal);
     if (!reply) return { answer: NOT_UNDERSTOOD, directionsUrl: null };
+
+    // The question lists the departures itself: no search, the same choice.
+    // Two times or more are options to pick from, even when the AI asks for a
+    // search: it did, and the code then picked a time the family never named.
+    const written = parseDepartures(message, 'each');
+    if (
+      reply.choosesTime &&
+      (reply.searchFor === null || written.length >= 2)
+    ) {
+      const picked = await this.choice(context, message, written, signal);
+      return {
+        answer: plainAnswer(picked ?? reply.answer),
+        directionsUrl: null,
+      };
+    }
 
     if (reply.searchFor !== null) {
       if (!allowedSearch(reply.searchFor, appointments))
@@ -89,9 +104,9 @@ export class ChatService {
     };
   }
 
-  // The search lists the departures with no trip data, and a call with no
-  // tools picks one from the trip. A time picked that the search did not find
-  // is refused: the family gets the list instead.
+  // The search lists the departures with no trip data, a call with no tools
+  // says which appointments they sit between, and the code picks one. With
+  // nothing to go by, the family gets the list.
   private async departure(
     trip: Trip,
     now: string,
@@ -106,21 +121,47 @@ export class ChatService {
       signal,
     );
     if (!found) return null;
+    return (
+      (await this.choice(
+        context,
+        message,
+        parseDepartures(found),
+        signal,
+        found,
+      )) ?? found
+    );
+  }
 
-    let choice: Awaited<ReturnType<AiClient['choose']>> = null;
+  // Null when there is no departure, or the choice gives nothing usable,
+  // fails, or leaves the code nothing to go by.
+  private async choice(
+    context: TripContext,
+    message: string,
+    departures: Departure[],
+    signal: AbortSignal,
+    found = message,
+  ): Promise<string | null> {
+    if (!departures.length) return null;
+    let choice: Awaited<ReturnType<AiClient['choose']>>;
     try {
       choice = await this.aiClient.choose(
         chooseInput(context, message, found),
         signal,
       );
     } catch (error) {
-      // What was found is still worth showing.
-      if (error !== CHAT_ERRORS.UNAVAILABLE) throw error;
+      // What was found, or the first answer, is still worth showing.
+      if (error === CHAT_ERRORS.UNAVAILABLE) return null;
+      throw error;
     }
-    const checked =
-      choice &&
-      (choice.chosenTime === null || timesIn(found).has(choice.chosenTime));
-    return checked ? choice!.answer : found;
+    if (!choice) return null;
+    // The AI may name a number that is not in the trip.
+    const numbered = (number: number | null) =>
+      number === null ? undefined : context.appointments[number - 1];
+    return departureText(
+      departures,
+      numbered(choice.leavingFrom),
+      numbered(choice.goingTo),
+    );
   }
 }
 
