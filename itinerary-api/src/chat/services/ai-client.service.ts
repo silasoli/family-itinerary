@@ -27,11 +27,39 @@ const ANSWER_FORMAT = {
       directionsTo: { type: ['integer', 'null'] },
       usesForecast: { type: 'boolean' },
       searchFor: { type: ['string', 'null'] },
+      choosesTime: { type: 'boolean' },
     },
-    required: ['answer', 'directionsTo', 'usesForecast', 'searchFor'],
+    required: [
+      'answer',
+      'directionsTo',
+      'usesForecast',
+      'searchFor',
+      'choosesTime',
+    ],
     additionalProperties: false,
   },
 };
+
+const CHOICE_FORMAT = {
+  type: 'json_schema' as const,
+  name: 'chosen_departure',
+  strict: true,
+  schema: {
+    type: 'object',
+    properties: {
+      answer: { type: 'string' },
+      chosenTime: { type: ['string', 'null'] },
+    },
+    required: ['answer', 'chosenTime'],
+    additionalProperties: false,
+  },
+};
+
+export interface AiChoice {
+  answer: string;
+  // When the departure picked leaves, HH:MM, or null when none fits.
+  chosenTime: string | null;
+}
 
 export interface AiAnswer {
   answer: string;
@@ -40,10 +68,12 @@ export interface AiAnswer {
   usesForecast: boolean;
   // What to search the web for: the answer is then in that search.
   searchFor: string | null;
+  // The search lists departures, and a third call picks one of them.
+  choosesTime: boolean;
 }
 
 type FailureKind = 'configuration' | 'timeout' | 'rate_limited' | 'unavailable';
-type Call = 'answer' | 'search';
+type Call = 'answer' | 'search' | 'choose';
 type Level = 'log' | 'warn' | 'error';
 
 interface Outcome {
@@ -114,6 +144,23 @@ export class AiClient {
       },
       signal,
       (text) => text?.trim() || null,
+    );
+  }
+
+  // No tools: it reads the trip, so it must never reach the internet.
+  choose(
+    input: ChatMessage[],
+    signal: AbortSignal = chatDeadline(),
+  ): Promise<AiChoice | null> {
+    return this.call(
+      'choose',
+      {
+        input,
+        max_output_tokens: MAX_OUTPUT_TOKENS,
+        text: { format: CHOICE_FORMAT },
+      },
+      signal,
+      parsedChoice,
     );
   }
 
@@ -198,6 +245,9 @@ function parsed(text: string | undefined): AiAnswer | null {
   }
   const answer = typeof value?.answer === 'string' ? value.answer.trim() : '';
   const { directionsTo, usesForecast, searchFor } = value ?? {};
+  // Another OPENAI_MODEL may leave out a field added after the others.
+  const choosesTime = value?.choosesTime ?? false;
+  if (typeof choosesTime !== 'boolean') return null;
   if (directionsTo !== null && !Number.isInteger(directionsTo)) return null;
   if (typeof usesForecast !== 'boolean') return null;
   if (searchFor !== null && typeof searchFor !== 'string') return null;
@@ -207,7 +257,24 @@ function parsed(text: string | undefined): AiAnswer | null {
     directionsTo: directionsTo as number | null,
     usesForecast,
     searchFor: searchFor?.trim() ?? null,
+    choosesTime,
   };
+}
+
+function parsedChoice(text: string | undefined): AiChoice | null {
+  let value: Partial<Record<keyof AiChoice, unknown>> | null;
+  try {
+    value = JSON.parse(text ?? '') as typeof value;
+  } catch {
+    return null;
+  }
+  const answer = typeof value?.answer === 'string' ? value.answer.trim() : '';
+  const chosenTime = value?.chosenTime ?? null;
+  if (!answer) return null;
+  if (chosenTime !== null && !/^\d{2}:\d{2}$/.test(String(chosenTime)))
+    return null;
+  if (chosenTime !== null && typeof chosenTime !== 'string') return null;
+  return { answer, chosenTime };
 }
 
 // An error outside these classes is a bug: it is not caught, so
