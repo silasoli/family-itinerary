@@ -70,6 +70,32 @@ describe('[UNIT] parseDepartures', () => {
     ]);
   });
 
+  it('leaves the arrival unknown when the second time is a length', () => {
+    expect(parseDepartures('08:00, 2h, Citral')[0].arrive).toBeNull();
+    expect(
+      parseDepartures('08:00, cerca de 2h15, Citral')[0].arrive,
+    ).toBeNull();
+  });
+
+  it('reads an arrival after midnight', () => {
+    expect(parseDepartures('22:30 a 00:45, Citral')[0].arrive).toBe('00:45');
+  });
+
+  it.each<[string, string[]]>([
+    [
+      'o check-out é às 12h, tenho ônibus às 9h e 15h, qual pego?',
+      ['09:00', '15:00'],
+    ],
+    [
+      'qual ônibus pego para chegar antes das 14h, tenho às 9h e 11h?',
+      ['09:00', '11:00'],
+    ],
+  ])('leaves out the limits written in a question: "%s"', (text, times) => {
+    expect(parseDepartures(text, 'each').map(({ leave }) => leave)).toEqual(
+      times,
+    );
+  });
+
   it('reads none in a text with no time', () => {
     expect(parseDepartures('Não encontrei horários.')).toEqual([]);
   });
@@ -105,6 +131,36 @@ describe('[UNIT] pickDeparture', () => {
     expect(pick(RITTER, SKY, 'ônibus às 9h, 11h, 13h e 15h', 'each')).toBe(
       '11:00',
     );
+  });
+
+  it('counts an arrival after midnight on the next day', () => {
+    expect(
+      pick(undefined, FLIGHT, '14:00 a 16:30, Citral\n22:30 a 00:45, Citral'),
+    ).toBe('14:00');
+  });
+
+  it('goes by the times, whatever the order of the list', () => {
+    expect(
+      pick(
+        undefined,
+        FLIGHT,
+        '09:00 a 11:00, Citral\n13:00 a 15:00, Citral\n10:00 a 12:00, Bento',
+      ),
+    ).toBe('13:00');
+    expect(pick(TOUR, undefined, 'às 15h ou às 13h', 'each')).toBe('13:00');
+    expect(pick(RITTER, undefined, 'às 13h ou às 11h', 'each')).toBe('11:00');
+  });
+
+  it('counts an appointment of the next day as the next day', () => {
+    const next = {
+      ...SKY,
+      title: 'Pousada da Serra',
+      start: { date: '2026-12-19', weekday: 'sábado', time: '08:00' },
+    };
+
+    expect(
+      pick(RITTER, next, '22:00 a 06:30, Expresso\n12:30 a 15:00, Citral'),
+    ).toBe('22:00');
   });
 
   it('picks none with nothing to go by', () => {
@@ -148,7 +204,35 @@ describe('[UNIT] departureText', () => {
         FLIGHT,
       ),
     ).toBe(
-      'Nenhum destes horários chega a tempo do compromisso Voo de volta, às 18:00: 16:00 a 18:30, Citral.',
+      'Nenhum destes horários chega ao menos 1h antes do compromisso Voo de volta, às 18:00: 16:00 a 18:30, Citral.',
+    );
+  });
+
+  it('names the day of an appointment on another day', () => {
+    const next = {
+      ...SKY,
+      title: 'Pousada da Serra',
+      start: { date: '2026-12-19', weekday: 'sábado', time: '08:00' },
+    };
+
+    expect(
+      departureText(parseDepartures('22:00 a 06:30, Expresso'), RITTER, next),
+    ).toBe(
+      'O melhor horário é o das 22:00, que chega às 06:30 (Expresso). Dá para deixar a hospedagem Ritter Hotéis até as 12:00, e ele chega 1h30 antes da entrada na hospedagem Pousada da Serra, às 08:00 de sábado, 19/12.',
+    );
+  });
+
+  it('says that none leaves long enough after what ends before', () => {
+    const tour = { ...TOUR, end: at('15:00') };
+
+    expect(
+      departureText(
+        parseDepartures('08:00 a 10:00, Citral\n12:00 a 14:00, Citral'),
+        tour,
+        SKY,
+      ),
+    ).toBe(
+      'Nenhum destes horários sai ao menos 30 min depois do fim do compromisso Passeio de barco, às 15:00: 08:00 a 10:00, Citral; 12:00 a 14:00, Citral.',
     );
   });
 

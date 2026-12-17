@@ -253,6 +253,10 @@ describe('[UNIT] timesIn', () => {
     'Linha 4206, R$ 40,00, 2h30 de viagem',
     'dia 18/12, 3 adultos, 25:00',
     'quarto 12',
+    'cerca de 2h15 de estrada',
+    'leva 2 horas',
+    '2 horas de viagem',
+    'Gramado fica a 1 hora',
   ])('reads no departure time in "%s"', (text) => {
     expect([...timesIn(text)]).toEqual([]);
   });

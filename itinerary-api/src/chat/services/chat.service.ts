@@ -61,10 +61,10 @@ export class ChatService {
       (reply.searchFor === null || written.length >= 2)
     ) {
       const picked = await this.choice(context, message, written, signal);
-      return {
-        answer: plainAnswer(picked ?? reply.answer),
-        directionsUrl: null,
-      };
+      if (picked) return { answer: plainAnswer(picked), directionsUrl: null };
+      // With a search asked for, the first answer is only "Pesquisando.".
+      if (reply.searchFor === null)
+        return { answer: plainAnswer(reply.answer), directionsUrl: null };
     }
 
     if (reply.searchFor !== null) {

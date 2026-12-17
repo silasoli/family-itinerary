@@ -567,6 +567,17 @@ describe('[UNIT] ChatService.answer', () => {
         expect(aiClient.search).not.toHaveBeenCalled();
       });
 
+      it('searches after all when nothing can be picked among them, never answering "Pesquisando."', async () => {
+        asking(SEARCH);
+        aiClient.choose.mockResolvedValue(null);
+
+        await expect(service.answer(TRIP_ID, WRITTEN)).resolves.toEqual({
+          answer: `${LIST} ${SEARCH_WARNING}`,
+          directionsUrl: null,
+        });
+        expect(aiClient.search).toHaveBeenCalledTimes(1);
+      });
+
       it('searches when the question names one time only, which is no choice', async () => {
         asking(SEARCH);
 

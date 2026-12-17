@@ -154,9 +154,9 @@ export function plainAnswer(text: string): string {
 }
 
 // "12:30", "7h05", "9h", "8 horas"; never a length such as "2h30 de viagem",
-// a price or a date.
+// "cerca de 2h15" or "leva 2 horas", a price or a date.
 const CLOCK_TIME =
-  /(?<![\d:,.])([01]?\d|2[0-3])(?:[:h]([0-5]\d)|h|\s?horas?)(?!\d)(?!\s*(?:de (?:viagem|duração|trajeto|percurso)|min))/gi;
+  /(?<!(?:cerca de|aproximadamente|leva|levam|dura|duração:?|fica a|~)\s*)(?<![\d:,.])([01]?\d|2[0-3])(?:[:h]([0-5]\d)|h|\s?horas?)(?![\d\p{L}])(?!\s*(?:de (?:viagem|duração|trajeto|percurso)|min))/giu;
 
 export interface ClockTime {
   time: string;

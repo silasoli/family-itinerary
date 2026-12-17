@@ -42,7 +42,11 @@ A family member asks which bus to take between two places of the trip. The chat 
 
 - The search finds nothing usable: the fixed text "Não consegui entender a pergunta…", as today.
 - The picking call fails or answers nothing usable: the family gets what the search found, with the warning.
-- The 15-second limit runs out in any call: `CHAT-001`, as today.
+- The 15-second limit runs out in the first call or the search: `CHAT-001`, as today. In the third call, it counts as a failure of that call (FR-004): the family gets what was found.
+- A departure arriving before it leaves arrives the next day ("22:30 a 00:45"). A second time more than 12 hours after the first is no arrival: it is a length ("08:00, 2h").
+- An appointment on another day than the departures counts as that day, and the answer names its day.
+- In a question, a time after words such as "check-out", "chegar antes das" or "saída" is a limit, not a departure to pick.
+- Written times that give nothing to pick, when the first call asked for a search, lead to that search, never to the first answer "Pesquisando.".
 
 ## Requirements
 
@@ -54,7 +58,7 @@ A family member asks which bus to take between two places of the trip. The chat 
 - **FR-004**: The code reads each line of the list (the first time leaves, the second arrives), picks the departure by FR-009 and writes the answer: the departure, its arrival, the rest of its line, and the reasons with the appointments' times. When the third call names nothing usable, or fails, the answer is the list found, cleaned and cut as a search answer is.
 - **FR-005**: An answer built from a search ends with `SEARCH_WARNING`, and is cleaned of links and marks and cut at 400 characters, as today.
 - **FR-006**: When the question writes the times to pick from, the first call sets `choosesTime` and asks for no search, and the code picks among those times as in FR-004, with no arrival known. Two times or more always count as options, whatever the first call asks. When nothing can be picked, the answer is the first call's.
-- **FR-009**: Arriving at a lodging, the departure that arrives closest to its start, earlier on a tie. Arriving at anything else, the latest that arrives at least 60 minutes before it starts, or none. Leaving something that is not a lodging, only departures at least 30 minutes after it ends. With no arrival known, the departure that leaves closest to the end of the lodging left, or the first one after something else ends.
+- **FR-009**: Departures are compared in time order, whatever the order of the list. Arriving at a lodging, the departure that arrives closest to its start, the one that leaves earlier on a tie. Arriving at anything else, the latest that arrives at least 60 minutes before it starts, or none. Leaving something that is not a lodging, only departures at least 30 minutes after it ends. With no arrival known, the departure that leaves closest to the end of the lodging left, or the first one after something else ends.
 - **FR-007**: The three calls share the question's one 15-second signal, with no retry, and log as the two do today, with no question, answer, search or destination.
 - **FR-008**: Nothing changes in the HTTP contract or the app.
 
