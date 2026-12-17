@@ -205,14 +205,23 @@ function reasons(
     : `${text}. A duração da viagem não é conhecida.`;
 }
 
-const listed = (departures: Departure[]) =>
-  departures
-    .map(({ leave, arrive, details }) =>
-      [arrive ? `${leave} a ${arrive}` : leave, details]
-        .filter(Boolean)
-        .join(', '),
-    )
-    .join('; ');
+const written = ({ leave, arrive, details }: Departure) =>
+  [arrive ? `${leave} a ${arrive}` : leave, details].filter(Boolean).join(', ');
+const listed = (departures: Departure[]) => departures.map(written).join('; ');
+
+// The family may prefer another one, as a search page would show them all.
+function others(departures: Departure[], picked: Departure): string {
+  const rest = [
+    ...new Set(
+      [...departures]
+        .sort((a, b) => minutes(a.leave) - minutes(b.leave))
+        .filter((departure) => departure !== picked)
+        .map(written)
+        .filter((text) => text !== written(picked)),
+    ),
+  ];
+  return rest.length ? ` Outras opções: ${rest.join('; ')}.` : '';
+}
 
 export function departureText(
   departures: Departure[],
@@ -229,5 +238,5 @@ export function departureText(
   }
   const { leave, arrive, details } = picked.departure;
   const name = `O melhor horário é o das ${leave}${arrive ? `, que chega às ${arrive}` : ''}${details ? ` (${details})` : ''}.`;
-  return `${name} ${reasons(picked.departure, leaving, goingTo)}`;
+  return `${name} ${reasons(picked.departure, leaving, goingTo)}${others(departures, picked.departure)}`;
 }

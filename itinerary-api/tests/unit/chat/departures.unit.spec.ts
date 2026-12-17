@@ -172,7 +172,7 @@ describe('[UNIT] pickDeparture', () => {
 describe('[UNIT] departureText', () => {
   it('names the departure, its arrival, the rest of its line and the reasons', () => {
     expect(departureText(parseDepartures(FOUND), RITTER, SKY)).toBe(
-      'O melhor horário é o das 11:00, que chega às 13:30 (Citral, Rodoviária de Porto Alegre). Dá para deixar a hospedagem Ritter Hotéis até as 12:00, e ele chega 30 min antes da entrada na hospedagem Sky Borges Hotel, às 14:00.',
+      'O melhor horário é o das 11:00, que chega às 13:30 (Citral, Rodoviária de Porto Alegre). Dá para deixar a hospedagem Ritter Hotéis até as 12:00, e ele chega 30 min antes da entrada na hospedagem Sky Borges Hotel, às 14:00. Outras opções: 07:30 a 10:15, Citral, Rodoviária de Porto Alegre; 12:30 a 15:15, Citral, Rodoviária de Porto Alegre; 15:00 a 17:30, Citral, Rodoviária de Porto Alegre.',
     );
   });
 
@@ -192,7 +192,7 @@ describe('[UNIT] departureText', () => {
         SKY,
       ),
     ).toBe(
-      'O melhor horário é o das 11:00. Dá para deixar a hospedagem Ritter Hotéis até as 12:00. A duração da viagem não é conhecida.',
+      'O melhor horário é o das 11:00. Dá para deixar a hospedagem Ritter Hotéis até as 12:00. A duração da viagem não é conhecida. Outras opções: 09:00; 13:00; 15:00.',
     );
   });
 
@@ -234,6 +234,24 @@ describe('[UNIT] departureText', () => {
     ).toBe(
       'Nenhum destes horários sai ao menos 30 min depois do fim do compromisso Passeio de barco, às 15:00: 08:00 a 10:00, Citral; 12:00 a 14:00, Citral.',
     );
+  });
+
+  it('lists the other options in time order, each once', () => {
+    expect(
+      departureText(
+        parseDepartures(
+          '13:00 a 15:30, Citral\n11:00 a 13:30, Citral\n09:00 a 11:30, Citral\n13:00 a 15:30, Citral',
+        ),
+        RITTER,
+        SKY,
+      ),
+    ).toMatch(/Outras opções: 09:00 a 11:30, Citral; 13:00 a 15:30, Citral\.$/);
+  });
+
+  it('lists no other option when there is only one', () => {
+    expect(
+      departureText(parseDepartures('11:00 a 13:30, Citral'), RITTER, SKY),
+    ).not.toMatch(/Outras opções/);
   });
 
   it('gives nothing with nothing to go by', () => {
