@@ -1,6 +1,7 @@
 import {
   allowedSearch,
   departuresInput,
+  isDepartureSearch,
   plainAnswer,
   searchInput,
   timesIn,
@@ -259,5 +260,27 @@ describe('[UNIT] timesIn', () => {
     'Gramado fica a 1 hora',
   ])('reads no departure time in "%s"', (text) => {
     expect([...timesIn(text)]).toEqual([]);
+  });
+});
+
+describe('[UNIT] isDepartureSearch', () => {
+  it.each([
+    'horários de ônibus de Porto Alegre para Gramado 18/12',
+    'passagem de onibus Porto Alegre Gramado',
+    'horário do transfer aeroporto Gramado',
+    'saídas da balsa Salvador Itaparica',
+    'Ônibus Gramado Canela horários',
+  ])('is true for "%s"', (search) => {
+    expect(isDepartureSearch(search)).toBe(true);
+  });
+
+  it.each([
+    'restaurantes em Gramado',
+    'horário de funcionamento do Snowland',
+    'ônibus turístico de Gramado preço',
+    'vantagens do Lago Negro',
+    'saídas de emergência',
+  ])('is false for "%s"', (search) => {
+    expect(isDepartureSearch(search)).toBe(false);
   });
 });

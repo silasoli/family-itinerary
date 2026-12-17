@@ -431,6 +431,77 @@ describe('[UNIT] ChatService.answer', () => {
       expect(chose[1]).toBe(asked[1]);
     });
 
+    describe('earlier messages', () => {
+      const HISTORY = [
+        {
+          question: 'Preciso comprar a passagem pra amanhã ir p gramado',
+          answer: 'Ônibus às 07:30 e 08:00. Reserva ABC123.',
+        },
+      ];
+
+      it('reads them in the first call and in the choice, never in the search', async () => {
+        await service.answer(TRIP_ID, QUESTION, HISTORY);
+
+        expect(aiClient.ask.mock.calls[0][0]).toEqual(
+          chatInput(context(), QUESTION, HISTORY),
+        );
+        expect(aiClient.choose.mock.calls[0][0]).toEqual(
+          chooseInput(context(), QUESTION, LIST, HISTORY),
+        );
+        const searched = JSON.stringify(aiClient.search.mock.calls);
+        expect(searched).not.toContain('ABC123');
+        expect(searched).not.toContain('07:30');
+      });
+
+      it('takes no time of an earlier message as an option', async () => {
+        await service.answer(TRIP_ID, 'e depois do check-out?', HISTORY);
+
+        expect(aiClient.search).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    describe('a search of departures with no choosesTime', () => {
+      const plain = (searchFor: string) =>
+        aiClient.ask.mockResolvedValue({
+          answer: 'Pesquisando.',
+          directionsTo: null,
+          usesForecast: false,
+          searchFor,
+          choosesTime: false,
+        });
+
+      it.each([
+        SEARCH,
+        'passagem de ônibus Porto Alegre Gramado 18/12',
+        'horário do transfer aeroporto Gramado',
+        'ônibus Porto Alegre Gramado horários amanhã',
+      ])('takes the departure path for "%s"', async (searchFor) => {
+        plain(searchFor);
+
+        await service.answer(TRIP_ID, QUESTION);
+
+        expect(aiClient.search.mock.calls[0][0]).toEqual(
+          departuresInput(searchFor, exampleTrip(), '2026-12-19T15:00'),
+        );
+        expect(aiClient.choose).toHaveBeenCalledTimes(1);
+      });
+
+      it.each([
+        'restaurantes em Gramado',
+        'horário de funcionamento do Snowland',
+        'farmácia perto da rodoviária de Gramado',
+      ])('makes a plain search for "%s"', async (searchFor) => {
+        plain(searchFor);
+
+        await service.answer(TRIP_ID, QUESTION);
+
+        expect(aiClient.search.mock.calls[0][0]).toEqual(
+          searchInput(searchFor, exampleTrip(), '2026-12-19T15:00'),
+        );
+        expect(aiClient.choose).not.toHaveBeenCalled();
+      });
+    });
+
     it("answers the code's pick, with the warning", async () => {
       const picked = departureText(
         parseDepartures(LIST),

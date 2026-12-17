@@ -14,10 +14,11 @@ import { departureText, parseDepartures, type Departure } from '../departures';
 import { ChatAnswerDto } from '../dto/chat-answer.dto';
 import type { Trip } from '../../trips/entities/trip.entity';
 import { CHAT_ERRORS } from '../constants/chat.errors';
-import { chatInput, chooseInput } from '../prompt';
+import { ChatExchange, chatInput, chooseInput } from '../prompt';
 import {
   allowedSearch,
   departuresInput,
+  isDepartureSearch,
   plainAnswer,
   searchInput,
 } from '../search';
@@ -39,7 +40,11 @@ export class ChatService {
     private readonly clock: Clock,
   ) {}
 
-  public async answer(tripId: string, message: string): Promise<ChatAnswerDto> {
+  public async answer(
+    tripId: string,
+    message: string,
+    history: ChatExchange[] = [],
+  ): Promise<ChatAnswerDto> {
     const trip = await this.tripsService.findOne(tripId);
     const now = localAt(this.clock.now(), trip.timeZone);
     const signal = chatDeadline();
@@ -49,7 +54,11 @@ export class ChatService {
     ]);
 
     const context = tripContext(trip, appointments, now, forecast);
-    const reply = await this.aiClient.ask(chatInput(context, message), signal);
+    const reply = await this.aiClient.ask(
+      chatInput(context, message, history),
+      signal,
+    );
+    const asked = { message, history };
     if (!reply) return { answer: NOT_UNDERSTOOD, directionsUrl: null };
 
     // The question lists the departures itself: no search, the same choice.
@@ -60,7 +69,7 @@ export class ChatService {
       reply.choosesTime &&
       (reply.searchFor === null || written.length >= 2)
     ) {
-      const picked = await this.choice(context, message, written, signal);
+      const picked = await this.choice(context, asked, written, signal);
       if (picked) return { answer: plainAnswer(picked), directionsUrl: null };
       // With a search asked for, the first answer is only "Pesquisando.".
       if (reply.searchFor === null)
@@ -70,13 +79,13 @@ export class ChatService {
     if (reply.searchFor !== null) {
       if (!allowedSearch(reply.searchFor, appointments))
         return fromTheWeb(null);
-      if (reply.choosesTime)
+      if (reply.choosesTime || isDepartureSearch(reply.searchFor))
         return fromTheWeb(
           await this.departure(
             trip,
             now,
             context,
-            message,
+            asked,
             reply.searchFor,
             signal,
           ),
@@ -111,7 +120,7 @@ export class ChatService {
     trip: Trip,
     now: string,
     context: TripContext,
-    message: string,
+    asked: Asked,
     searchFor: string,
     signal: AbortSignal,
   ): Promise<string | null> {
@@ -124,7 +133,7 @@ export class ChatService {
     return (
       (await this.choice(
         context,
-        message,
+        asked,
         parseDepartures(found),
         signal,
         found,
@@ -136,7 +145,7 @@ export class ChatService {
   // fails, or leaves the code nothing to go by.
   private async choice(
     context: TripContext,
-    message: string,
+    { message, history }: Asked,
     departures: Departure[],
     signal: AbortSignal,
     found = message,
@@ -145,7 +154,7 @@ export class ChatService {
     let choice: Awaited<ReturnType<AiClient['choose']>>;
     try {
       choice = await this.aiClient.choose(
-        chooseInput(context, message, found),
+        chooseInput(context, message, found, history),
         signal,
       );
     } catch (error) {
@@ -163,6 +172,11 @@ export class ChatService {
       numbered(choice.goingTo),
     );
   }
+}
+
+interface Asked {
+  message: string;
+  history: ChatExchange[];
 }
 
 function fromTheWeb(text: string | null): ChatAnswerDto {

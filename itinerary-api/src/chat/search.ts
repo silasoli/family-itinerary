@@ -173,5 +173,16 @@ export const clockTimes = (text: string): ClockTime[] =>
     }),
   );
 
+const TRANSPORT =
+  /(?<!\p{L})(?:[oô]nibus|trem|trens|transfers?|balsas?|vans?|ferry|catamarã)(?!\p{L})/iu;
+const SCHEDULE =
+  /(?<!\p{L})(?:hor[aá]rios?|passage(?:m|ns)|partidas?|sa[ií]das?)(?!\p{L})/iu;
+
+// The first call does not always say the question picks a departure ("preciso
+// comprar a passagem de ônibus"), but its search does: such a search always
+// takes the choice, which lists every departure found.
+export const isDepartureSearch = (searchFor: string): boolean =>
+  TRANSPORT.test(searchFor) && SCHEDULE.test(searchFor);
+
 export const timesIn = (text: string): Set<string> =>
   new Set(clockTimes(text).map(({ time }) => time));
