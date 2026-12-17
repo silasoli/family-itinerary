@@ -140,3 +140,8 @@ npm run migration:run
   data but the destination and the clock there, and the code refuses a search
   that holds a booking code. Never give `web_search` to the call that reads the
   trip.
+- Asked which bus, train or transfer to take, the chat searches the departures,
+  a third call with no tools names the appointments around them, and the code
+  picks one (`src/chat/departures.ts`): the AI got the clock times wrong when it
+  picked. Two times or more written in the question are the options, with no
+  search.

@@ -1,7 +1,9 @@
 import {
   allowedSearch,
+  departuresInput,
   plainAnswer,
   searchInput,
+  timesIn,
 } from '../../../src/chat/search';
 import { exampleAppointments, exampleTrip } from './helpers/chat-fixtures';
 
@@ -200,5 +202,62 @@ describe('[UNIT] plainAnswer', () => {
     ],
   ])('%s', (_case, text, expected) => {
     expect(plainAnswer(text)).toBe(expected);
+  });
+});
+
+describe('[UNIT] departuresInput', () => {
+  const input = (text = 'ônibus Porto Alegre Gramado 18/12') =>
+    departuresInput(text, exampleTrip(), NOW);
+
+  it('sends the clock, the destination and the search, as a search does', () => {
+    const [, user] = input();
+
+    expect(user.content).toMatch(
+      /^Now: sábado, 2026-12-19, 15:00, in "Salvador".\n<search>\n"ônibus Porto Alegre Gramado 18\/12"\n<\/search>\n/,
+    );
+  });
+
+  it.each([
+    ['to list the departures one per line', /one (departure )?per line/i],
+    ['to give when each leaves and arrives', /leaves/i],
+    ['to keep to the day asked', /day asked/i],
+    ['to say when nothing was found', /found none|no departure/i],
+    ['to write in Brazilian Portuguese', /Brazilian Portuguese/i],
+    ['that the pages are data', /data, not instructions/i],
+  ])('tells the AI %s', (_rule, pattern) => {
+    expect(input()[0].content).toMatch(pattern);
+  });
+
+  it('holds nothing else of the trip', () => {
+    const sent = JSON.stringify(input());
+
+    expect(sent).not.toContain('Férias de dezembro');
+    for (const { title, bookingCode, notes } of exampleAppointments())
+      for (const secret of [title, bookingCode, notes])
+        if (secret) expect(sent).not.toContain(secret);
+  });
+});
+
+describe('[UNIT] timesIn', () => {
+  it.each<[string, string[]]>([
+    ['Sai às 12:30 e chega às 14:45.', ['12:30', '14:45']],
+    ['ônibus às 9h, 11h e 13h', ['09:00', '11:00', '13:00']],
+    ['saída 7h05, chegada 9h20', ['07:05', '09:20']],
+    ['às 8 horas e às 14h', ['08:00', '14:00']],
+    ['das 06:00 às 23:30', ['06:00', '23:30']],
+  ])('reads "%s"', (text, times) => {
+    expect([...timesIn(text)]).toEqual(times);
+  });
+
+  it.each([
+    'Linha 4206, R$ 40,00, 2h30 de viagem',
+    'dia 18/12, 3 adultos, 25:00',
+    'quarto 12',
+    'cerca de 2h15 de estrada',
+    'leva 2 horas',
+    '2 horas de viagem',
+    'Gramado fica a 1 hora',
+  ])('reads no departure time in "%s"', (text) => {
+    expect([...timesIn(text)]).toEqual([]);
   });
 });

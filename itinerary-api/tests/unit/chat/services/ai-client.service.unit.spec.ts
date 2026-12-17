@@ -30,8 +30,17 @@ const reply = (
   directionsTo: unknown = null,
   usesForecast: unknown = false,
   searchFor: unknown = null,
+  choosesTime: unknown = false,
 ) =>
-  completed(JSON.stringify({ answer, directionsTo, usesForecast, searchFor }));
+  completed(
+    JSON.stringify({
+      answer,
+      directionsTo,
+      usesForecast,
+      searchFor,
+      choosesTime,
+    }),
+  );
 
 const configWith = (values: Record<string, string> = {}): ConfigService =>
   ({
@@ -92,8 +101,15 @@ describe('AiClient.ask', () => {
                 directionsTo: { type: ['integer', 'null'] },
                 usesForecast: { type: 'boolean' },
                 searchFor: { type: ['string', 'null'] },
+                choosesTime: { type: 'boolean' },
               },
-              required: ['answer', 'directionsTo', 'usesForecast', 'searchFor'],
+              required: [
+                'answer',
+                'directionsTo',
+                'usesForecast',
+                'searchFor',
+                'choosesTime',
+              ],
               additionalProperties: false,
             },
           },
@@ -131,6 +147,7 @@ describe('AiClient.ask', () => {
           directionsTo,
           usesForecast: false,
           searchFor: null,
+          choosesTime: false,
         });
       },
     );
@@ -145,6 +162,34 @@ describe('AiClient.ask', () => {
         );
       },
     );
+
+    it('returns whether the question picks a departure', async () => {
+      const fake = answering(
+        reply('Pesquisando.', null, false, 'ônibus', true),
+      );
+
+      await expect(clientOver(fake.client).ask(INPUT)).resolves.toMatchObject({
+        searchFor: 'ônibus',
+        choosesTime: true,
+      });
+    });
+
+    it('takes a reply without choosesTime as false, as another model may give', async () => {
+      const fake = answering(
+        completed(
+          JSON.stringify({
+            answer: ANSWER,
+            directionsTo: null,
+            usesForecast: false,
+            searchFor: null,
+          }),
+        ),
+      );
+
+      await expect(clientOver(fake.client).ask(INPUT)).resolves.toMatchObject({
+        choosesTime: false,
+      });
+    });
 
     it('returns whether the answer uses the forecast', async () => {
       const fake = answering(reply(ANSWER, null, true));
@@ -165,6 +210,10 @@ describe('AiClient.ask', () => {
       ['JSON without directionsTo', completed(`{"answer":"${ANSWER}"}`)],
       ['JSON with a usesForecast that is no boolean', reply(ANSWER, null, 1)],
       ['JSON with a searchFor that is no text', reply(ANSWER, null, false, 1)],
+      [
+        'JSON with a choosesTime that is no boolean',
+        reply(ANSWER, null, false, null, 'sim'),
+      ],
       ['JSON null', completed('null')],
       ['not JSON', completed(ANSWER)],
     ])('returns null when the answer is %s', async (_name, body) => {
@@ -493,6 +542,106 @@ describe('AiClient.search', () => {
     expect(line).toContain('search');
     expect(line).toContain('answered');
     for (const secret of ['sk-test', SYSTEM_TEXT, 'Férias', FOUND])
+      expect(line).not.toContain(secret);
+  });
+});
+
+describe('AiClient.choose', () => {
+  const choice = (leavingFrom: unknown = 3, goingTo: unknown = 4) =>
+    completed(JSON.stringify({ leavingFrom, goingTo }));
+  const choose = (openai: OpenAI | null, signal?: AbortSignal) =>
+    clientOver(openai).choose(INPUT, signal);
+  let log: jest.SpyInstance;
+  let warn: jest.SpyInstance;
+
+  beforeEach(() => {
+    log = jest.spyOn(Logger.prototype, 'log').mockImplementation();
+    warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    jest.spyOn(Logger.prototype, 'error').mockImplementation();
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('sends the contract body, with no tools', async () => {
+    const fake = answering(choice());
+
+    await choose(fake.client);
+
+    expect(fake.fetch).toHaveBeenCalledTimes(1);
+    const body = fake.sentBody();
+    expect(body).toEqual({
+      model: 'gpt-4.1-mini',
+      input: INPUT,
+      max_output_tokens: 400,
+      store: false,
+      text: {
+        format: {
+          type: 'json_schema',
+          name: 'chosen_departure',
+          strict: true,
+          schema: {
+            type: 'object',
+            properties: {
+              leavingFrom: { type: ['integer', 'null'] },
+              goingTo: { type: ['integer', 'null'] },
+            },
+            required: ['leavingFrom', 'goingTo'],
+            additionalProperties: false,
+          },
+        },
+      },
+    });
+    expect(body).not.toHaveProperty('tools');
+  });
+
+  it.each<[number | null, number | null]>([
+    [3, 4],
+    [null, 4],
+    [3, null],
+    [null, null],
+  ])(
+    'returns the appointments around the departure (%s, %s)',
+    async (leavingFrom, goingTo) => {
+      await expect(
+        choose(answering(choice(leavingFrom, goingTo)).client),
+      ).resolves.toEqual({ leavingFrom, goingTo });
+    },
+  );
+
+  it.each([
+    ['incomplete', incomplete()],
+    ['blank', blank()],
+    ['JSON with a leavingFrom that is no number', choice('3')],
+    ['JSON with a fractional goingTo', choice(3, 1.5)],
+    ['JSON without goingTo', completed('{"leavingFrom":3}')],
+    ['JSON null', completed('null')],
+    ['not JSON', completed('o das 11:00')],
+  ])('returns null when the answer is %s', async (_name, body) => {
+    await expect(choose(answering(body).client)).resolves.toBeNull();
+  });
+
+  it('refuses with CHAT-001 after one request on a 500', async () => {
+    const fake = openAiAnswering(() => Promise.resolve(apiError(500)));
+
+    await expect(choose(fake.client)).rejects.toBe(CHAT_ERRORS.UNAVAILABLE);
+    expect(fake.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops with the signal it is given, as a timeout', async () => {
+    const fake = openAiAnswering(waitForAbort);
+
+    await expect(choose(fake.client, AbortSignal.timeout(20))).rejects.toBe(
+      CHAT_ERRORS.UNAVAILABLE,
+    );
+    expect(JSON.stringify(warn.mock.calls)).toContain('timeout');
+  });
+
+  it('logs one line that says it is the choice, with no text', async () => {
+    await choose(answering(choice()).client);
+
+    expect(log).toHaveBeenCalledTimes(1);
+    const line = JSON.stringify(log.mock.calls);
+    expect(line).toContain('choose');
+    for (const secret of ['sk-test', SYSTEM_TEXT, 'Férias'])
       expect(line).not.toContain(secret);
   });
 });
