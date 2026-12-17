@@ -9,4 +9,4 @@
 - [x] T003 Tests and code of `choosesTime` and `AiClient.choose` (`itinerary-api/src/chat/services/ai-client.service.ts` and its test)
 - [x] T004 Tests and code of the flow in `ChatService.answer` and of `itinerary-api/src/chat/departures.ts`: search, choice, the code's pick, fallbacks (`itinerary-api/src/chat/services/chat.service.ts` and its test)
 - [x] T005 Real AI, locally: SC-001 and SC-002, and the questions of spec 005 that must not change
-- [ ] T006 `itinerary-api/CLAUDE.md` and `itinerary-api/README.md`: the third call
+- [x] T006 `itinerary-api/CLAUDE.md` and `itinerary-api/README.md`: the third call
