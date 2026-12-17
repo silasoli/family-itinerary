@@ -271,9 +271,11 @@ function parsedChoice(text: string | undefined): AiChoice | null {
   const answer = typeof value?.answer === 'string' ? value.answer.trim() : '';
   const chosenTime = value?.chosenTime ?? null;
   if (!answer) return null;
-  if (chosenTime !== null && !/^\d{2}:\d{2}$/.test(String(chosenTime)))
+  if (
+    chosenTime !== null &&
+    (typeof chosenTime !== 'string' || !/^\d{2}:\d{2}$/.test(chosenTime))
+  )
     return null;
-  if (chosenTime !== null && typeof chosenTime !== 'string') return null;
   return { answer, chosenTime };
 }
 

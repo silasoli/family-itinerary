@@ -6,8 +6,8 @@ import {
   SEARCH_WARNING,
 } from '../../../../src/chat/constants/chat.texts';
 import { tripContext } from '../../../../src/chat/context';
-import { chatInput } from '../../../../src/chat/prompt';
-import { searchInput } from '../../../../src/chat/search';
+import { chatInput, chooseInput } from '../../../../src/chat/prompt';
+import { departuresInput, searchInput } from '../../../../src/chat/search';
 import { AiClient } from '../../../../src/chat/services/ai-client.service';
 import { ChatService } from '../../../../src/chat/services/chat.service';
 import { ForecastService } from '../../../../src/chat/services/forecast.service';
@@ -42,7 +42,7 @@ describe('[UNIT] ChatService.answer', () => {
     remove: jest.Mock;
   };
   let forecast: { read: jest.Mock };
-  let aiClient: { ask: jest.Mock; search: jest.Mock };
+  let aiClient: { ask: jest.Mock; search: jest.Mock; choose: jest.Mock };
   let clock: { now: jest.Mock<Date, []> };
 
   // The server's zone must never decide "hoje" or "amanhã" (scenario 8).
@@ -66,6 +66,7 @@ describe('[UNIT] ChatService.answer', () => {
     forecast = { read: jest.fn().mockResolvedValue(FORECAST) };
     aiClient = {
       search: jest.fn().mockResolvedValue(FOUND),
+      choose: jest.fn(),
       ask: jest.fn().mockResolvedValue({
         answer: ANSWER,
         directionsTo: null,
@@ -368,6 +369,164 @@ describe('[UNIT] ChatService.answer', () => {
       await expect(service.answer(TRIP_ID, QUESTION)).rejects.toBe(
         CHAT_ERRORS.UNAVAILABLE,
       );
+    });
+  });
+
+  describe('departures', () => {
+    const SEARCH = 'horários de ônibus de Porto Alegre para Gramado 21/12';
+    const LIST =
+      '09:00 a 11:15, Citral, Rodoviária de Porto Alegre\n13:30 a 15:45, Citral, Rodoviária de Porto Alegre';
+    const PICKED =
+      'O das 13:30, da Citral, chega às 15:45, depois do passeio de barco.';
+    const asking = () =>
+      aiClient.ask.mockResolvedValue({
+        answer: 'Pesquisando.',
+        directionsTo: null,
+        usesForecast: false,
+        searchFor: SEARCH,
+        choosesTime: true,
+      });
+    const picking = (chosenTime: string | null, answer = PICKED) =>
+      aiClient.choose.mockResolvedValue({ answer, chosenTime });
+    const context = () =>
+      tripContext(
+        exampleTrip(),
+        exampleAppointments(),
+        '2026-12-19T15:00',
+        FORECAST,
+      );
+
+    beforeEach(() => {
+      asking();
+      aiClient.search.mockResolvedValue(LIST);
+      picking('13:30');
+    });
+
+    it('searches the departures with no trip data and no question', async () => {
+      await service.answer(TRIP_ID, QUESTION);
+
+      expect(aiClient.search.mock.calls).toEqual([
+        [
+          departuresInput(SEARCH, exampleTrip(), '2026-12-19T15:00'),
+          'America/Bahia',
+          SIGNAL,
+        ],
+      ]);
+      expect(JSON.stringify(aiClient.search.mock.calls)).not.toContain(
+        QUESTION,
+      );
+    });
+
+    it('picks with the trip, the question and the list, under the same signal', async () => {
+      await service.answer(TRIP_ID, QUESTION);
+
+      expect(aiClient.choose.mock.calls).toEqual([
+        [chooseInput(context(), QUESTION, LIST), SIGNAL],
+      ]);
+      const [asked] = aiClient.ask.mock.calls as unknown[][];
+      const [chose] = aiClient.choose.mock.calls as unknown[][];
+      expect(chose[1]).toBe(asked[1]);
+    });
+
+    it.each(['13:30', null])(
+      'answers the choice with the warning when the time picked is %s',
+      async (chosenTime) => {
+        picking(chosenTime);
+
+        await expect(service.answer(TRIP_ID, QUESTION)).resolves.toEqual({
+          answer: `${PICKED} ${SEARCH_WARNING}`,
+          directionsUrl: null,
+        });
+      },
+    );
+
+    it('answers the list found when the time picked is not in it', async () => {
+      picking('12:00', 'O das 12:00 é o melhor.');
+
+      const { answer } = await service.answer(TRIP_ID, QUESTION);
+
+      expect(answer).toBe(`${LIST} ${SEARCH_WARNING}`);
+      expect(answer).not.toContain('12:00');
+    });
+
+    it('answers the list found when the choice gives nothing usable', async () => {
+      aiClient.choose.mockResolvedValue(null);
+
+      await expect(service.answer(TRIP_ID, QUESTION)).resolves.toEqual({
+        answer: `${LIST} ${SEARCH_WARNING}`,
+        directionsUrl: null,
+      });
+    });
+
+    it('answers the list found when the choice fails with CHAT-001', async () => {
+      aiClient.choose.mockRejectedValue(CHAT_ERRORS.UNAVAILABLE);
+
+      await expect(service.answer(TRIP_ID, QUESTION)).resolves.toEqual({
+        answer: `${LIST} ${SEARCH_WARNING}`,
+        directionsUrl: null,
+      });
+    });
+
+    it('lets an unexpected error of the choice out as is', async () => {
+      const bug = new Error('bug');
+      aiClient.choose.mockRejectedValue(bug);
+
+      await expect(service.answer(TRIP_ID, QUESTION)).rejects.toBe(bug);
+    });
+
+    it('cleans the choice of links and marks', async () => {
+      picking(
+        '13:30',
+        '**O das 13:30** ([citral.tur.br](https://citral.tur.br)).',
+      );
+
+      await expect(service.answer(TRIP_ID, QUESTION)).resolves.toMatchObject({
+        answer: `O das 13:30. ${SEARCH_WARNING}`,
+      });
+    });
+
+    it('returns the fixed text, and picks nothing, when the search finds nothing', async () => {
+      aiClient.search.mockResolvedValue(null);
+
+      await expect(service.answer(TRIP_ID, QUESTION)).resolves.toEqual({
+        answer: NOT_UNDERSTOOD,
+        directionsUrl: null,
+      });
+      expect(aiClient.choose).not.toHaveBeenCalled();
+    });
+
+    it('searches nothing when the search holds a booking code', async () => {
+      aiClient.ask.mockResolvedValue({
+        answer: 'Pesquisando.',
+        directionsTo: null,
+        usesForecast: false,
+        searchFor: 'ônibus Salvador reserva MA-7781',
+        choosesTime: true,
+      });
+
+      await expect(service.answer(TRIP_ID, QUESTION)).resolves.toEqual({
+        answer: NOT_UNDERSTOOD,
+        directionsUrl: null,
+      });
+      expect(aiClient.search).not.toHaveBeenCalled();
+      expect(aiClient.choose).not.toHaveBeenCalled();
+    });
+
+    it('picks nothing for a search that is not about departures', async () => {
+      aiClient.ask.mockResolvedValue({
+        answer: 'Pesquisando.',
+        directionsTo: null,
+        usesForecast: false,
+        searchFor: 'restaurantes na Barra',
+        choosesTime: false,
+      });
+
+      await service.answer(TRIP_ID, QUESTION);
+
+      expect(aiClient.search.mock.calls[0][0]).toEqual(
+        searchInput('restaurantes na Barra', exampleTrip(), '2026-12-19T15:00'),
+      );
+      expect(aiClient.choose).not.toHaveBeenCalled();
     });
   });
 
