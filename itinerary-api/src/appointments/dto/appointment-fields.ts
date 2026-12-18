@@ -1,18 +1,14 @@
-import { applyDecorators } from '@nestjs/common';
-import { ApiProperty } from '@nestjs/swagger';
-import { IsIn, IsNotEmpty, IsOptional, IsString, IsUrl } from 'class-validator';
+import { IsIn, IsNotEmpty, IsUrl } from 'class-validator';
 import {
   FieldOptions,
+  optionalLine,
+  optionalText,
   requestField,
   singleLineText,
 } from '../../common/validation/fields';
 import {
   BlankAsEmpty,
-  BlankAsNull,
   IsLocalDateTime,
-  IsSingleLine,
-  MaxCodePoints,
-  Trim,
 } from '../../common/validation/validators';
 import { APPOINTMENT_TYPES } from '../constants/appointment-types';
 
@@ -81,53 +77,6 @@ export const AppointmentEnd = (options: FieldOptions = {}) =>
       invalid: 'Fim inválido. Use o formato AAAA-MM-DDTHH:MM.',
     },
   );
-
-interface OptionalTextMessages {
-  notText: string;
-  tooLong: string;
-}
-
-// The same rules on creation and edit: absent, null, "" or whitespace all mean
-// "no value", stored as NULL, so an edit can clear the detail.
-function optionalText(
-  maxLength: number,
-  example: string,
-  messages: OptionalTextMessages,
-  ...rules: PropertyDecorator[]
-): PropertyDecorator {
-  return applyDecorators(
-    ApiProperty({
-      example,
-      maxLength,
-      type: String,
-      nullable: true,
-      required: false,
-    }),
-    Trim(),
-    BlankAsNull(),
-    IsOptional(),
-    IsString({ message: messages.notText }),
-    MaxCodePoints(maxLength, { message: messages.tooLong }),
-    ...rules,
-  );
-}
-
-interface OneLineMessages extends OptionalTextMessages {
-  multiline: string;
-}
-
-function optionalLine(
-  maxLength: number,
-  example: string,
-  messages: OneLineMessages,
-): PropertyDecorator {
-  return optionalText(
-    maxLength,
-    example,
-    messages,
-    IsSingleLine({ message: messages.multiline }),
-  );
-}
 
 export const AppointmentPlace = () =>
   optionalLine(150, 'Aeroporto de Guarulhos, terminal 2', {
