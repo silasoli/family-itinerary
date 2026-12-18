@@ -77,6 +77,24 @@ describe('[UNIT] parseDepartures', () => {
     ).toBeNull();
   });
 
+  it.each([
+    'Não encontrei horários de ônibus para Gramado após 12:00.',
+    'Nenhum ônibus depois das 18:00.',
+    'Saídas depois das 12:00:',
+  ])('reads no departure in "%s"', (line) => {
+    expect(parseDepartures(`${line}\n12:30 a 15:15, Citral`)).toEqual([
+      { leave: '12:30', arrive: '15:15', details: 'Citral' },
+    ]);
+  });
+
+  it('keeps a departure whose details say "nenhum"', () => {
+    expect(
+      parseDepartures(
+        '08:00 a 10:30, Citral, nenhuma parada\n12:00 a 14:30, Bento, nenhum lugar marcado',
+      ).map(({ leave }) => leave),
+    ).toEqual(['08:00', '12:00']);
+  });
+
   it('reads an arrival after midnight', () => {
     expect(parseDepartures('22:30 a 00:45, Citral')[0].arrive).toBe('00:45');
   });
@@ -172,7 +190,7 @@ describe('[UNIT] pickDeparture', () => {
 describe('[UNIT] departureText', () => {
   it('names the departure, its arrival, the rest of its line and the reasons', () => {
     expect(departureText(parseDepartures(FOUND), RITTER, SKY)).toBe(
-      'O melhor horário é o das 11:00, que chega às 13:30 (Citral, Rodoviária de Porto Alegre). Dá para deixar a hospedagem Ritter Hotéis até as 12:00, e ele chega 30 min antes da entrada na hospedagem Sky Borges Hotel, às 14:00.',
+      'O melhor horário é o das 11:00, que chega às 13:30 (Citral, Rodoviária de Porto Alegre). Dá para deixar a hospedagem Ritter Hotéis até as 12:00, e ele chega 30 min antes da entrada na hospedagem Sky Borges Hotel, às 14:00. Outras opções: 07:30 a 10:15; 12:30 a 15:15; 15:00 a 17:30.',
     );
   });
 
@@ -192,7 +210,7 @@ describe('[UNIT] departureText', () => {
         SKY,
       ),
     ).toBe(
-      'O melhor horário é o das 11:00. Dá para deixar a hospedagem Ritter Hotéis até as 12:00. A duração da viagem não é conhecida.',
+      'O melhor horário é o das 11:00. Dá para deixar a hospedagem Ritter Hotéis até as 12:00. A duração da viagem não é conhecida. Outras opções: 09:00; 13:00; 15:00.',
     );
   });
 
@@ -234,6 +252,24 @@ describe('[UNIT] departureText', () => {
     ).toBe(
       'Nenhum destes horários sai ao menos 30 min depois do fim do compromisso Passeio de barco, às 15:00: 08:00 a 10:00, Citral; 12:00 a 14:00, Citral.',
     );
+  });
+
+  it('lists the other options in time order, each once', () => {
+    expect(
+      departureText(
+        parseDepartures(
+          '13:00 a 15:30, Citral\n11:00 a 13:30, Citral\n09:00 a 11:30, Citral\n13:00 a 15:30, Citral',
+        ),
+        RITTER,
+        SKY,
+      ),
+    ).toMatch(/Outras opções: 09:00 a 11:30; 13:00 a 15:30\.$/);
+  });
+
+  it('lists no other option when there is only one', () => {
+    expect(
+      departureText(parseDepartures('11:00 a 13:30, Citral'), RITTER, SKY),
+    ).not.toMatch(/Outras opções/);
   });
 
   it('gives nothing with nothing to go by', () => {

@@ -26,6 +26,9 @@ const LIMIT_REFUSAL = {
 };
 const WRITE_A_MESSAGE = 'Escreva uma mensagem.';
 const TOO_LONG = 'A mensagem pode ter até 500 caracteres.';
+const EXCHANGE = { question: 'qual ônibus pego?', answer: 'O das 11:00.' };
+const HISTORY_NOT_A_LIST = 'A conversa anterior é inválida.';
+const HISTORY_TOO_LONG = 'A conversa anterior pode ter até 3 perguntas.';
 
 describe('[UNIT] ChatController', () => {
   let testApp: ChatTestApp;
@@ -69,7 +72,7 @@ describe('[UNIT] ChatController', () => {
         directionsUrl: DIRECTIONS_URL,
       });
       expect(service.answer).toHaveBeenCalledTimes(1);
-      expect(service.answer).toHaveBeenCalledWith(TRIP_ID, QUESTION);
+      expect(service.answer).toHaveBeenCalledWith(TRIP_ID, QUESTION, []);
     });
 
     it('keeps directionsUrl in the body when there is no link', async () => {
@@ -83,13 +86,13 @@ describe('[UNIT] ChatController', () => {
     it('gives the service the trimmed message', async () => {
       await post({ message: `  \n${QUESTION}\t ` }).expect(200);
 
-      expect(service.answer).toHaveBeenCalledWith(TRIP_ID, QUESTION);
+      expect(service.answer).toHaveBeenCalledWith(TRIP_ID, QUESTION, []);
     });
 
     it('passes a malformed trip id to the service as it is', async () => {
       await post(undefined, undefined, 'abc').expect(200);
 
-      expect(service.answer).toHaveBeenCalledWith('abc', QUESTION);
+      expect(service.answer).toHaveBeenCalledWith('abc', QUESTION, []);
     });
 
     it.each([
@@ -115,6 +118,52 @@ describe('[UNIT] ChatController', () => {
         { message: QUESTION, historico: [] },
         'O campo historico não é permitido.',
       ],
+      [
+        'a history that is not a list',
+        { message: QUESTION, history: 'oi' },
+        HISTORY_NOT_A_LIST,
+      ],
+      [
+        'more than 3 exchanges',
+        { message: QUESTION, history: Array(4).fill(EXCHANGE) },
+        HISTORY_TOO_LONG,
+      ],
+      [
+        'an exchange that is not an object',
+        { message: QUESTION, history: ['oi'] },
+        HISTORY_NOT_A_LIST,
+      ],
+      [
+        'an exchange with no question',
+        { message: QUESTION, history: [{ answer: 'Sim.' }] },
+        'Escreva a pergunta anterior.',
+      ],
+      [
+        'an earlier question over 500 characters',
+        {
+          message: QUESTION,
+          history: [{ ...EXCHANGE, question: 'a'.repeat(501) }],
+        },
+        'A pergunta anterior pode ter até 500 caracteres.',
+      ],
+      [
+        'an exchange with a blank answer',
+        { message: QUESTION, history: [{ ...EXCHANGE, answer: '  ' }] },
+        'Escreva a resposta anterior.',
+      ],
+      [
+        'an earlier answer over 2,000 characters',
+        {
+          message: QUESTION,
+          history: [{ ...EXCHANGE, answer: 'a'.repeat(2001) }],
+        },
+        'A resposta anterior pode ter até 2000 caracteres.',
+      ],
+      [
+        'another field in an exchange',
+        { message: QUESTION, history: [{ ...EXCHANGE, quando: 'ontem' }] },
+        'O campo quando não é permitido.',
+      ],
     ])('refuses %s with VAL-001', async (_case, body, message) => {
       const response = await post(body).expect(400);
 
@@ -123,6 +172,28 @@ describe('[UNIT] ChatController', () => {
         message: [message],
       });
       expect(service.answer).not.toHaveBeenCalled();
+    });
+
+    it('passes the earlier exchanges on, trimmed, oldest first', async () => {
+      const history = [
+        { question: ' qual ônibus pego? ', answer: 'O das 11:00.\n' },
+        { question: 'e depois?', answer: 'O das 12:00.' },
+        { question: 'quanto custa?', answer: 'R$ 91.' },
+      ];
+
+      await post({ message: QUESTION, history }).expect(200);
+
+      expect(service.answer).toHaveBeenCalledWith(TRIP_ID, QUESTION, [
+        { question: 'qual ônibus pego?', answer: 'O das 11:00.' },
+        history[1],
+        history[2],
+      ]);
+    });
+
+    it('takes an empty history and answers as with none', async () => {
+      await post({ message: QUESTION, history: [] }).expect(200);
+
+      expect(service.answer).toHaveBeenCalledWith(TRIP_ID, QUESTION, []);
     });
 
     it('takes exactly 500 characters, counted as code points', async () => {
@@ -134,7 +205,7 @@ describe('[UNIT] ChatController', () => {
 
       await post({ message }).expect(200);
 
-      expect(service.answer).toHaveBeenCalledWith(TRIP_ID, message);
+      expect(service.answer).toHaveBeenCalledWith(TRIP_ID, message, []);
     });
 
     it('refuses the 11th request within a minute with REQ-001', async () => {

@@ -35,6 +35,11 @@ const clean = (text: string) => text.replace(CONNECTORS, '').trim();
 const NOT_A_DEPARTURE =
   /(?:antes|depois|até|check-?in|check-?out|chegar|chegada|entrada|saída|sair|almoço|jantar|voo)\D{0,12}$/i;
 
+// A line of the search that is no departure: "Não encontrei horários após
+// 12:00", "Saídas depois das 12:00:".
+const NOTHING_FOUND = /(?<!\p{L})(?:não encontr|nenhum)/iu;
+const LIMIT = /(?:após|apos|depois|antes|até)\D{0,12}$/i;
+
 // "lines": one departure per line, leaving then arriving, as the search
 // writes them. "each": every time of the text is a departure, as in a question.
 export function parseDepartures(
@@ -48,6 +53,9 @@ export function parseDepartures(
   return text.split('\n').flatMap((line) => {
     const [first, second] = clockTimes(line);
     if (!first) return [];
+    // Only before the first time: "nenhuma parada" may be a detail.
+    const opening = line.slice(0, first.start);
+    if (NOTHING_FOUND.test(opening) || LIMIT.test(opening)) return [];
     const length = second
       ? (minutes(second.time) - minutes(first.time) + DAY) % DAY
       : 0;
@@ -205,14 +213,25 @@ function reasons(
     : `${text}. A duração da viagem não é conhecida.`;
 }
 
-const listed = (departures: Departure[]) =>
-  departures
-    .map(({ leave, arrive, details }) =>
-      [arrive ? `${leave} a ${arrive}` : leave, details]
-        .filter(Boolean)
-        .join(', '),
-    )
-    .join('; ');
+const written = ({ leave, arrive, details }: Departure) =>
+  [arrive ? `${leave} a ${arrive}` : leave, details].filter(Boolean).join(', ');
+const listed = (departures: Departure[]) => departures.map(written).join('; ');
+const times = ({ leave, arrive }: Departure) =>
+  arrive ? `${leave} a ${arrive}` : leave;
+
+// The family may prefer another one, as a search page would show them all.
+function others(departures: Departure[], picked: Departure): string {
+  const rest = [
+    ...new Set(
+      [...departures]
+        .sort((a, b) => minutes(a.leave) - minutes(b.leave))
+        .filter((departure) => departure !== picked)
+        .map(times)
+        .filter((text) => text !== times(picked)),
+    ),
+  ];
+  return rest.length ? ` Outras opções: ${rest.join('; ')}.` : '';
+}
 
 export function departureText(
   departures: Departure[],
@@ -229,5 +248,5 @@ export function departureText(
   }
   const { leave, arrive, details } = picked.departure;
   const name = `O melhor horário é o das ${leave}${arrive ? `, que chega às ${arrive}` : ''}${details ? ` (${details})` : ''}.`;
-  return `${name} ${reasons(picked.departure, leaving, goingTo)}`;
+  return `${name} ${reasons(picked.departure, leaving, goingTo)}${others(departures, picked.departure)}`;
 }

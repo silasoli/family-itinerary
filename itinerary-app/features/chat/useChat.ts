@@ -3,6 +3,7 @@ import { useRef, useState } from 'react'
 import { Alert, Linking } from 'react-native'
 
 import { useAskChat } from '@/hooks/mutations/useAskChat'
+import { type ChatExchange, historyOf } from './history'
 import { getApiErrorId, getApiErrorMessages } from '@/lib/api-error'
 
 export const MESSAGE_MAX_LENGTH = 500
@@ -24,7 +25,8 @@ export type ChatMessage =
   | { id: string; kind: 'error'; text: string; question?: string }
 
 // The messages live only here, as the API keeps nothing: closing the app or
-// opening another trip's chat starts over.
+// opening another trip's chat starts over. The last exchanges go with each
+// question, so the AI understands a follow-up.
 export function useChat(tripId: string) {
   const { mutateAsync: ask, isPending } = useAskChat()
   const [draft, setDraft] = useState('')
@@ -34,13 +36,20 @@ export function useChat(tripId: string) {
   const nextId = useRef(0)
   const newId = () => String(++nextId.current)
 
-  const fetchAnswer = async (question: string) => {
-    const thinkingId = newId()
-    setMessages((current) => [...current, { id: thinkingId, kind: 'thinking' }])
-
+  // The reply takes the place of `thinkingId`, so a retried question keeps its
+  // answer right after it.
+  const fetchAnswer = async (
+    question: string,
+    history: ChatExchange[],
+    thinkingId: string,
+  ) => {
     let reply: ChatMessage
     try {
-      const { answer, directionsUrl } = await ask({ tripId, message: question })
+      const { answer, directionsUrl } = await ask({
+        tripId,
+        message: question,
+        history,
+      })
       reply = { id: newId(), kind: 'answer', text: answer, directionsUrl }
     } catch (err) {
       // No answer at all (no signal, or 20 s gone) and the AI being down are
@@ -63,19 +72,27 @@ export function useChat(tripId: string) {
     const question = draft.trim()
     if (!question || isPending) return
     setDraft('')
+    const thinkingId = newId()
     setMessages((current) => [
       ...current,
       { id: newId(), kind: 'question', text: question },
+      { id: thinkingId, kind: 'thinking' },
     ])
-    fetchAnswer(question)
+    fetchAnswer(question, historyOf(messages), thinkingId)
   }
 
   const retry = (errorId: string, question: string) => {
     if (isPending) return
+    const thinkingId = newId()
     setMessages((current) =>
-      current.filter((message) => message.id !== errorId),
+      current.map((message) =>
+        message.id === errorId ? { id: thinkingId, kind: 'thinking' } : message,
+      ),
     )
-    fetchAnswer(question)
+    // The error follows its question: only what came before that question
+    // goes along, as when it was first asked.
+    const asked = messages.findIndex((message) => message.id === errorId) - 1
+    fetchAnswer(question, historyOf(messages.slice(0, asked)), thinkingId)
   }
 
   const openDirections = async (url: string) => {

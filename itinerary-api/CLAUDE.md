@@ -144,4 +144,8 @@ npm run migration:run
   a third call with no tools names the appointments around them, and the code
   picks one (`src/chat/departures.ts`): the AI got the clock times wrong when it
   picked. Two times or more written in the question are the options, with no
-  search.
+  search. A search that names a bus, train or transfer with times takes that
+  path even when the first call does not ask for it, and the answer lists every
+  other departure found.
+- The chat keeps no conversation: the app sends the last 3 exchanges in
+  `history`, which only the calls with no tools read, never the search.

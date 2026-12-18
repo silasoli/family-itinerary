@@ -36,4 +36,24 @@ describe('apiAskChat', () => {
       directionsUrl: null,
     })
   })
+
+  it('sends the question alone when there is no history', async () => {
+    post.mockResolvedValue({ data: { answer: 'Sim.', directionsUrl: null } })
+
+    await apiAskChat('trip', 'vai chover?')
+
+    expect(post.mock.calls[0][1]).toEqual({ message: 'vai chover?' })
+  })
+
+  it('sends the history with the question', async () => {
+    post.mockResolvedValue({ data: { answer: 'Sim.', directionsUrl: null } })
+    const history = [{ question: 'qual ônibus pego?', answer: 'O das 11:00.' }]
+
+    await apiAskChat('trip', 'e depois do check-out?', history)
+
+    expect(post.mock.calls[0][1]).toEqual({
+      message: 'e depois do check-out?',
+      history,
+    })
+  })
 })
