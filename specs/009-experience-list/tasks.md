@@ -79,7 +79,7 @@ Paths are written from the repository's root.
 
 **Checkpoint**: `npm run typecheck`, `npm run lint`, `npm test` green in `itinerary-app`, and every scenario of quickstart 2 checked on the phone.
 
-**Pending (review of 2026-12-18)**: T009, T011, T012 and T013 were committed with the checks green but not yet tried on a phone. The owner checks quickstart 2 before the merge.
+**Phone check (review of 2026-12-18)**: T009, T011, T012 and T013 were committed with the checks green before being tried on a phone. The owner checked quickstart 2 on the phone on 2026-12-18, after the review's fix of the saving marks.
 
 ---
 
