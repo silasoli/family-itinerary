@@ -75,7 +75,7 @@ Paths are written from the repository's root.
 **Independent Test**: spec, User Story 3.
 
 - [X] T012 [US3] Make the card's "Já fomos" check box a `Pressable` with Ionicons `checkbox`/`square-outline` (research R5) that sends `PATCH { visited }` with the new value, busy while saving, the card moving only after the API answers, and a failure shown in the `ErrorBox` above the list (spec, Clarifications). Checked on the phone.
-- [ ] T013 [US3] Add editing and delete: tapping a card opens `itinerary-app/app/(app)/experiences/[id]/edit.tsx`, the same form loaded from `useGetExperience`, headed "Editar experiência", with "Apagar experiência" and its confirmation "Apagar esta experiência?" ("Apagar", "Cancelar"); after saving or deleting, back to the list; `EXP-001` in the form's box. Checked on the phone.
+- [X] T013 [US3] Add editing and delete: tapping a card opens `itinerary-app/app/(app)/experiences/[id]/edit.tsx`, the same form loaded from `useGetExperience`, headed "Editar experiência", with "Apagar experiência" and its confirmation "Apagar esta experiência?" ("Apagar", "Cancelar"); after saving or deleting, back to the list; `EXP-001` in the form's box. Checked on the phone.
 
 **Checkpoint**: `npm run typecheck`, `npm run lint`, `npm test` green in `itinerary-app`, and every scenario of quickstart 2 checked on the phone.
 

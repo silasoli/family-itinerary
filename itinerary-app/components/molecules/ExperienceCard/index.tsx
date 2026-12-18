@@ -8,6 +8,7 @@ import type { Experience } from '@/lib/types/experience'
 
 type Props = {
   experience: Experience
+  onPress: () => void
   onOpenLink: (url: string) => void
   onToggleVisited: () => void
   // The mark waits for the API: the card moves only once it is saved.
@@ -16,6 +17,7 @@ type Props = {
 
 export function ExperienceCard({
   experience,
+  onPress,
   onOpenLink,
   onToggleVisited,
   isSavingMark,
@@ -24,7 +26,12 @@ export function ExperienceCard({
 
   return (
     <View style={styles.card}>
-      <View style={styles.text}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityHint="Abre para editar"
+        onPress={onPress}
+        style={({ pressed }) => [styles.text, pressed && styles.pressedText]}
+      >
         <Text
           variant="subheading"
           color={visited ? colors.textSubtle : colors.text}
@@ -41,7 +48,7 @@ export function ExperienceCard({
             {notes}
           </Text>
         ) : null}
-      </View>
+      </Pressable>
 
       <View style={styles.actions}>
         {link ? (
@@ -114,6 +121,9 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: 1.5,
     borderColor: colors.borderStrong,
+  },
+  pressedText: {
+    opacity: 0.6,
   },
   pressed: {
     backgroundColor: colors.primarySoft,

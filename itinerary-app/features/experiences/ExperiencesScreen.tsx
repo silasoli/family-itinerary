@@ -59,6 +59,12 @@ export function ExperiencesScreen() {
                 <ExperienceCard
                   key={experience.id}
                   experience={experience}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/experiences/[id]/edit',
+                      params: { id: experience.id },
+                    })
+                  }
                   onOpenLink={openLink}
                   onToggleVisited={() => toggleVisited(experience)}
                   isSavingMark={markingId === experience.id}
