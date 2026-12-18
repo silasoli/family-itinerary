@@ -56,6 +56,8 @@ function Conversation({ tripId }: { tripId: string }) {
     send,
     retry,
     openDirections,
+    canStartOver,
+    startOver,
   } = useChat(tripId)
   // An inverted list starts at its end: the newest message stays at the
   // bottom, above the text box, while the keyboard opens and answers arrive.
@@ -64,6 +66,18 @@ function Conversation({ tripId }: { tripId: string }) {
 
   return (
     <KeyboardAvoidingView behavior="padding" style={styles.flex}>
+      {canStartOver ? (
+        <View style={styles.toolbar}>
+          <Button
+            fit
+            variant="Secondary"
+            size="Compact"
+            label="Nova conversa"
+            iconStart={<Ionicons name="add" size={18} color={colors.primary} />}
+            onPress={startOver}
+          />
+        </View>
+      ) : null}
       <FlatList
         inverted
         data={newestFirst}

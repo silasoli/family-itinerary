@@ -25,17 +25,18 @@ describe('historyOf', () => {
     ).toEqual([{ question: 'qual ônibus pego?', answer: 'O das 11:00.' }])
   })
 
-  it('keeps the last 3 exchanges, oldest first', () => {
-    const messages = ['a', 'b', 'c', 'd'].flatMap((text, index) => [
+  it('keeps the last 10 exchanges, oldest first', () => {
+    const texts = 'abcdefghijkl'.split('')
+    const messages = texts.flatMap((text, index) => [
       question(`q${index}`, text),
       answer(`a${index}`, text.toUpperCase()),
     ])
 
-    expect(historyOf(messages)).toEqual([
-      { question: 'b', answer: 'B' },
-      { question: 'c', answer: 'C' },
-      { question: 'd', answer: 'D' },
-    ])
+    expect(historyOf(messages)).toEqual(
+      texts
+        .slice(2)
+        .map((text) => ({ question: text, answer: text.toUpperCase() })),
+    )
   })
 
   it('leaves out a question with an error or still waiting', () => {

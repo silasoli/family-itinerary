@@ -22,5 +22,8 @@ export async function apiGetDayPdf(
     params: { date },
     responseType: 'arraybuffer',
   })
-  return { bytes: data, fileName: fileNameFrom(headers['content-disposition'], date) }
+  return {
+    bytes: data,
+    fileName: fileNameFrom(headers['content-disposition'], date),
+  }
 }

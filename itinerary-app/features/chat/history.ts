@@ -1,7 +1,7 @@
 import type { ChatMessage } from './useChat'
 
-// The API's limits (spec 007, FR-001 and FR-006).
-const HISTORY_SIZE = 3
+// The API's limits (spec 008, FR-007, and spec 007, FR-006).
+const HISTORY_SIZE = 10
 const ANSWER_MAX_LENGTH = 2000
 
 export type ChatExchange = { question: string; answer: string }
@@ -17,7 +17,7 @@ export function historyOf(messages: ChatMessage[]): ChatExchange[] {
       .slice(0, ANSWER_MAX_LENGTH)
       .join('')
       .trim()
-    // The API refuses a blank answer, and it would stay among the last 3.
+    // The API refuses a blank answer, and it would stay among the last 10.
     if (answer) exchanges.push({ question: message.text, answer })
   })
   return exchanges.slice(-HISTORY_SIZE)

@@ -89,7 +89,10 @@ Mirrors avelloz-mobile:
   shows; the AI is the API's business. Its screen follows the API's spec
   `005-ai-appointment-chat` (texts, 18/56 sizes, "Tentar de novo",
   and "Ver trajeto no Google Maps" when the answer brings `directionsUrl`). The
-  messages live only on screen.
+  conversation is saved on the phone, one file per person and trip
+  (`features/chat/storage.ts`), and the last 10 exchanges go along as
+  `history`; "Nova conversa" deletes it (spec `008-chat-agent`). It waits 30 s,
+  past the API's 25.
 
 # Working style
 

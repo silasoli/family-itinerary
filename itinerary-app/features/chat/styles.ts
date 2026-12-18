@@ -52,6 +52,12 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.s200,
   },
+  toolbar: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    paddingHorizontal: spacing.s500,
+    paddingTop: spacing.s300,
+  },
   composer: {
     flexDirection: 'row',
     alignItems: 'flex-end',

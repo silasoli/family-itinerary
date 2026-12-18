@@ -37,6 +37,18 @@ describe('apiAskChat', () => {
     })
   })
 
+  it("waits 30 s, past the API's own 25 s for the AI", async () => {
+    post.mockResolvedValue({ data: { answer: 'Sim.' } })
+
+    await apiAskChat('trip', 'vai chover?')
+
+    expect(post).toHaveBeenCalledWith(
+      '/trips/trip/chat',
+      { message: 'vai chover?' },
+      { timeout: 30_000 },
+    )
+  })
+
   it('sends the question alone when there is no history', async () => {
     post.mockResolvedValue({ data: { answer: 'Sim.', directionsUrl: null } })
 
