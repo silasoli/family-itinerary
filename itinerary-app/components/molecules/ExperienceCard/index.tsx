@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons'
-import { StyleSheet, View } from 'react-native'
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native'
 
 import { Button } from '@/components/atoms/Button'
 import { Text } from '@/components/atoms/Text'
@@ -9,9 +9,17 @@ import type { Experience } from '@/lib/types/experience'
 type Props = {
   experience: Experience
   onOpenLink: (url: string) => void
+  onToggleVisited: () => void
+  // The mark waits for the API: the card moves only once it is saved.
+  isSavingMark: boolean
 }
 
-export function ExperienceCard({ experience, onOpenLink }: Props) {
+export function ExperienceCard({
+  experience,
+  onOpenLink,
+  onToggleVisited,
+  isSavingMark,
+}: Props) {
   const { title, place, notes, link, visited } = experience
 
   return (
@@ -48,19 +56,29 @@ export function ExperienceCard({ experience, onOpenLink }: Props) {
             style={styles.action}
           />
         ) : null}
-        <View
-          style={[styles.action, styles.mark]}
+        <Pressable
+          onPress={onToggleVisited}
+          disabled={isSavingMark}
+          style={({ pressed }) => [
+            styles.action,
+            styles.mark,
+            pressed && styles.pressed,
+          ]}
           accessibilityRole="checkbox"
-          accessibilityState={{ checked: visited }}
+          accessibilityState={{ checked: visited, busy: isSavingMark }}
           accessibilityLabel="Já fomos"
         >
-          <Ionicons
-            name={visited ? 'checkbox' : 'square-outline'}
-            size={24}
-            color={colors.primary}
-          />
+          {isSavingMark ? (
+            <ActivityIndicator size="small" color={colors.primary} />
+          ) : (
+            <Ionicons
+              name={visited ? 'checkbox' : 'square-outline'}
+              size={24}
+              color={colors.primary}
+            />
+          )}
           <Text variant="bodySmStrong">Já fomos</Text>
-        </View>
+        </Pressable>
       </View>
     </View>
   )
@@ -96,5 +114,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: 1.5,
     borderColor: colors.borderStrong,
+  },
+  pressed: {
+    backgroundColor: colors.primarySoft,
   },
 })

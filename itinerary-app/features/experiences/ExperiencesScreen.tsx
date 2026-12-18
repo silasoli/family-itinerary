@@ -4,6 +4,7 @@ import { View } from 'react-native'
 
 import { Button } from '@/components/atoms/Button'
 import { Text } from '@/components/atoms/Text'
+import { ErrorBox } from '@/components/molecules/ErrorBox'
 import { ExperienceCard } from '@/components/molecules/ExperienceCard'
 import { LoadingState } from '@/components/molecules/LoadingState'
 import ScreenApp from '@/components/templates/screen/app'
@@ -21,6 +22,9 @@ export function ExperiencesScreen() {
     isRefreshing,
     refresh,
     openLink,
+    toggleVisited,
+    markingId,
+    markErrors,
   } = useExperiences()
 
   return (
@@ -35,6 +39,8 @@ export function ExperiencesScreen() {
         iconStart={<Ionicons name="add" size={22} color={colors.white} />}
         onPress={() => router.push('/experiences/new')}
       />
+
+      <ErrorBox messages={markErrors} />
 
       {isLoading || !sections ? (
         <LoadingState errorMessages={errorMessages} onRetry={refresh} />
@@ -54,6 +60,8 @@ export function ExperiencesScreen() {
                   key={experience.id}
                   experience={experience}
                   onOpenLink={openLink}
+                  onToggleVisited={() => toggleVisited(experience)}
+                  isSavingMark={markingId === experience.id}
                 />
               ))}
             </View>
