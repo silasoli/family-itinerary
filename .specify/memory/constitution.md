@@ -65,7 +65,8 @@ trip starts on **2026-12-17**. Until delivery, scope is cut to what the trip nee
   exception, allowed by the owner on 2026-12-16: the AI chat that only answers questions
   (issue #28), which writes nothing and needs no migration. A second, allowed on 2026-12-17: the chat picking
   the best departure for the trip (issue #37), which also writes nothing and needs no migration. A third, allowed on 2026-12-17: the chat
-  reading follow-up questions and listing every departure (issue #39), which writes nothing and needs no migration.
+  reading follow-up questions and listing every departure (issue #39), which writes nothing and needs no migration. A fourth, allowed on 2026-12-17: the
+  chat as an agent with read-only tools and its conversation kept on the phone (issue #41), which writes nothing and needs no migration.
 - The project continues after the trip: the data model MUST support many trips, and nothing
   may be hard-coded to the December 2026 trip.
 
@@ -202,4 +203,4 @@ A new runtime dependency is justified in the plan of the feature that needs it.
   Complexity Tracking table, or the plan changes. Reviews check the principles above.
 - Principle III MUST be amended by 2026-12-31 to set the scope horizon after the trip.
 
-**Version**: 1.5.0 | **Ratified**: 2026-12-04 | **Last Amended**: 2026-12-17
+**Version**: 1.6.0 | **Ratified**: 2026-12-04 | **Last Amended**: 2026-12-17
