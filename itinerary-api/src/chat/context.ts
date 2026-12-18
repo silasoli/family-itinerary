@@ -162,3 +162,33 @@ export function tripContext(
     forecast: forecast ?? NO_FORECAST,
   };
 }
+
+// How an appointment touches a day: a check-out "ends" on it, a stay of a
+// week is "under way" on the days between.
+export type DayPart = 'starts and ends' | 'starts' | 'ends' | 'under way';
+
+export interface ContextDay extends CalendarDay {
+  appointments: (ContextAppointment & { onThisDay: DayPart })[];
+}
+
+// The AI left out a check-out that ended on the day asked: the code lists
+// every appointment that touches the day.
+export function dayOf(context: TripContext, date: string): ContextDay | null {
+  const day = context.calendar.find((entry) => entry.date === date);
+  if (!day) return null;
+  return {
+    ...day,
+    appointments: context.appointments
+      .filter(({ start, end }) => start.date <= date && date <= end.date)
+      .map((appointment) => ({
+        ...appointment,
+        onThisDay: partOf(appointment, date),
+      })),
+  };
+}
+
+function partOf({ start, end }: ContextAppointment, date: string): DayPart {
+  if (start.date === date)
+    return end.date === date ? 'starts and ends' : 'starts';
+  return end.date === date ? 'ends' : 'under way';
+}
