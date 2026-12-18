@@ -128,6 +128,7 @@ describe('[UNIT] chatInput', () => {
     it('counts buying a ticket or asking for departures as picking one', () => {
       expect(rules()).toMatch(/preciso comprar a passagem de ônibus/);
       expect(rules()).toMatch(/tem ônibus depois do check-out\?/);
+      expect(rules()).toMatch(/the day but never a time/);
     });
 
     it('leaves the times written in the question to the choice, with no search', () => {

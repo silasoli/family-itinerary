@@ -42,12 +42,13 @@ Seen in production on 2026-12-17, during the trip:
 - **FR-001**: The request takes an optional `history`: at most 3 earlier exchanges, oldest first, each `{ question, answer }`, the question 1 to 500 characters and the answer 1 to 2,000.
 - **FR-002**: The first call and the call with no tools (006) read `history` as earlier messages, escaped as every text from outside, and only to understand what the question refers to. Facts still come only from the trip data, the forecast and the search.
 - **FR-003**: The web search never receives `history`. What reaches it is still only the first call's `searchFor`, under the same refusal of booking codes.
-- **FR-004**: The code takes the departure path when the first call sets `choosesTime`, or when its `searchFor` is a search of times of a bus, train, transfer, ferry or van.
-- **FR-005**: The answer of a pick lists, after the reasons, the other departures found, in time order: "Outras opções: 10:00 a 12:30, Citral; 12:00 a 14:30, Citral.".
+- **FR-004**: The code takes the departure path when the first call sets `choosesTime`, or when its `searchFor` names a bus, train, transfer, ferry or van together with times, a ticket, departures or a clock time.
+- **FR-005**: The answer of a pick lists, after the reasons, the times of the other departures found, in time order, each once: "Outras opções: 10:00 a 12:30; 12:00 a 14:30.". A departure answer keeps up to 800 characters, where any other answer from the web keeps 400.
+- **FR-007**: The search of departures lists every departure of the day, even when it names a time ("após 12h"). A line of the search that says nothing was found, or that names a limit ("após 12:00", "depois das 18h"), is not a departure.
 - **FR-006**: The app sends the last 3 exchanges whose answer it showed, never the opening text or an error, each answer cut to 2,000 characters.
 
 ## Success Criteria
 
-- **SC-001**: With the real AI on the owner's trip, "Preciso comprar a passagem pra amanhã ir p gramado de ônibus" gives a pick and the other options in at least 4 of 5 tries.
-- **SC-002**: After a bus question, "Tem opções após horário de check-out do hotel ritter?" answers with departures after 12:00 in at least 4 of 5 tries.
+- **SC-001**: With the real AI on the owner's trip, "Preciso comprar a passagem pra amanhã ir p gramado de ônibus" gives a pick and the other options in at least 4 of 5 tries. Measured on 2026-12-17: 3 of 3 before the last change, 6.2 to 6.6 s.
+- **SC-002**: After a bus question, "Tem opções após horário de check-out do hotel ritter?" answers with departures after 12:00 in at least 4 of 5 tries. Measured on 2026-12-17, with the history: 5 of 5 read the subject as the bus; 4 of 5 gave the pick and every other option, and the fifth listed the buses after 12:00 (now a departure search too).
 - **SC-003**: Questions that are not about departures, asked with no history, answer as before (the 005 and 006 unit tests pass untouched).

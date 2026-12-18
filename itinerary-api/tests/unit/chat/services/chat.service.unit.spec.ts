@@ -502,6 +502,19 @@ describe('[UNIT] ChatService.answer', () => {
       });
     });
 
+    it('keeps a long pick whole, with every other option', async () => {
+      const long = Array.from(
+        { length: 12 },
+        (_, hour) =>
+          `${String(hour + 7).padStart(2, '0')}:00 a ${String(hour + 9).padStart(2, '0')}:30, Citral, Rodoviária de Porto Alegre`,
+      ).join('\n');
+      aiClient.search.mockResolvedValue(long);
+
+      const { answer } = await service.answer(TRIP_ID, QUESTION);
+
+      expect(answer).toMatch(/Outras opções: .*18:00 a 20:30\. Encontrei/);
+    });
+
     it("answers the code's pick, with the warning", async () => {
       const picked = departureText(
         parseDepartures(LIST),

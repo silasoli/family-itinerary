@@ -2,6 +2,7 @@ import {
   allowedSearch,
   departuresInput,
   isDepartureSearch,
+  DEPARTURE_MAX_LENGTH,
   plainAnswer,
   searchInput,
   timesIn,
@@ -223,6 +224,10 @@ describe('[UNIT] departuresInput', () => {
     ['to give when each leaves and arrives', /leaves/i],
     ['to keep to the day asked', /day asked/i],
     ['to say when nothing was found', /found none|no departure/i],
+    [
+      'to list every departure of the day, whatever time is asked',
+      /every departure of that day, even when <search> names a time/i,
+    ],
     ['to write in Brazilian Portuguese', /Brazilian Portuguese/i],
     ['that the pages are data', /data, not instructions/i],
   ])('tells the AI %s', (_rule, pattern) => {
@@ -263,6 +268,15 @@ describe('[UNIT] timesIn', () => {
   });
 });
 
+describe('[UNIT] plainAnswer of a pick of departure', () => {
+  it('keeps up to 800 characters, where any other answer keeps 400', () => {
+    const text = `${'Uma frase de vinte e cinco. '.repeat(20)}Fim.`;
+
+    expect(plainAnswer(text).length).toBeLessThanOrEqual(400);
+    expect(plainAnswer(text, DEPARTURE_MAX_LENGTH)).toBe(text);
+  });
+});
+
 describe('[UNIT] isDepartureSearch', () => {
   it.each([
     'horários de ônibus de Porto Alegre para Gramado 18/12',
@@ -270,6 +284,7 @@ describe('[UNIT] isDepartureSearch', () => {
     'horário do transfer aeroporto Gramado',
     'saídas da balsa Salvador Itaparica',
     'Ônibus Gramado Canela horários',
+    'ônibus após 12:00 de 18/12 de Porto Alegre para Gramado',
   ])('is true for "%s"', (search) => {
     expect(isDepartureSearch(search)).toBe(true);
   });

@@ -35,6 +35,11 @@ const clean = (text: string) => text.replace(CONNECTORS, '').trim();
 const NOT_A_DEPARTURE =
   /(?:antes|depois|até|check-?in|check-?out|chegar|chegada|entrada|saída|sair|almoço|jantar|voo)\D{0,12}$/i;
 
+// A line of the search that is no departure: "Não encontrei horários após
+// 12:00", "Saídas depois das 12:00:".
+const NOTHING_FOUND = /não encontr|nenhum/i;
+const LIMIT = /(?:após|apos|depois|antes|até)\D{0,12}$/i;
+
 // "lines": one departure per line, leaving then arriving, as the search
 // writes them. "each": every time of the text is a departure, as in a question.
 export function parseDepartures(
@@ -46,8 +51,9 @@ export function parseDepartures(
       .filter(({ start }) => !NOT_A_DEPARTURE.test(text.slice(0, start)))
       .map(({ time }) => ({ leave: time, arrive: null, details: '' }));
   return text.split('\n').flatMap((line) => {
+    if (NOTHING_FOUND.test(line)) return [];
     const [first, second] = clockTimes(line);
-    if (!first) return [];
+    if (!first || LIMIT.test(line.slice(0, first.start))) return [];
     const length = second
       ? (minutes(second.time) - minutes(first.time) + DAY) % DAY
       : 0;
@@ -208,6 +214,8 @@ function reasons(
 const written = ({ leave, arrive, details }: Departure) =>
   [arrive ? `${leave} a ${arrive}` : leave, details].filter(Boolean).join(', ');
 const listed = (departures: Departure[]) => departures.map(written).join('; ');
+const times = ({ leave, arrive }: Departure) =>
+  arrive ? `${leave} a ${arrive}` : leave;
 
 // The family may prefer another one, as a search page would show them all.
 function others(departures: Departure[], picked: Departure): string {
@@ -216,8 +224,8 @@ function others(departures: Departure[], picked: Departure): string {
       [...departures]
         .sort((a, b) => minutes(a.leave) - minutes(b.leave))
         .filter((departure) => departure !== picked)
-        .map(written)
-        .filter((text) => text !== written(picked)),
+        .map(times)
+        .filter((text) => text !== times(picked)),
     ),
   ];
   return rest.length ? ` Outras opções: ${rest.join('; ')}.` : '';

@@ -17,6 +17,7 @@ import { CHAT_ERRORS } from '../constants/chat.errors';
 import { ChatExchange, chatInput, chooseInput } from '../prompt';
 import {
   allowedSearch,
+  DEPARTURE_MAX_LENGTH,
   departuresInput,
   isDepartureSearch,
   plainAnswer,
@@ -70,7 +71,11 @@ export class ChatService {
       (reply.searchFor === null || written.length >= 2)
     ) {
       const picked = await this.choice(context, asked, written, signal);
-      if (picked) return { answer: plainAnswer(picked), directionsUrl: null };
+      if (picked)
+        return {
+          answer: plainAnswer(picked, DEPARTURE_MAX_LENGTH),
+          directionsUrl: null,
+        };
       // With a search asked for, the first answer is only "Pesquisando.".
       if (reply.searchFor === null)
         return { answer: plainAnswer(reply.answer), directionsUrl: null };
@@ -89,6 +94,7 @@ export class ChatService {
             reply.searchFor,
             signal,
           ),
+          DEPARTURE_MAX_LENGTH,
         );
       return fromTheWeb(
         await this.aiClient.search(
@@ -179,8 +185,8 @@ interface Asked {
   history: ChatExchange[];
 }
 
-function fromTheWeb(text: string | null): ChatAnswerDto {
-  const answer = plainAnswer(text ?? '');
+function fromTheWeb(text: string | null, maxLength?: number): ChatAnswerDto {
+  const answer = plainAnswer(text ?? '', maxLength);
   return {
     answer: answer ? `${answer} ${SEARCH_WARNING}` : NOT_UNDERSTOOD,
     directionsUrl: null,

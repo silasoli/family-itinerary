@@ -77,6 +77,16 @@ describe('[UNIT] parseDepartures', () => {
     ).toBeNull();
   });
 
+  it.each([
+    'Não encontrei horários de ônibus para Gramado após 12:00.',
+    'Nenhum ônibus depois das 18:00.',
+    'Saídas depois das 12:00:',
+  ])('reads no departure in "%s"', (line) => {
+    expect(parseDepartures(`${line}\n12:30 a 15:15, Citral`)).toEqual([
+      { leave: '12:30', arrive: '15:15', details: 'Citral' },
+    ]);
+  });
+
   it('reads an arrival after midnight', () => {
     expect(parseDepartures('22:30 a 00:45, Citral')[0].arrive).toBe('00:45');
   });
@@ -172,7 +182,7 @@ describe('[UNIT] pickDeparture', () => {
 describe('[UNIT] departureText', () => {
   it('names the departure, its arrival, the rest of its line and the reasons', () => {
     expect(departureText(parseDepartures(FOUND), RITTER, SKY)).toBe(
-      'O melhor horário é o das 11:00, que chega às 13:30 (Citral, Rodoviária de Porto Alegre). Dá para deixar a hospedagem Ritter Hotéis até as 12:00, e ele chega 30 min antes da entrada na hospedagem Sky Borges Hotel, às 14:00. Outras opções: 07:30 a 10:15, Citral, Rodoviária de Porto Alegre; 12:30 a 15:15, Citral, Rodoviária de Porto Alegre; 15:00 a 17:30, Citral, Rodoviária de Porto Alegre.',
+      'O melhor horário é o das 11:00, que chega às 13:30 (Citral, Rodoviária de Porto Alegre). Dá para deixar a hospedagem Ritter Hotéis até as 12:00, e ele chega 30 min antes da entrada na hospedagem Sky Borges Hotel, às 14:00. Outras opções: 07:30 a 10:15; 12:30 a 15:15; 15:00 a 17:30.',
     );
   });
 
@@ -245,7 +255,7 @@ describe('[UNIT] departureText', () => {
         RITTER,
         SKY,
       ),
-    ).toMatch(/Outras opções: 09:00 a 11:30, Citral; 13:00 a 15:30, Citral\.$/);
+    ).toMatch(/Outras opções: 09:00 a 11:30; 13:00 a 15:30\.$/);
   });
 
   it('lists no other option when there is only one', () => {

@@ -172,7 +172,9 @@ answer comes from the trip's appointments, the destination's weather forecast
 restaurants and opening hours, a web search that receives no trip data but the
 destination. Asked which bus or transfer to take, it lists the departures it
 finds, or the times written in the question, and answers the one that fits the
-appointments around it, such as a check-out and the next check-in.
+appointments around it, such as a check-out and the next check-in, then the
+other options. The body may carry `history`, the last 3 exchanges shown, so a
+follow-up question ("e depois do check-out?") is understood.
 `directionsUrl` opens Google Maps with the way to an appointment,
 or is `null`. The chat only reads and stores nothing.
 
