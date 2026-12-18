@@ -4,4 +4,8 @@ export const QUERY_KEYS = {
     all: ['trips'] as const,
     detail: (id: string) => ['trips', id] as const,
   },
+  experiences: {
+    all: ['experiences'] as const,
+    detail: (id: string) => ['experiences', id] as const,
+  },
 } as const

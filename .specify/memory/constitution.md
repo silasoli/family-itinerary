@@ -37,8 +37,11 @@ The API stores only what the family needs to plan and follow a trip.
   trip data but the destination, the date and time there and the subject searched.
 - Secrets never appear in logs or responses: login codes are stored hashed, and logs MUST NOT
   contain login codes, tokens, signing secrets or provider credentials.
-- Trip data is kept indefinitely as the family's history. Nothing expires or is purged
-  automatically.
+- Besides trips, the API stores the family's list of experiences to remember: a title and an
+  optional place, link and note, and whether the family already went. It belongs to no trip,
+  and it is text, like the rest.
+- Trip data and the list of experiences are kept indefinitely as the family's history. Nothing
+  expires or is purged automatically.
 
 Rationale: what is never collected cannot leak, and the free database tier has little room.
 
@@ -66,7 +69,11 @@ trip starts on **2026-12-17**. Until delivery, scope is cut to what the trip nee
   (issue #28), which writes nothing and needs no migration. A second, allowed on 2026-12-17: the chat picking
   the best departure for the trip (issue #37), which also writes nothing and needs no migration. A third, allowed on 2026-12-17: the chat
   reading follow-up questions and listing every departure (issue #39), which writes nothing and needs no migration. A fourth, allowed on 2026-12-17: the
-  chat as an agent with read-only tools and its conversation kept on the phone (issue #41), which writes nothing and needs no migration.
+  chat as an agent with read-only tools and its conversation kept on the phone (issue #41), which writes nothing and needs no migration. A fifth, allowed on
+  2026-12-17: the family's list of experiences (issue #44), with one additive migration that
+  creates its table, run by hand against production before the deploy that uses it. That list
+  is not the "checklists and tasks" left out of scope: it holds places to visit, not tasks of a
+  trip.
 - The project continues after the trip: the data model MUST support many trips, and nothing
   may be hard-coded to the December 2026 trip.
 
@@ -203,4 +210,4 @@ A new runtime dependency is justified in the plan of the feature that needs it.
   Complexity Tracking table, or the plan changes. Reviews check the principles above.
 - Principle III MUST be amended by 2026-12-31 to set the scope horizon after the trip.
 
-**Version**: 1.6.0 | **Ratified**: 2026-12-04 | **Last Amended**: 2026-12-17
+**Version**: 1.7.0 | **Ratified**: 2026-12-04 | **Last Amended**: 2026-12-17

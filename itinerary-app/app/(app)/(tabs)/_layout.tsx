@@ -51,6 +51,19 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="experiences"
+        options={{
+          title: 'Experiências',
+          tabBarIcon: ({ color, focused, size }) => (
+            <Ionicons
+              name={focused ? 'bookmark' : 'bookmark-outline'}
+              size={size}
+              color={color as string}
+            />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="chat"
         options={{
           title: 'Perguntar',
