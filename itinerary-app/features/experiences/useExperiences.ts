@@ -16,15 +16,18 @@ export function useExperiences() {
   useRefreshOnFocus(refetch)
 
   const { mutateAsync: updateExperience } = useUpdateExperience()
-  const [markingId, setMarkingId] = useState<string | null>(null)
+  // A set, not one id: two cards can be saving at once, and each stays busy
+  // until its own answer arrives.
+  const [markingIds, setMarkingIds] = useState<ReadonlySet<string>>(new Set())
   const [markErrors, setMarkErrors] = useState<string[]>([])
 
   // Sends the value the box will show, never "toggle": two people marking at
   // once both leave it marked. The mutation resolves once the list is read
   // again, so the card moves only after the API has saved it.
   const toggleVisited = async (experience: Experience) => {
+    if (markingIds.has(experience.id)) return
     setMarkErrors([])
-    setMarkingId(experience.id)
+    setMarkingIds((ids) => new Set(ids).add(experience.id))
     try {
       await updateExperience({
         id: experience.id,
@@ -35,7 +38,11 @@ export function useExperiences() {
       // An experience deleted meanwhile leaves the list with the message.
       void refetch()
     } finally {
-      setMarkingId(null)
+      setMarkingIds((ids) => {
+        const next = new Set(ids)
+        next.delete(experience.id)
+        return next
+      })
     }
   }
 
@@ -55,7 +62,7 @@ export function useExperiences() {
     refresh: () => refetch(),
     openLink,
     toggleVisited,
-    markingId,
+    markingIds,
     markErrors,
   }
 }

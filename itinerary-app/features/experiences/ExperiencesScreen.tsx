@@ -23,7 +23,7 @@ export function ExperiencesScreen() {
     refresh,
     openLink,
     toggleVisited,
-    markingId,
+    markingIds,
     markErrors,
   } = useExperiences()
 
@@ -67,7 +67,7 @@ export function ExperiencesScreen() {
                   }
                   onOpenLink={openLink}
                   onToggleVisited={() => toggleVisited(experience)}
-                  isSavingMark={markingId === experience.id}
+                  isSavingMark={markingIds.has(experience.id)}
                 />
               ))}
             </View>
