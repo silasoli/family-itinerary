@@ -63,7 +63,7 @@ Paths are written from the repository's root.
 
 **Independent Test**: spec, User Story 2.
 
-- [ ] T010 [US2] Write `itinerary-app/features/experiences/sections.ts`, tests first in `sections.test.ts`: splits the API's list into "Ainda não fomos" and "Já fomos" keeping its order, with counts, and leaves out an empty section.
+- [X] T010 [US2] Write `itinerary-app/features/experiences/sections.ts`, tests first in `sections.test.ts`: splits the API's list into "Ainda não fomos" and "Já fomos" keeping its order, with counts, and leaves out an empty section.
 - [ ] T011 [US2] Build the list: `itinerary-app/features/experiences/ExperiencesScreen.tsx`, `useExperiences.ts` (as `useTrips`, with `useRefreshOnFocus` and `RefreshControl`), `styles.ts`, and the card `itinerary-app/components/molecules/ExperienceCard/index.tsx` (title, place, note cut at two lines, "Abrir link" with `Linking.openURL` only with a link, muted title when done); the empty state and the connection error with "Tentar de novo" as spec "What the family sees"; the route `itinerary-app/app/(app)/(tabs)/experiences.tsx` renders it. The mark shows here, still read-only. Checked on the phone (quickstart 2).
 
 ---
