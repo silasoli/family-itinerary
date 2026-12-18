@@ -25,7 +25,7 @@ Paths are written from the repository's root.
 
 **Purpose**: the amendment that lets the feature exist, and the shared field helpers.
 
-- [ ] T001 Amend `.specify/memory/constitution.md` as the owner allowed on 2026-12-17 (spec, Clarifications and Assumptions; plan, Constitution Check): Principle II adds the family's list of experiences, kept for future trips, to what the API stores; Principle III gets a fifth exception for the experience list (issue #44), with one additive migration run by hand in production, and says this list is not the "checklists and tasks" left out of scope. Bump the version and amendment date as the file's governance section asks. Docs only.
+- [X] T001 Amend `.specify/memory/constitution.md` as the owner allowed on 2026-12-17 (spec, Clarifications and Assumptions; plan, Constitution Check): Principle II adds the family's list of experiences, kept for future trips, to what the API stores; Principle III gets a fifth exception for the experience list (issue #44), with one additive migration run by hand in production, and says this list is not the "checklists and tasks" left out of scope. Bump the version and amendment date as the file's governance section asks. Docs only.
 - [ ] T002 Move `optionalText` and `optionalLine` unchanged from `itinerary-api/src/appointments/dto/appointment-fields.ts` to `itinerary-api/src/common/validation/fields.ts`, exported, and import them back in the appointments (research R2). No new test: the existing appointments tests must stay green.
 
 ---
