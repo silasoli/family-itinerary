@@ -4,6 +4,7 @@ import OpenAI from 'openai';
 import { CHAT_ERRORS } from '../../../../src/chat/constants/chat.errors';
 import type { ChatMessage } from '../../../../src/chat/prompt';
 import { AiClient } from '../../../../src/chat/services/ai-client.service';
+import { TOOLS } from '../../../../src/chat/tools';
 import {
   answering,
   apiError,
@@ -25,22 +26,24 @@ const INPUT: ChatMessage[] = [
   { role: 'user', content: USER_TEXT },
 ];
 const ANSWER = 'Amanhã tem o jantar.';
-const reply = (
-  answer: unknown = ANSWER,
-  directionsTo: unknown = null,
-  usesForecast: unknown = false,
-  searchFor: unknown = null,
-  choosesTime: unknown = false,
-) =>
-  completed(
-    JSON.stringify({
-      answer,
-      directionsTo,
-      usesForecast,
-      searchFor,
-      choosesTime,
-    }),
-  );
+const functionCall = (name: string, args: object, callId = 'call_1') => ({
+  type: 'function_call',
+  id: `fc_${callId}`,
+  call_id: callId,
+  name,
+  arguments: JSON.stringify(args),
+  status: 'completed',
+});
+const calling = (...calls: object[]) => ({
+  id: 'resp_1',
+  object: 'response',
+  created_at: 0,
+  status: 'completed',
+  model: 'gpt-4.1-mini-2025-04-14',
+  output: calls,
+  usage: USAGE,
+});
+const TOOL = TOOLS[0];
 
 const configWith = (values: Record<string, string> = {}): ConfigService =>
   ({
@@ -50,7 +53,7 @@ const configWith = (values: Record<string, string> = {}): ConfigService =>
 const clientOver = (openai: OpenAI | null, values?: Record<string, string>) =>
   new AiClient(openai, configWith(values));
 
-describe('AiClient.ask', () => {
+describe('AiClient.converse', () => {
   let log: jest.SpyInstance;
   let warn: jest.SpyInstance;
   let error: jest.SpyInstance;
@@ -75,10 +78,10 @@ describe('AiClient.ask', () => {
   };
 
   describe('request', () => {
-    it('sends one POST to /v1/responses with the contract body', async () => {
+    it('sends one POST to /v1/responses with the tools, kept nowhere', async () => {
       const fake = answering(completed(ANSWER));
 
-      await clientOver(fake.client).ask(INPUT);
+      await clientOver(fake.client).converse(INPUT, [TOOL]);
 
       expect(fake.fetch).toHaveBeenCalledTimes(1);
       expect(fake.sentUrl()).toMatch(/\/v1\/responses$/);
@@ -87,42 +90,28 @@ describe('AiClient.ask', () => {
       expect(body).toEqual({
         model: 'gpt-4.1-mini',
         input: INPUT,
-        max_output_tokens: 400,
+        tools: [TOOL],
+        max_output_tokens: 700,
         store: false,
-        text: {
-          format: {
-            type: 'json_schema',
-            name: 'chat_answer',
-            strict: true,
-            schema: {
-              type: 'object',
-              properties: {
-                answer: { type: 'string' },
-                directionsTo: { type: ['integer', 'null'] },
-                usesForecast: { type: 'boolean' },
-                searchFor: { type: ['string', 'null'] },
-                choosesTime: { type: 'boolean' },
-              },
-              required: [
-                'answer',
-                'directionsTo',
-                'usesForecast',
-                'searchFor',
-                'choosesTime',
-              ],
-              additionalProperties: false,
-            },
-          },
-        },
       });
       expect(body).not.toHaveProperty('temperature');
-      expect(body).not.toHaveProperty('tools');
+    });
+
+    it('sends no tools on the last round', async () => {
+      const fake = answering(completed(ANSWER));
+
+      await clientOver(fake.client).converse(INPUT, null);
+
+      expect(fake.sentBody()).not.toHaveProperty('tools');
     });
 
     it('uses OPENAI_MODEL when it is set', async () => {
       const fake = answering(completed(ANSWER));
 
-      await clientOver(fake.client, { OPENAI_MODEL: 'gpt-4.1' }).ask(INPUT);
+      await clientOver(fake.client, { OPENAI_MODEL: 'gpt-4.1' }).converse(
+        INPUT,
+        null,
+      );
 
       expect(fake.sentBody().model).toBe('gpt-4.1');
     });
@@ -130,96 +119,54 @@ describe('AiClient.ask', () => {
     it('gives the fetch a signal', async () => {
       const fake = answering(completed(ANSWER));
 
-      await clientOver(fake.client).ask(INPUT);
+      await clientOver(fake.client).converse(INPUT, null);
 
       expect(fake.sentInit()?.signal).toBeInstanceOf(AbortSignal);
     });
   });
 
   describe('answers', () => {
-    it.each([null, 4])(
-      'returns the answer, trimmed, with directionsTo %s',
-      async (directionsTo) => {
-        const fake = answering(reply(` ${ANSWER} `, directionsTo));
+    it('returns the answer, trimmed, with no calls', async () => {
+      const fake = answering(completed(`  ${ANSWER}\n`));
 
-        await expect(clientOver(fake.client).ask(INPUT)).resolves.toEqual({
-          answer: ANSWER,
-          directionsTo,
-          usesForecast: false,
-          searchFor: null,
-          choosesTime: false,
-        });
-      },
-    );
-
-    it.each(['Pesquisando.', ''])(
-      'returns the search asked for, trimmed, whatever the answer ("%s")',
-      async (answer) => {
-        const fake = answering(reply(answer, null, false, ' farmácia Barra '));
-
-        await expect(clientOver(fake.client).ask(INPUT)).resolves.toMatchObject(
-          { searchFor: 'farmácia Barra' },
-        );
-      },
-    );
-
-    it('returns whether the question picks a departure', async () => {
-      const fake = answering(
-        reply('Pesquisando.', null, false, 'ônibus', true),
-      );
-
-      await expect(clientOver(fake.client).ask(INPUT)).resolves.toMatchObject({
-        searchFor: 'ônibus',
-        choosesTime: true,
-      });
+      await expect(
+        clientOver(fake.client).converse(INPUT, [TOOL]),
+      ).resolves.toEqual({ text: ANSWER, calls: [] });
     });
 
-    it('takes a reply without choosesTime as false, as another model may give', async () => {
+    it('returns every call the AI asks for, in order', async () => {
       const fake = answering(
-        completed(
-          JSON.stringify({
-            answer: ANSWER,
-            directionsTo: null,
-            usesForecast: false,
-            searchFor: null,
-          }),
+        calling(
+          functionCall('dia', { date: '2026-12-20' }, 'call_1'),
+          functionCall('previsao', { date: '2026-12-20' }, 'call_2'),
         ),
       );
 
-      await expect(clientOver(fake.client).ask(INPUT)).resolves.toMatchObject({
-        choosesTime: false,
-      });
-    });
-
-    it('returns whether the answer uses the forecast', async () => {
-      const fake = answering(reply(ANSWER, null, true));
-
-      await expect(clientOver(fake.client).ask(INPUT)).resolves.toMatchObject({
-        usesForecast: true,
+      await expect(
+        clientOver(fake.client).converse(INPUT, [TOOL]),
+      ).resolves.toEqual({
+        text: '',
+        calls: [
+          { callId: 'call_1', name: 'dia', arguments: '{"date":"2026-12-20"}' },
+          {
+            callId: 'call_2',
+            name: 'previsao',
+            arguments: '{"date":"2026-12-20"}',
+          },
+        ],
       });
     });
 
     it.each([
       ['incomplete', incomplete()],
       ['blank', blank()],
-      ['without a message output', withoutMessage()],
-      ['JSON with a blank answer', reply('  ')],
-      ['JSON with no text as the answer', reply(42)],
-      ['JSON with a directionsTo that is no number', reply(ANSWER, '4')],
-      ['JSON with a fractional directionsTo', reply(ANSWER, 1.5)],
-      ['JSON without directionsTo', completed(`{"answer":"${ANSWER}"}`)],
-      ['JSON with a usesForecast that is no boolean', reply(ANSWER, null, 1)],
-      ['JSON with a searchFor that is no text', reply(ANSWER, null, false, 1)],
-      [
-        'JSON with a choosesTime that is no boolean',
-        reply(ANSWER, null, false, null, 'sim'),
-      ],
-      ['JSON null', completed('null')],
-      ['not JSON', completed(ANSWER)],
+      ['without any output', withoutMessage()],
     ])('returns null when the answer is %s', async (_name, body) => {
       const fake = answering(body);
 
-      await expect(clientOver(fake.client).ask(INPUT)).resolves.toBeNull();
+      await expect(
+        clientOver(fake.client).converse(INPUT, [TOOL]),
+      ).resolves.toBeNull();
     });
   });
 
@@ -227,23 +174,23 @@ describe('AiClient.ask', () => {
     it('refuses with CHAT-001 and no request when there is no client', async () => {
       const fake = answering(completed(ANSWER));
 
-      await expect(clientOver(null).ask(INPUT)).rejects.toBe(
+      await expect(clientOver(null).converse(INPUT, null)).rejects.toBe(
         CHAT_ERRORS.UNAVAILABLE,
       );
       expect(fake.fetch).not.toHaveBeenCalled();
     });
 
-    it('asks for a 15-second signal and refuses with CHAT-001 when it aborts', async () => {
+    it('asks for a 25-second signal and refuses with CHAT-001 when it aborts', async () => {
       const realTimeout = AbortSignal.timeout.bind(AbortSignal);
       const timeout = jest
         .spyOn(AbortSignal, 'timeout')
         .mockImplementation(() => realTimeout(20));
       const fake = openAiAnswering(waitForAbort);
 
-      await expect(clientOver(fake.client).ask(INPUT)).rejects.toBe(
+      await expect(clientOver(fake.client).converse(INPUT, null)).rejects.toBe(
         CHAT_ERRORS.UNAVAILABLE,
       );
-      expect(timeout).toHaveBeenCalledWith(15_000);
+      expect(timeout).toHaveBeenCalledWith(25_000);
       expect(fake.fetch).toHaveBeenCalledTimes(1);
     });
 
@@ -264,9 +211,9 @@ describe('AiClient.ask', () => {
       async (_name, reply) => {
         const fake = openAiAnswering(() => Promise.resolve(reply()));
 
-        await expect(clientOver(fake.client).ask(INPUT)).rejects.toBe(
-          CHAT_ERRORS.UNAVAILABLE,
-        );
+        await expect(
+          clientOver(fake.client).converse(INPUT, null),
+        ).rejects.toBe(CHAT_ERRORS.UNAVAILABLE);
         expect(fake.fetch).toHaveBeenCalledTimes(1);
       },
     );
@@ -278,9 +225,9 @@ describe('AiClient.ask', () => {
           withoutMessage({ status, error: { code: 'server_error' } }),
         );
 
-        await expect(clientOver(fake.client).ask(INPUT)).rejects.toBe(
-          CHAT_ERRORS.UNAVAILABLE,
-        );
+        await expect(
+          clientOver(fake.client).converse(INPUT, null),
+        ).rejects.toBe(CHAT_ERRORS.UNAVAILABLE);
         expect(onlyLine(warn)).toContain('unavailable');
       },
     );
@@ -309,9 +256,9 @@ describe('AiClient.ask', () => {
       async (_name, reply) => {
         const fake = openAiAnswering(() => Promise.resolve(reply()));
 
-        await expect(clientOver(fake.client).ask(INPUT)).rejects.toBe(
-          CHAT_ERRORS.UNAVAILABLE,
-        );
+        await expect(
+          clientOver(fake.client).converse(INPUT, null),
+        ).rejects.toBe(CHAT_ERRORS.UNAVAILABLE);
         expect(onlyLine(warn)).toContain('unavailable');
         expect(JSON.stringify(loggedLines())).not.toContain('Pousada');
       },
@@ -322,7 +269,7 @@ describe('AiClient.ask', () => {
         Promise.reject(new TypeError('fetch failed')),
       );
 
-      await expect(clientOver(fake.client).ask(INPUT)).rejects.toBe(
+      await expect(clientOver(fake.client).converse(INPUT, null)).rejects.toBe(
         CHAT_ERRORS.UNAVAILABLE,
       );
       expect(fake.fetch).toHaveBeenCalledTimes(1);
@@ -335,9 +282,9 @@ describe('AiClient.ask', () => {
     const failureFields = ['model', 'latencyMs', 'outcome'];
 
     it('logs one line with the model, tokens, time and outcome on an answer', async () => {
-      const fake = answering(reply());
+      const fake = answering(completed(ANSWER));
 
-      await clientOver(fake.client).ask(INPUT);
+      await clientOver(fake.client).converse(INPUT, null);
 
       const line = onlyLine(log);
       for (const field of fields) expect(line).toContain(field);
@@ -349,18 +296,18 @@ describe('AiClient.ask', () => {
 
     it.each([
       ['a cut answer', incomplete()],
-      ['an answer that is not JSON', completed(ANSWER)],
+      ['a blank answer', blank()],
     ])('logs not_understood at log level on %s', async (_name, body) => {
       const fake = answering(body);
 
-      await clientOver(fake.client).ask(INPUT);
+      await clientOver(fake.client).converse(INPUT, null);
 
       expect(onlyLine(log)).toContain('not_understood');
     });
 
     it('logs the missing key as a configuration error', async () => {
       await clientOver(null)
-        .ask(INPUT)
+        .converse(INPUT, null)
         .catch(() => undefined);
 
       const line = onlyLine(error);
@@ -376,7 +323,7 @@ describe('AiClient.ask', () => {
       const fake = openAiAnswering(waitForAbort);
 
       await clientOver(fake.client)
-        .ask(INPUT)
+        .converse(INPUT, null)
         .catch(() => undefined);
 
       const line = onlyLine(warn);
@@ -409,7 +356,7 @@ describe('AiClient.ask', () => {
         const fake = openAiAnswering(() => Promise.resolve(reply()));
 
         await clientOver(fake.client)
-          .ask(INPUT)
+          .converse(INPUT, null)
           .catch(() => undefined);
 
         const line = onlyLine({ log, warn, error }[level]);
@@ -424,15 +371,18 @@ describe('AiClient.ask', () => {
       );
 
       await clientOver(fake.client)
-        .ask(INPUT)
+        .converse(INPUT, null)
         .catch(() => undefined);
 
       expect(onlyLine(warn)).toContain('unavailable');
     });
 
     it.each([
-      ['an answer', () => json(reply())],
-      ['an answer that is not JSON', () => json(completed(ANSWER))],
+      ['an answer', () => json(completed(ANSWER))],
+      [
+        'a call',
+        () => json(calling(functionCall('pesquisar', { search: ANSWER }))),
+      ],
       ['a refusal', () => apiError(401, 'invalid_api_key')],
     ])(
       'never logs the key, the input texts or the answer on %s',
@@ -440,7 +390,7 @@ describe('AiClient.ask', () => {
         const fake = openAiAnswering(() => Promise.resolve(reply()));
 
         await clientOver(fake.client)
-          .ask(INPUT)
+          .converse(INPUT, null)
           .catch(() => undefined);
 
         expect(loggedLines()).toHaveLength(1);
@@ -542,106 +492,6 @@ describe('AiClient.search', () => {
     expect(line).toContain('search');
     expect(line).toContain('answered');
     for (const secret of ['sk-test', SYSTEM_TEXT, 'Férias', FOUND])
-      expect(line).not.toContain(secret);
-  });
-});
-
-describe('AiClient.choose', () => {
-  const choice = (leavingFrom: unknown = 3, goingTo: unknown = 4) =>
-    completed(JSON.stringify({ leavingFrom, goingTo }));
-  const choose = (openai: OpenAI | null, signal?: AbortSignal) =>
-    clientOver(openai).choose(INPUT, signal);
-  let log: jest.SpyInstance;
-  let warn: jest.SpyInstance;
-
-  beforeEach(() => {
-    log = jest.spyOn(Logger.prototype, 'log').mockImplementation();
-    warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
-    jest.spyOn(Logger.prototype, 'error').mockImplementation();
-  });
-  afterEach(() => jest.restoreAllMocks());
-
-  it('sends the contract body, with no tools', async () => {
-    const fake = answering(choice());
-
-    await choose(fake.client);
-
-    expect(fake.fetch).toHaveBeenCalledTimes(1);
-    const body = fake.sentBody();
-    expect(body).toEqual({
-      model: 'gpt-4.1-mini',
-      input: INPUT,
-      max_output_tokens: 400,
-      store: false,
-      text: {
-        format: {
-          type: 'json_schema',
-          name: 'chosen_departure',
-          strict: true,
-          schema: {
-            type: 'object',
-            properties: {
-              leavingFrom: { type: ['integer', 'null'] },
-              goingTo: { type: ['integer', 'null'] },
-            },
-            required: ['leavingFrom', 'goingTo'],
-            additionalProperties: false,
-          },
-        },
-      },
-    });
-    expect(body).not.toHaveProperty('tools');
-  });
-
-  it.each<[number | null, number | null]>([
-    [3, 4],
-    [null, 4],
-    [3, null],
-    [null, null],
-  ])(
-    'returns the appointments around the departure (%s, %s)',
-    async (leavingFrom, goingTo) => {
-      await expect(
-        choose(answering(choice(leavingFrom, goingTo)).client),
-      ).resolves.toEqual({ leavingFrom, goingTo });
-    },
-  );
-
-  it.each([
-    ['incomplete', incomplete()],
-    ['blank', blank()],
-    ['JSON with a leavingFrom that is no number', choice('3')],
-    ['JSON with a fractional goingTo', choice(3, 1.5)],
-    ['JSON without goingTo', completed('{"leavingFrom":3}')],
-    ['JSON null', completed('null')],
-    ['not JSON', completed('o das 11:00')],
-  ])('returns null when the answer is %s', async (_name, body) => {
-    await expect(choose(answering(body).client)).resolves.toBeNull();
-  });
-
-  it('refuses with CHAT-001 after one request on a 500', async () => {
-    const fake = openAiAnswering(() => Promise.resolve(apiError(500)));
-
-    await expect(choose(fake.client)).rejects.toBe(CHAT_ERRORS.UNAVAILABLE);
-    expect(fake.fetch).toHaveBeenCalledTimes(1);
-  });
-
-  it('stops with the signal it is given, as a timeout', async () => {
-    const fake = openAiAnswering(waitForAbort);
-
-    await expect(choose(fake.client, AbortSignal.timeout(20))).rejects.toBe(
-      CHAT_ERRORS.UNAVAILABLE,
-    );
-    expect(JSON.stringify(warn.mock.calls)).toContain('timeout');
-  });
-
-  it('logs one line that says it is the choice, with no text', async () => {
-    await choose(answering(choice()).client);
-
-    expect(log).toHaveBeenCalledTimes(1);
-    const line = JSON.stringify(log.mock.calls);
-    expect(line).toContain('choose');
-    for (const secret of ['sk-test', SYSTEM_TEXT, 'Férias'])
       expect(line).not.toContain(secret);
   });
 });

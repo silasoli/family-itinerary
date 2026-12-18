@@ -1,8 +1,10 @@
 import type { Appointment } from '../appointments/entities/appointment.entity';
 import type { Trip } from '../trips/entities/trip.entity';
 import { dayOf, type ContextAppointment, type TripContext } from './context';
+import { CHAT_ERRORS } from './constants/chat.errors';
 import { departureText, parseDepartures } from './departures';
 import { directionsUrl } from './directions';
+import type { ChatMessage } from './prompt';
 import {
   allowedSearch,
   departuresInput,
@@ -121,7 +123,7 @@ export interface ToolFacts {
 
 export interface WebSearch {
   search(
-    input: ReturnType<typeof searchInput>,
+    input: ChatMessage[],
     timeZone: string,
     signal: AbortSignal,
   ): Promise<string | null>;
@@ -227,11 +229,7 @@ export class ChatTools {
   ): Promise<string> {
     if (!this.allowed(search)) return failure('busca recusada');
     const { trip, now } = this.facts;
-    const found = await this.web.search(
-      departuresInput(search, trip, now),
-      trip.timeZone,
-      this.signal,
-    );
+    const found = await this.searched(departuresInput(search, trip, now));
     if (!found) return failure(NOT_FOUND);
     this.usedWeb = true;
     const picked = departureText(
@@ -255,15 +253,26 @@ export class ChatTools {
   private async searchWeb(search: unknown): Promise<string> {
     if (!this.allowed(search)) return failure('busca recusada');
     const { trip, now } = this.facts;
-    const found = await this.web.search(
-      searchInput(search, trip, now),
-      trip.timeZone,
-      this.signal,
-    );
+    const found = await this.searched(searchInput(search, trip, now));
     const answer = plainAnswer(found ?? '');
     if (!answer) return failure(NOT_FOUND);
     this.usedWeb = true;
     return result({ answer });
+  }
+
+  // A search that fails leaves the AI the other tools. Past the deadline,
+  // the next round fails too, and the question gets CHAT-001.
+  private async searched(input: ChatMessage[]): Promise<string | null> {
+    try {
+      return await this.web.search(
+        input,
+        this.facts.trip.timeZone,
+        this.signal,
+      );
+    } catch (error) {
+      if (error === CHAT_ERRORS.UNAVAILABLE) return null;
+      throw error;
+    }
   }
 
   private route(number: unknown): string {

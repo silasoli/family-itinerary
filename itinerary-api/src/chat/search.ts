@@ -115,9 +115,6 @@ const MAX_LENGTH = 400;
 // a number that opens a line for a list's.
 const SENTENCE_END = /(?:[^\s.]{4,}|(?<!^)\b\d\S*)[.!?](?=\s)/gm;
 
-// A pick of departure says why and lists the others: twice as long.
-export const DEPARTURE_MAX_LENGTH = 800;
-
 function shortened(text: string, maxLength: number): string {
   if (text.length <= maxLength) return text;
   // One more, so that a sentence that ends right at the limit counts.
@@ -175,23 +172,3 @@ export const clockTimes = (text: string): ClockTime[] =>
       end: index + whole.length,
     }),
   );
-
-const TRANSPORT =
-  /(?<!\p{L})(?:[oô]nibus|trem|trens|transfers?|balsas?|vans?|ferry|catamarã)(?!\p{L})/iu;
-const SCHEDULE =
-  /(?<!\p{L})(?:hor[aá]rios?|passage(?:m|ns)|partidas?|sa[ií]das?)(?!\p{L})/iu;
-
-// The first call does not always say the question picks a departure ("preciso
-// comprar a passagem de ônibus"), but its search does: such a search always
-// takes the choice, which lists every departure found.
-// A price is no departure: the plain search answers it, and the times too.
-const PRICE =
-  /(?<!\p{L})(?:preços?|valor(?:es)?|tarifas?|custa|custo)(?!\p{L})/iu;
-
-export const isDepartureSearch = (searchFor: string): boolean =>
-  TRANSPORT.test(searchFor) &&
-  !PRICE.test(searchFor) &&
-  (SCHEDULE.test(searchFor) || clockTimes(searchFor).length > 0);
-
-export const timesIn = (text: string): Set<string> =>
-  new Set(clockTimes(text).map(({ time }) => time));
