@@ -64,6 +64,7 @@ describe('[UNIT] ExperiencesController', () => {
         expect(response.body.error).toEqual(SESSION_REFUSAL);
       }
       expect(service.findAll).not.toHaveBeenCalled();
+      expect(service.findOne).not.toHaveBeenCalled();
       expect(service.create).not.toHaveBeenCalled();
       expect(service.update).not.toHaveBeenCalled();
       expect(service.remove).not.toHaveBeenCalled();
@@ -199,6 +200,20 @@ describe('[UNIT] ExperiencesController', () => {
       expect(response.body.error).toEqual({
         id: 'VAL-001',
         message: ['Informe o título da experiência.'],
+      });
+      expect(service.update).not.toHaveBeenCalled();
+    });
+
+    it('refuses an unknown field, changing nothing', async () => {
+      const response = await request(server)
+        .patch(PATH)
+        .set('Authorization', auth())
+        .send({ visited: true, tripId: 'x' });
+
+      expect(response.status).toBe(400);
+      expect(response.body.error).toEqual({
+        id: 'VAL-001',
+        message: ['O campo tripId não é permitido.'],
       });
       expect(service.update).not.toHaveBeenCalled();
     });

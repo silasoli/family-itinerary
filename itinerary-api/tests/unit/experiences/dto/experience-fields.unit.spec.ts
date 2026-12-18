@@ -194,6 +194,12 @@ describe('UpdateExperienceDto', () => {
     },
   );
 
+  it('refuses an unknown field, naming it', async () => {
+    await expect(
+      refuse(UpdateExperienceDto, { visited: true, createdAt: 'x' }),
+    ).resolves.toEqual(['O campo createdAt não é permitido.']);
+  });
+
   it('refuses visited sent as null', async () => {
     await expect(
       refuse(UpdateExperienceDto, { visited: null }),
