@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals'
 
-import { historyOf } from './history'
+import { historyBefore, historyOf, withSaved } from './history'
 import type { ChatMessage } from './useChat'
 
 const question = (id: string, text: string): ChatMessage => ({
@@ -86,5 +86,45 @@ describe('historyOf', () => {
     ])
 
     expect(Array.from(cut)).toHaveLength(2000)
+  })
+})
+
+describe('historyBefore', () => {
+  it('takes only the exchanges before the failed question', () => {
+    const messages: ChatMessage[] = [
+      question('1', 'o que temos amanhã?'),
+      answer('2', 'O check-out.'),
+      question('3', 'vai chover?'),
+      {
+        id: '4',
+        kind: 'error',
+        text: 'Sem internet.',
+        question: 'vai chover?',
+      },
+      question('5', 'e depois?'),
+      answer('6', 'O check-in.'),
+    ]
+
+    expect(historyBefore(messages, '4')).toEqual([
+      { question: 'o que temos amanhã?', answer: 'O check-out.' },
+    ])
+  })
+
+  it('takes none for an error that is gone', () => {
+    expect(historyBefore([question('1', 'oi')], 'x')).toEqual([])
+  })
+})
+
+describe('withSaved', () => {
+  it('puts the saved conversation after the opening, before what was just asked', () => {
+    const opening = answer('opening', 'Pergunte o que quiser.')
+    const asked = question('9', 'e amanhã?')
+    const saved = [question('1', 'oi'), answer('2', 'Olá.')]
+
+    expect(withSaved([opening, asked], saved)).toEqual([
+      opening,
+      ...saved,
+      asked,
+    ])
   })
 })

@@ -240,11 +240,13 @@ export class ChatTools {
     leavingFrom: unknown,
     goingTo: unknown,
   ): Promise<string> {
+    // With neither, nothing can be picked: the AI searched, then listed the
+    // times and asked the family which one. A number of no appointment counts
+    // as none.
+    if (!this.numbered(leavingFrom) && !this.numbered(goingTo))
+      return failure(NO_ENDS);
     // Two times or more in the question are the options (spec 006): the AI
     // did not always pass them to "escolher_horario".
-    // With neither, nothing can be picked: the AI searched, then listed the
-    // times and asked the family which one.
-    if (leavingFrom === null && goingTo === null) return failure(NO_ENDS);
     const written = parseDepartures(this.facts.question, 'each');
     if (written.length >= 2)
       return (

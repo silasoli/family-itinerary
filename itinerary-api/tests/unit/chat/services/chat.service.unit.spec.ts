@@ -272,6 +272,17 @@ describe('[UNIT] ChatService.answer', () => {
       );
     });
 
+    it('gives the link of the last route asked', async () => {
+      aiClient.converse
+        .mockResolvedValueOnce(calls(['rota', { number: 3 }]))
+        .mockResolvedValueOnce(calls(['rota', { number: 2 }]))
+        .mockResolvedValueOnce(answer('A pousada fica na Barra.'));
+
+      const { directionsUrl } = await service.answer(TRIP_ID, 'como chego?');
+
+      expect(directionsUrl).toMatch(/destination=Rua\+das\+Flores/);
+    });
+
     it("gives the code's pick of a departure as written, asking the AI nothing more", async () => {
       aiClient.search.mockResolvedValue(
         '09:00 a 11:15, Citral\n13:30 a 15:45, Citral',

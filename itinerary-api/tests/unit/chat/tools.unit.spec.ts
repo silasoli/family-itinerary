@@ -167,6 +167,15 @@ describe('[UNIT] ChatTools', () => {
       expect(chat.usedForecast).toBe(true);
     });
 
+    it('answers an error for a day with no forecast, and no credit', async () => {
+      const { chat, run } = tools();
+
+      await expect(run('previsao', { date: '2026-12-17' })).resolves.toEqual({
+        error: 'sem previsão para esse dia',
+      });
+      expect(chat.usedForecast).toBe(false);
+    });
+
     it('answers an error with no forecast, and no credit', async () => {
       const { chat, run } = tools(exampleAppointments(), null as never);
 
@@ -231,20 +240,26 @@ describe('[UNIT] ChatTools', () => {
       expect(chat.departureAnswer).toBeNull();
     });
 
-    it('asks for the appointments around a departure before any search', async () => {
-      const { web, run } = tools();
+    it.each([
+      ['neither', null, null],
+      ['a number of no appointment', 0, 99],
+    ])(
+      'asks for the appointments around a departure before any search, with %s',
+      async (_case, leavingFrom, goingTo) => {
+        const { web, run } = tools();
 
-      await expect(
-        run('horarios_transporte', {
-          search: SEARCH,
-          leavingFrom: null,
-          goingTo: null,
-        }),
-      ).resolves.toEqual({
-        error: expect.stringMatching(/^diga de qual compromisso/) as string,
-      });
-      expect(web.search).not.toHaveBeenCalled();
-    });
+        await expect(
+          run('horarios_transporte', {
+            search: SEARCH,
+            leavingFrom,
+            goingTo,
+          }),
+        ).resolves.toEqual({
+          error: expect.stringMatching(/^diga de qual compromisso/) as string,
+        });
+        expect(web.search).not.toHaveBeenCalled();
+      },
+    );
 
     it('refuses a search holding a booking code, with no search', async () => {
       const { chat, web, run } = tools();
@@ -340,6 +355,55 @@ describe('[UNIT] ChatTools', () => {
       expect(chat.usedWeb).toBe(true);
     });
 
+    it('answers not found when the search held only links', async () => {
+      const { chat, web, run } = tools();
+      web.search.mockResolvedValue('([a.com](https://a.com/x))');
+
+      await expect(
+        run('pesquisar', { search: 'horário Elevador Lacerda' }),
+      ).resolves.toEqual({ error: 'Não encontrei.' });
+      expect(chat.usedWeb).toBe(false);
+    });
+
+    it.each([
+      ['pesquisar', { search: 'restaurantes perto da Pousada Mar Azul' }],
+      [
+        'horarios_transporte',
+        {
+          search: 'ônibus Mar Azul Praia do Forte',
+          leavingFrom: 2,
+          goingTo: null,
+        },
+      ],
+    ])('%s refuses the name of a lodging of the trip', async (name, args) => {
+      const { web, run } = tools();
+
+      await expect(run(name, args)).resolves.toEqual({
+        error: expect.stringMatching(/^busca recusada/) as string,
+      });
+      expect(web.search).not.toHaveBeenCalled();
+    });
+
+    it('lets through the destination, though a lodging is named after it', async () => {
+      const [flight] = exampleAppointments();
+      const { web, run } = tools([
+        flight,
+        chatAppointment(
+          'Salvador Hotel',
+          '2026-12-17T14:00',
+          '2026-12-22T12:00',
+          {
+            type: 'lodging',
+          },
+        ),
+      ]);
+      web.search.mockResolvedValue('O elevador fecha às 22h.');
+
+      await expect(
+        run('pesquisar', { search: 'Elevador Lacerda Salvador' }),
+      ).resolves.toEqual({ answer: 'O elevador fecha às 22h.' });
+    });
+
     it('refuses a booking code', async () => {
       const { web, run } = tools();
 
@@ -375,6 +439,18 @@ describe('[UNIT] ChatTools', () => {
   });
 
   it.each([
+    [
+      'times that are no text',
+      'escolher_horario',
+      '{"times":8,"leavingFrom":2,"goingTo":null}',
+      'horários inválidos',
+    ],
+    [
+      'times with nothing to pick',
+      'escolher_horario',
+      '{"times":"sem horários","leavingFrom":2,"goingTo":null}',
+      'nada para escolher',
+    ],
     ['an unknown tool', 'apagar', '{}', 'ferramenta desconhecida'],
     ['arguments that are not JSON', 'dia', '{date', 'argumentos inválidos'],
     ['arguments that are null', 'dia', 'null', 'argumentos inválidos'],

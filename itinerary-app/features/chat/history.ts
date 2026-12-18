@@ -22,3 +22,23 @@ export function historyOf(messages: ChatMessage[]): ChatExchange[] {
   })
   return exchanges.slice(-HISTORY_SIZE)
 }
+
+// A retried question goes with only what came before it, as when it was
+// first asked: the error follows its question.
+export function historyBefore(
+  messages: ChatMessage[],
+  errorId: string,
+): ChatExchange[] {
+  const asked = messages.findIndex((message) => message.id === errorId) - 1
+  return asked < 0 ? [] : historyOf(messages.slice(0, asked))
+}
+
+// The saved conversation goes between the opening and anything asked while
+// the file was still being read, so neither is lost.
+export function withSaved(
+  current: ChatMessage[],
+  saved: ChatMessage[],
+): ChatMessage[] {
+  const [opening, ...asked] = current
+  return [opening, ...saved, ...asked]
+}

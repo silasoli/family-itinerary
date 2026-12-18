@@ -4,7 +4,12 @@ import { Alert, Linking } from 'react-native'
 
 import { useAuth } from '@/hooks/contexts/auth-context'
 import { useAskChat } from '@/hooks/mutations/useAskChat'
-import { type ChatExchange, historyOf } from './history'
+import {
+  type ChatExchange,
+  historyBefore,
+  historyOf,
+  withSaved,
+} from './history'
 import {
   clearConversation,
   loadConversation,
@@ -56,7 +61,7 @@ export function useChat(tripId: string) {
     let isCurrent = true
     loadConversation(userId, tripId).then((saved) => {
       if (!isCurrent) return
-      setMessages((current) => [OPENING_MESSAGE, ...saved, ...current.slice(1)])
+      setMessages((current) => withSaved(current, saved))
       setIsLoaded(true)
     })
     return () => {
@@ -121,10 +126,7 @@ export function useChat(tripId: string) {
         message.id === errorId ? { id: thinkingId, kind: 'thinking' } : message,
       ),
     )
-    // The error follows its question: only what came before that question
-    // goes along, as when it was first asked.
-    const asked = messages.findIndex((message) => message.id === errorId) - 1
-    fetchAnswer(question, historyOf(messages.slice(0, asked)), thinkingId)
+    fetchAnswer(question, historyBefore(messages, errorId), thinkingId)
   }
 
   const startOver = () => {
