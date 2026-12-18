@@ -12,7 +12,7 @@ import { MaxCodePoints, Trim } from '../../common/validation/validators';
 
 const MESSAGE_MAX_LENGTH = 500;
 const ANSWER_MAX_LENGTH = 2000;
-export const HISTORY_MAX_SIZE = 3;
+export const HISTORY_MAX_SIZE = 10;
 const MISSING = 'Escreva uma mensagem.';
 const INVALID_HISTORY = 'A conversa anterior é inválida.';
 
@@ -78,7 +78,7 @@ export class ChatRequestDto {
     },
     IsArray({ message: INVALID_HISTORY }),
     ArrayMaxSize(HISTORY_MAX_SIZE, {
-      message: 'A conversa anterior pode ter até 3 perguntas.',
+      message: 'A conversa anterior pode ter até 10 perguntas.',
     }),
     IsObject({ each: true, message: INVALID_HISTORY }),
     ValidateNested({ each: true }),

@@ -53,7 +53,7 @@ export class ChatController {
   })
   @ApiBadRequestResponse({
     description:
-      'VAL-001: the message is missing, empty, whitespace only, not a text or over 500 characters; the history is not a list of at most 3 exchanges, each with a question of up to 500 characters and an answer of up to 2,000; or the body has another field.',
+      'VAL-001: the message is missing, empty, whitespace only, not a text or over 500 characters; the history is not a list of at most 10 exchanges, each with a question of up to 500 characters and an answer of up to 2,000; or the body has another field.',
   })
   @ApiNotFoundResponse({
     description: 'TRIP-001: no trip with this id, a malformed id included.',
