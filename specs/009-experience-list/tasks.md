@@ -83,7 +83,7 @@ Paths are written from the repository's root.
 
 ## Phase 6: Polish
 
-- [ ] T014 Run `npm run publish:update -- --dry-run` from `itinerary-app/` to check the bundle builds for the installed APK with no native change, and record in quickstart.md the production order (migration on Neon, merge, update) as done or pending. Docs only.
+- [X] T014 Run `npm run publish:update -- --dry-run` from `itinerary-app/` to check the bundle builds for the installed APK with no native change, and record in quickstart.md the production order (migration on Neon, merge, update) as done or pending. Docs only.
 
 ---
 

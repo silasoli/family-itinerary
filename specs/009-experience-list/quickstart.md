@@ -31,6 +31,8 @@ From `itinerary-app/`, `npx expo start` (see the Commands of `itinerary-app/CLAU
 
 ## 3. Production, in order
 
-1. The owner runs `npm run migration:run` against Neon.
-2. Merge: Vercel deploys the API.
-3. `npm run publish:update -- "lista de experiências"` from `itinerary-app/`, then reopen the app twice on a phone.
+1. Done on 2026-12-18: the owner ran `npm run migration:run` against Neon, which applied `CreateExperiences1797562586903` alone. Neon's address is not in the repository: run it with `DATABASE_SSL` set to anything but `false`, since the local `.env` sets `false`.
+2. Pending: merge. Vercel deploys the API.
+3. Pending: `npm run publish:update -- "lista de experiências"` from `itinerary-app/`, then reopen the app twice on a phone.
+
+Checked on 2026-12-18 (T014): `npm run publish:update -- --dry-run` builds the Android bundle with the APK's variables and it calls `https://itinerary-api.vercel.app`; `package.json`, `package-lock.json`, `app.json` and `eas.json` of the app are unchanged since `main`, so the installed APK takes the update and no new APK is needed.
