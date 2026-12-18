@@ -1,11 +1,8 @@
 import {
   allowedSearch,
   departuresInput,
-  isDepartureSearch,
-  DEPARTURE_MAX_LENGTH,
   plainAnswer,
   searchInput,
-  timesIn,
 } from '../../../src/chat/search';
 import { exampleAppointments, exampleTrip } from './helpers/chat-fixtures';
 
@@ -58,6 +55,60 @@ describe('[UNIT] allowedSearch', () => {
     expect(allowed('voo sao123', [{ ...flight, bookingCode: 'SÃO-123' }])).toBe(
       false,
     );
+  });
+
+  it.each([
+    ['its whole title', 'ônibus Pousada Mar Azul Salvador'],
+    ['its name with no "pousada"', 'restaurantes perto da mar azul'],
+    ['with no accents or spaces', 'MARAZUL endereço'],
+  ])('refuses the name of a lodging of the trip, %s', (_case, text) => {
+    expect(allowed(text)).toBe(false);
+  });
+
+  it('accepts the name of an appointment that is no lodging', () => {
+    expect(allowed('cardápio do Restaurante Amado')).toBe(true);
+  });
+
+  it('accepts the destination even when a lodging is named after it', () => {
+    const [flight] = exampleAppointments();
+
+    expect(
+      allowedSearch(
+        'restaurantes em Gramado',
+        [
+          {
+            ...flight,
+            type: 'lodging',
+            title: 'Gramado Hotel',
+            bookingCode: null,
+          },
+        ],
+        'Gramado',
+      ),
+    ).toBe(true);
+  });
+
+  it('refuses both hotels of a transfer between them', () => {
+    const [flight] = exampleAppointments();
+    const hotel = (title: string) => ({
+      ...flight,
+      type: 'lodging' as const,
+      title,
+      bookingCode: null,
+    });
+
+    expect(
+      allowed('Ritter Hotéis Sky Borges Hotel 2026-12-18', [
+        hotel('Ritter Hotéis'),
+        hotel('Sky Borges Hotel'),
+      ]),
+    ).toBe(false);
+    expect(
+      allowed('ônibus Porto Alegre Gramado 18/12', [
+        hotel('Ritter Hotéis'),
+        hotel('Sky Borges Hotel'),
+      ]),
+    ).toBe(true);
   });
 
   it.each(['', '   '])('refuses a blank text', (text) => {
@@ -224,6 +275,7 @@ describe('[UNIT] departuresInput', () => {
     ['to give when each leaves and arrives', /leaves/i],
     ['to keep to the day asked', /day asked/i],
     ['to say when nothing was found', /found none|no departure/i],
+    ['to keep to one route, from the main station', /Keep to one route/],
     [
       'to list every departure of the day, whatever time is asked',
       /every departure of that day, even when <search> names a time/i,
@@ -241,63 +293,5 @@ describe('[UNIT] departuresInput', () => {
     for (const { title, bookingCode, notes } of exampleAppointments())
       for (const secret of [title, bookingCode, notes])
         if (secret) expect(sent).not.toContain(secret);
-  });
-});
-
-describe('[UNIT] timesIn', () => {
-  it.each<[string, string[]]>([
-    ['Sai às 12:30 e chega às 14:45.', ['12:30', '14:45']],
-    ['ônibus às 9h, 11h e 13h', ['09:00', '11:00', '13:00']],
-    ['saída 7h05, chegada 9h20', ['07:05', '09:20']],
-    ['às 8 horas e às 14h', ['08:00', '14:00']],
-    ['das 06:00 às 23:30', ['06:00', '23:30']],
-  ])('reads "%s"', (text, times) => {
-    expect([...timesIn(text)]).toEqual(times);
-  });
-
-  it.each([
-    'Linha 4206, R$ 40,00, 2h30 de viagem',
-    'dia 18/12, 3 adultos, 25:00',
-    'quarto 12',
-    'cerca de 2h15 de estrada',
-    'leva 2 horas',
-    '2 horas de viagem',
-    'Gramado fica a 1 hora',
-  ])('reads no departure time in "%s"', (text) => {
-    expect([...timesIn(text)]).toEqual([]);
-  });
-});
-
-describe('[UNIT] plainAnswer of a pick of departure', () => {
-  it('keeps up to 800 characters, where any other answer keeps 400', () => {
-    const text = `${'Uma frase de vinte e cinco. '.repeat(20)}Fim.`;
-
-    expect(plainAnswer(text).length).toBeLessThanOrEqual(400);
-    expect(plainAnswer(text, DEPARTURE_MAX_LENGTH)).toBe(text);
-  });
-});
-
-describe('[UNIT] isDepartureSearch', () => {
-  it.each([
-    'horários de ônibus de Porto Alegre para Gramado 18/12',
-    'passagem de onibus Porto Alegre Gramado',
-    'horário do transfer aeroporto Gramado',
-    'saídas da balsa Salvador Itaparica',
-    'Ônibus Gramado Canela horários',
-    'ônibus após 12:00 de 18/12 de Porto Alegre para Gramado',
-  ])('is true for "%s"', (search) => {
-    expect(isDepartureSearch(search)).toBe(true);
-  });
-
-  it.each([
-    'restaurantes em Gramado',
-    'horário de funcionamento do Snowland',
-    'ônibus turístico de Gramado preço',
-    'vantagens do Lago Negro',
-    'saídas de emergência',
-    'preço da passagem de ônibus Porto Alegre Gramado',
-    'horários e valor do trem Maria Fumaça',
-  ])('is false for "%s"', (search) => {
-    expect(isDepartureSearch(search)).toBe(false);
   });
 });

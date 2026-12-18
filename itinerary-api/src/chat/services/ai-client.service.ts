@@ -3,77 +3,35 @@ import { ConfigService } from '@nestjs/config';
 import OpenAI from 'openai';
 import { CHAT_ERRORS } from '../constants/chat.errors';
 import type { ChatMessage } from '../prompt';
+import type { ToolDefinition } from '../tools';
 import { OPENAI_CLIENT } from './openai-client.provider';
 
 const DEFAULT_MODEL = 'gpt-4.1-mini';
-const MAX_OUTPUT_TOKENS = 400;
+// About 1,200 characters of answer, with room for the calls of a round.
+const MAX_OUTPUT_TOKENS = 700;
 // Longer than the three sentences asked for: the model overshoots them, and a
 // cut answer is lost.
 const MAX_SEARCH_TOKENS = 800;
-const TIMEOUT_MS = 15_000;
+// Vercel stops the function at 30 s (vercel.json) and the app waits 30.
+const TIMEOUT_MS = 25_000;
 
-// One for the whole question, so that a search cannot outlast the app's
-// 20-second wait.
+// One for the whole question, every round and search included.
 export const chatDeadline = () => AbortSignal.timeout(TIMEOUT_MS);
 
-const ANSWER_FORMAT = {
-  type: 'json_schema' as const,
-  name: 'chat_answer',
-  strict: true,
-  schema: {
-    type: 'object',
-    properties: {
-      answer: { type: 'string' },
-      directionsTo: { type: ['integer', 'null'] },
-      usesForecast: { type: 'boolean' },
-      searchFor: { type: ['string', 'null'] },
-      choosesTime: { type: 'boolean' },
-    },
-    required: [
-      'answer',
-      'directionsTo',
-      'usesForecast',
-      'searchFor',
-      'choosesTime',
-    ],
-    additionalProperties: false,
-  },
-};
-
-const CHOICE_FORMAT = {
-  type: 'json_schema' as const,
-  name: 'chosen_departure',
-  strict: true,
-  schema: {
-    type: 'object',
-    properties: {
-      leavingFrom: { type: ['integer', 'null'] },
-      goingTo: { type: ['integer', 'null'] },
-    },
-    required: ['leavingFrom', 'goingTo'],
-    additionalProperties: false,
-  },
-};
-
-// The numbers, in the context, of the appointments around the departure.
-export interface AiChoice {
-  leavingFrom: number | null;
-  goingTo: number | null;
+export interface ToolCall {
+  callId: string;
+  name: string;
+  arguments: string;
 }
 
-export interface AiAnswer {
-  answer: string;
-  // The number, in the context, of the appointment the question wants to go to.
-  directionsTo: number | null;
-  usesForecast: boolean;
-  // What to search the web for: the answer is then in that search.
-  searchFor: string | null;
-  // The search lists departures, and a third call picks one of them.
-  choosesTime: boolean;
+// A round of the conversation: the calls the AI asks for, or its answer.
+export interface AiTurn {
+  text: string;
+  calls: ToolCall[];
 }
 
 type FailureKind = 'configuration' | 'timeout' | 'rate_limited' | 'unavailable';
-type Call = 'answer' | 'search' | 'choose';
+type Call = 'answer' | 'search';
 type Level = 'log' | 'warn' | 'error';
 
 interface Outcome {
@@ -101,19 +59,21 @@ export class AiClient {
     private readonly configService: ConfigService,
   ) {}
 
-  ask(
-    input: ChatMessage[],
+  // Null tools on the last round: the AI must answer then.
+  converse(
+    input: OpenAI.Responses.ResponseInputItem[],
+    tools: ToolDefinition[] | null,
     signal: AbortSignal = chatDeadline(),
-  ): Promise<AiAnswer | null> {
+  ): Promise<AiTurn | null> {
     return this.call(
       'answer',
       {
         input,
+        ...(tools ? { tools } : {}),
         max_output_tokens: MAX_OUTPUT_TOKENS,
-        text: { format: ANSWER_FORMAT },
       },
       signal,
-      parsed,
+      turnOf,
     );
   }
 
@@ -143,24 +103,7 @@ export class AiClient {
         max_output_tokens: MAX_SEARCH_TOKENS,
       },
       signal,
-      (text) => text?.trim() || null,
-    );
-  }
-
-  // No tools: it reads the trip, so it must never reach the internet.
-  choose(
-    input: ChatMessage[],
-    signal: AbortSignal = chatDeadline(),
-  ): Promise<AiChoice | null> {
-    return this.call(
-      'choose',
-      {
-        input,
-        max_output_tokens: MAX_OUTPUT_TOKENS,
-        text: { format: CHOICE_FORMAT },
-      },
-      signal,
-      parsedChoice,
+      ({ output_text }) => output_text?.trim() || null,
     );
   }
 
@@ -168,7 +111,7 @@ export class AiClient {
     call: Call,
     body: OpenAI.Responses.ResponseCreateParamsNonStreaming,
     signal: AbortSignal,
-    read: (text: string | undefined) => T | null,
+    read: (response: OpenAI.Responses.Response) => T | null,
   ): Promise<T | null> {
     const model = this.configService.get<string>('OPENAI_MODEL', DEFAULT_MODEL);
     const startedAt = Date.now();
@@ -187,8 +130,8 @@ export class AiClient {
     let response: OpenAI.Responses.Response;
     try {
       // No retry (FR-009): the app offers "Tentar de novo", a retry would
-      // double the cost of a failing minute, and 15 s leave no room for a
-      // second attempt behind the app's 20-second wait.
+      // double the cost of a failing minute, and the rounds of a question share
+      // one deadline.
       response = await this.openai.responses.create(
         { ...body, model, store: false },
         { signal, maxRetries: 0 },
@@ -216,8 +159,7 @@ export class AiClient {
       throw CHAT_ERRORS.UNAVAILABLE;
     }
 
-    const answer =
-      response.status === 'completed' ? read(response.output_text) : null;
+    const answer = response.status === 'completed' ? read(response) : null;
     this.logOutcome('log', {
       call,
       model: response.model ?? model,
@@ -234,47 +176,14 @@ export class AiClient {
   }
 }
 
-// The strict format should make every other shape impossible, but OPENAI_MODEL
-// may name a model that does not keep to it.
-function parsed(text: string | undefined): AiAnswer | null {
-  let value: Partial<Record<keyof AiAnswer, unknown>> | null;
-  try {
-    value = JSON.parse(text ?? '') as typeof value;
-  } catch {
-    return null;
-  }
-  const answer = typeof value?.answer === 'string' ? value.answer.trim() : '';
-  const { directionsTo, usesForecast, searchFor } = value ?? {};
-  // Another OPENAI_MODEL may leave out a field added after the others.
-  const choosesTime = value?.choosesTime ?? false;
-  if (typeof choosesTime !== 'boolean') return null;
-  if (directionsTo !== null && !Number.isInteger(directionsTo)) return null;
-  if (typeof usesForecast !== 'boolean') return null;
-  if (searchFor !== null && typeof searchFor !== 'string') return null;
-  if (!answer && searchFor === null) return null;
-  return {
-    answer,
-    directionsTo: directionsTo as number | null,
-    usesForecast,
-    searchFor: searchFor?.trim() ?? null,
-    choosesTime,
-  };
-}
-
-function parsedChoice(text: string | undefined): AiChoice | null {
-  let value: Partial<Record<keyof AiChoice, unknown>> | null;
-  try {
-    value = JSON.parse(text ?? '') as typeof value;
-  } catch {
-    return null;
-  }
-  const number = (field: unknown) => field === null || Number.isInteger(field);
-  if (!value || !number(value.leavingFrom) || !number(value.goingTo))
-    return null;
-  return {
-    leavingFrom: value.leavingFrom as number | null,
-    goingTo: value.goingTo as number | null,
-  };
+function turnOf(response: OpenAI.Responses.Response): AiTurn | null {
+  const calls = response.output.flatMap((item) =>
+    item.type === 'function_call'
+      ? [{ callId: item.call_id, name: item.name, arguments: item.arguments }]
+      : [],
+  );
+  const text = response.output_text?.trim() ?? '';
+  return calls.length || text ? { text, calls } : null;
 }
 
 // An error outside these classes is a bug: it is not caught, so

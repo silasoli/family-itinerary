@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals'
 
-import { historyOf } from './history'
+import { historyBefore, historyOf, withSaved } from './history'
 import type { ChatMessage } from './useChat'
 
 const question = (id: string, text: string): ChatMessage => ({
@@ -25,17 +25,18 @@ describe('historyOf', () => {
     ).toEqual([{ question: 'qual ônibus pego?', answer: 'O das 11:00.' }])
   })
 
-  it('keeps the last 3 exchanges, oldest first', () => {
-    const messages = ['a', 'b', 'c', 'd'].flatMap((text, index) => [
+  it('keeps the last 10 exchanges, oldest first', () => {
+    const texts = 'abcdefghijkl'.split('')
+    const messages = texts.flatMap((text, index) => [
       question(`q${index}`, text),
       answer(`a${index}`, text.toUpperCase()),
     ])
 
-    expect(historyOf(messages)).toEqual([
-      { question: 'b', answer: 'B' },
-      { question: 'c', answer: 'C' },
-      { question: 'd', answer: 'D' },
-    ])
+    expect(historyOf(messages)).toEqual(
+      texts
+        .slice(2)
+        .map((text) => ({ question: text, answer: text.toUpperCase() })),
+    )
   })
 
   it('leaves out a question with an error or still waiting', () => {
@@ -85,5 +86,45 @@ describe('historyOf', () => {
     ])
 
     expect(Array.from(cut)).toHaveLength(2000)
+  })
+})
+
+describe('historyBefore', () => {
+  it('takes only the exchanges before the failed question', () => {
+    const messages: ChatMessage[] = [
+      question('1', 'o que temos amanhã?'),
+      answer('2', 'O check-out.'),
+      question('3', 'vai chover?'),
+      {
+        id: '4',
+        kind: 'error',
+        text: 'Sem internet.',
+        question: 'vai chover?',
+      },
+      question('5', 'e depois?'),
+      answer('6', 'O check-in.'),
+    ]
+
+    expect(historyBefore(messages, '4')).toEqual([
+      { question: 'o que temos amanhã?', answer: 'O check-out.' },
+    ])
+  })
+
+  it('takes none for an error that is gone', () => {
+    expect(historyBefore([question('1', 'oi')], 'x')).toEqual([])
+  })
+})
+
+describe('withSaved', () => {
+  it('puts the saved conversation after the opening, before what was just asked', () => {
+    const opening = answer('opening', 'Pergunte o que quiser.')
+    const asked = question('9', 'e amanhã?')
+    const saved = [question('1', 'oi'), answer('2', 'Olá.')]
+
+    expect(withSaved([opening, asked], saved)).toEqual([
+      opening,
+      ...saved,
+      asked,
+    ])
   })
 })

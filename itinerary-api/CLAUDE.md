@@ -136,16 +136,22 @@ npm run migration:run
   the text: rules in the prompt alone were not reliable.
 - The chat's weather comes from Open-Meteo, which receives only the trip's
   destination. A forecast that fails never fails the question.
-- The chat searches the web in a second call to the AI, which receives no trip
-  data but the destination and the clock there, and the code refuses a search
-  that holds a booking code. Never give `web_search` to the call that reads the
-  trip.
-- Asked which bus, train or transfer to take, the chat searches the departures,
-  a third call with no tools names the appointments around them, and the code
-  picks one (`src/chat/departures.ts`): the AI got the clock times wrong when it
-  picked. Two times or more written in the question are the options, with no
-  search. A search that names a bus, train or transfer with times takes that
-  path even when the first call does not ask for it, and the answer lists every
-  other departure found.
-- The chat keeps no conversation: the app sends the last 3 exchanges in
-  `history`, which only the calls with no tools read, never the search.
+- The chat is an agent: the AI calls read-only function tools
+  (`src/chat/tools.ts`) in up to 4 rounds, and a 5th call has none. Each tool
+  returns facts the code worked out, as JSON. The trip data sent up front is
+  only the summary and the calendar: the AI asks `dia` for a day, since
+  reading a whole list it left out a check-out. One 25 s deadline covers the
+  whole question (Vercel allows 30; the app waits 30).
+- The web search is a separate call to the AI (`pesquisar`,
+  `horarios_transporte`), which receives no trip data and no history, only the
+  search, the destination and the clock there. The code refuses a search that
+  holds a booking code or the name of a lodging of the trip, unless it is the
+  destination's name. Never give `web_search` to the call that reads the trip.
+- Asked which bus, train or transfer to take, the AI names the appointments
+  around the departure and the code picks one (`src/chat/departures.ts`): the
+  AI got the clock times wrong when it picked. Two times or more written in the
+  question are the options, with no search. The code's pick goes to the family
+  as written, with no further round: the AI changed times when it retold it.
+- The chat keeps no conversation: the app keeps it on the phone and sends the
+  last 10 exchanges in `history`, which the search never reads. Keeping it on
+  the server is issue #42.

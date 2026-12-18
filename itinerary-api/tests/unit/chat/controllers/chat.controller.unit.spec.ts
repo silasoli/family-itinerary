@@ -28,7 +28,7 @@ const WRITE_A_MESSAGE = 'Escreva uma mensagem.';
 const TOO_LONG = 'A mensagem pode ter até 500 caracteres.';
 const EXCHANGE = { question: 'qual ônibus pego?', answer: 'O das 11:00.' };
 const HISTORY_NOT_A_LIST = 'A conversa anterior é inválida.';
-const HISTORY_TOO_LONG = 'A conversa anterior pode ter até 3 perguntas.';
+const HISTORY_TOO_LONG = 'A conversa anterior pode ter até 10 perguntas.';
 
 describe('[UNIT] ChatController', () => {
   let testApp: ChatTestApp;
@@ -124,8 +124,8 @@ describe('[UNIT] ChatController', () => {
         HISTORY_NOT_A_LIST,
       ],
       [
-        'more than 3 exchanges',
-        { message: QUESTION, history: Array(4).fill(EXCHANGE) },
+        'more than 10 exchanges',
+        { message: QUESTION, history: Array(11).fill(EXCHANGE) },
         HISTORY_TOO_LONG,
       ],
       [
@@ -188,6 +188,15 @@ describe('[UNIT] ChatController', () => {
         history[1],
         history[2],
       ]);
+    });
+
+    it('takes 10 exchanges', async () => {
+      await post({
+        message: QUESTION,
+        history: Array(10).fill(EXCHANGE),
+      }).expect(200);
+
+      expect(service.answer.mock.calls[0][2]).toHaveLength(10);
     });
 
     it('takes an empty history and answers as with none', async () => {

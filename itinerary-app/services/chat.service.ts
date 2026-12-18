@@ -2,9 +2,9 @@ import type { ChatExchange } from '@/features/chat/history'
 
 import api from './api'
 
-// The chat waits a little more than the API's own 15 s limit for the AI, so
-// the API's refusal arrives before the app gives up.
-const CHAT_TIMEOUT_MS = 20_000
+// The chat waits a little more than the API's own 25 s limit for the AI
+// (spec 008, FR-006), so the API's refusal arrives before the app gives up.
+export const CHAT_TIMEOUT_MS = 30_000
 
 export type ChatAnswer = {
   answer: string

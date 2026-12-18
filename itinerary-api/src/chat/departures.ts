@@ -100,6 +100,27 @@ type Pick =
   | { none: 'leaves too early' | 'arrives too late' }
   | null;
 
+// Pages mix routes: "13:15 a 14:15" beside buses of 2h30 is another route or a
+// typo, and it was picked. A length well under the others' is left out of the
+// pick, though still listed.
+const SHORTEST_SHARE = 0.7;
+const lengthOf = ({ leave, arrive }: Departure) =>
+  (minutes(arrive!) - minutes(leave) + DAY) % DAY;
+
+function plausible(departures: Departure[]): Departure[] {
+  const lengths = departures
+    .filter(({ arrive }) => arrive !== null)
+    .map(lengthOf)
+    .sort((a, b) => a - b);
+  if (lengths.length < 3) return [...departures];
+  const median = lengths[Math.floor(lengths.length / 2)];
+  return departures.filter(
+    (departure) =>
+      departure.arrive === null ||
+      lengthOf(departure) >= median * SHORTEST_SHARE,
+  );
+}
+
 function pick(
   departures: Departure[],
   leaving?: ContextAppointment,
@@ -107,7 +128,7 @@ function pick(
 ): Pick {
   if (!departures.length || (!leaving && !goingTo)) return null;
   const line = new Timeline(leaving, goingTo);
-  let candidates = [...departures].sort(
+  let candidates = plausible(departures).sort(
     (a, b) => line.leaves(a) - line.leaves(b),
   );
   if (leaving && !isLodging(leaving)) {

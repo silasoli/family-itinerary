@@ -170,11 +170,14 @@ The body is `{ "message": "o que temos amanhã?" }`, up to 500 characters. The
 answer comes from the trip's appointments, the destination's weather forecast
 ([Open-Meteo](https://open-meteo.com)) and, for what they don't hold, such as
 restaurants and opening hours, a web search that receives no trip data but the
-destination. Asked which bus or transfer to take, it lists the departures it
-finds, or the times written in the question, and answers the one that fits the
-appointments around it, such as a check-out and the next check-in, then the
-other options. The body may carry `history`, the last 3 exchanges shown, so a
-follow-up question ("e depois do check-out?") is understood.
+destination. The AI decides what to look up, through read-only tools (a day,
+an appointment, the next one, the forecast, the departures, a search, the way
+there), in up to 5 rounds within 25 seconds. Asked which bus or transfer to
+take, it lists the departures it finds, or the times written in the question,
+and answers the one that fits the appointments around it, such as a check-out
+and the next check-in, then the other options. The body may carry `history`,
+up to the last 10 exchanges, so a follow-up question ("e depois do
+check-out?") is understood.
 `directionsUrl` opens Google Maps with the way to an appointment,
 or is `null`. The chat only reads and stores nothing.
 

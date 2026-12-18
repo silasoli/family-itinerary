@@ -39,7 +39,7 @@ export class ChatController {
   @ApiOperation({
     summary: 'Ask a question about a trip',
     description:
-      'Answers one question from the trip, its appointments and the weather forecast, through an AI, which may search the internet for what they do not hold. It only reads: nothing is saved, neither the question nor the answer.',
+      'Answers one question through an AI that calls read-only tools for the trip, its appointments, the weather forecast and the internet, in up to 5 rounds. It only reads: nothing is saved, neither the question nor the answer.',
   })
   @ApiBody({ type: ChatRequestDto })
   @ApiOkResponse({
@@ -53,14 +53,14 @@ export class ChatController {
   })
   @ApiBadRequestResponse({
     description:
-      'VAL-001: the message is missing, empty, whitespace only, not a text or over 500 characters; the history is not a list of at most 3 exchanges, each with a question of up to 500 characters and an answer of up to 2,000; or the body has another field.',
+      'VAL-001: the message is missing, empty, whitespace only, not a text or over 500 characters; the history is not a list of at most 10 exchanges, each with a question of up to 500 characters and an answer of up to 2,000; or the body has another field.',
   })
   @ApiNotFoundResponse({
     description: 'TRIP-001: no trip with this id, a malformed id included.',
   })
   @ApiServiceUnavailableResponse({
     description:
-      'CHAT-001: the AI is not configured, unreachable, over its rate or spending limit, failing, or slower than 15 seconds, a web search included.',
+      'CHAT-001: the AI is not configured, unreachable, over its rate or spending limit, failing, or slower than 25 seconds, its tool rounds and web searches included.',
   })
   @Throttle(CHAT_THROTTLE)
   // The answer may hold booking codes and links: no cache along the way
