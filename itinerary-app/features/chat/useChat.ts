@@ -3,6 +3,7 @@ import { useRef, useState } from 'react'
 import { Alert, Linking } from 'react-native'
 
 import { useAskChat } from '@/hooks/mutations/useAskChat'
+import { type ChatExchange, historyOf } from './history'
 import { getApiErrorId, getApiErrorMessages } from '@/lib/api-error'
 
 export const MESSAGE_MAX_LENGTH = 500
@@ -24,7 +25,8 @@ export type ChatMessage =
   | { id: string; kind: 'error'; text: string; question?: string }
 
 // The messages live only here, as the API keeps nothing: closing the app or
-// opening another trip's chat starts over.
+// opening another trip's chat starts over. The last exchanges go with each
+// question, so the AI understands a follow-up.
 export function useChat(tripId: string) {
   const { mutateAsync: ask, isPending } = useAskChat()
   const [draft, setDraft] = useState('')
@@ -34,13 +36,17 @@ export function useChat(tripId: string) {
   const nextId = useRef(0)
   const newId = () => String(++nextId.current)
 
-  const fetchAnswer = async (question: string) => {
+  const fetchAnswer = async (question: string, history: ChatExchange[]) => {
     const thinkingId = newId()
     setMessages((current) => [...current, { id: thinkingId, kind: 'thinking' }])
 
     let reply: ChatMessage
     try {
-      const { answer, directionsUrl } = await ask({ tripId, message: question })
+      const { answer, directionsUrl } = await ask({
+        tripId,
+        message: question,
+        history,
+      })
       reply = { id: newId(), kind: 'answer', text: answer, directionsUrl }
     } catch (err) {
       // No answer at all (no signal, or 20 s gone) and the AI being down are
@@ -67,7 +73,7 @@ export function useChat(tripId: string) {
       ...current,
       { id: newId(), kind: 'question', text: question },
     ])
-    fetchAnswer(question)
+    fetchAnswer(question, historyOf(messages))
   }
 
   const retry = (errorId: string, question: string) => {
@@ -75,7 +81,7 @@ export function useChat(tripId: string) {
     setMessages((current) =>
       current.filter((message) => message.id !== errorId),
     )
-    fetchAnswer(question)
+    fetchAnswer(question, historyOf(messages))
   }
 
   const openDirections = async (url: string) => {
