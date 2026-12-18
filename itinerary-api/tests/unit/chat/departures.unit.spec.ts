@@ -151,6 +151,19 @@ describe('[UNIT] pickDeparture', () => {
     );
   });
 
+  it('leaves out of the pick a length well under the others, still listing it', () => {
+    const text = departureText(
+      parseDepartures(
+        '10:00 a 12:30, Citral\n12:30 a 15:00, Citral\n13:15 a 14:15, Citral\n15:00 a 17:30, Citral',
+      ),
+      RITTER,
+      SKY,
+    );
+
+    expect(text).toMatch(/^O melhor horário é o das 12:30/);
+    expect(text).toMatch(/13:15 a 14:15/);
+  });
+
   it('counts an arrival after midnight on the next day', () => {
     expect(
       pick(undefined, FLIGHT, '14:00 a 16:30, Citral\n22:30 a 00:45, Citral'),

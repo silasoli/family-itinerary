@@ -57,6 +57,60 @@ describe('[UNIT] allowedSearch', () => {
     );
   });
 
+  it.each([
+    ['its whole title', 'ônibus Pousada Mar Azul Salvador'],
+    ['its name with no "pousada"', 'restaurantes perto da mar azul'],
+    ['with no accents or spaces', 'MARAZUL endereço'],
+  ])('refuses the name of a lodging of the trip, %s', (_case, text) => {
+    expect(allowed(text)).toBe(false);
+  });
+
+  it('accepts the name of an appointment that is no lodging', () => {
+    expect(allowed('cardápio do Restaurante Amado')).toBe(true);
+  });
+
+  it('accepts the destination even when a lodging is named after it', () => {
+    const [flight] = exampleAppointments();
+
+    expect(
+      allowedSearch(
+        'restaurantes em Gramado',
+        [
+          {
+            ...flight,
+            type: 'lodging',
+            title: 'Gramado Hotel',
+            bookingCode: null,
+          },
+        ],
+        'Gramado',
+      ),
+    ).toBe(true);
+  });
+
+  it('refuses both hotels of a transfer between them', () => {
+    const [flight] = exampleAppointments();
+    const hotel = (title: string) => ({
+      ...flight,
+      type: 'lodging' as const,
+      title,
+      bookingCode: null,
+    });
+
+    expect(
+      allowed('Ritter Hotéis Sky Borges Hotel 2026-12-18', [
+        hotel('Ritter Hotéis'),
+        hotel('Sky Borges Hotel'),
+      ]),
+    ).toBe(false);
+    expect(
+      allowed('ônibus Porto Alegre Gramado 18/12', [
+        hotel('Ritter Hotéis'),
+        hotel('Sky Borges Hotel'),
+      ]),
+    ).toBe(true);
+  });
+
   it.each(['', '   '])('refuses a blank text', (text) => {
     expect(allowed(text)).toBe(false);
   });
@@ -221,6 +275,7 @@ describe('[UNIT] departuresInput', () => {
     ['to give when each leaves and arrives', /leaves/i],
     ['to keep to the day asked', /day asked/i],
     ['to say when nothing was found', /found none|no departure/i],
+    ['to keep to one route, from the main station', /Keep to one route/],
     [
       'to list every departure of the day, whatever time is asked',
       /every departure of that day, even when <search> names a time/i,

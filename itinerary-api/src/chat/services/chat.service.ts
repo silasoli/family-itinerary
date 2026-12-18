@@ -51,7 +51,13 @@ export class ChatService {
 
     const context = tripContext(trip, appointments, now, forecast);
     const tools = new ChatTools(
-      { trip, now, context, appointments: inContextOrder(appointments) },
+      {
+        trip,
+        now,
+        context,
+        appointments: inContextOrder(appointments),
+        question: message,
+      },
       this.aiClient,
       signal,
     );
@@ -70,6 +76,7 @@ export class ChatService {
       if (!turn) break;
       if (!turn.calls.length) return finished(turn.text, tools);
       input.push(...(await this.ran(turn, tools)));
+      if (tools.departureAnswer) return finished(tools.departureAnswer, tools);
     }
     return { answer: NOT_UNDERSTOOD, directionsUrl: null };
   }

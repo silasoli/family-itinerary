@@ -40,13 +40,13 @@ What stays from 005 to 007, because it was learned the hard way: the code decide
 
 ## Requirements
 
-- **FR-001**: The first call keeps the trip summary and the calendar, and gets read-only tools: `dia`, `compromisso`, `proximo_compromisso`, `previsao`, `horarios_transporte`, `pesquisar`, `rota`. Each returns facts the code worked out, as JSON.
+- **FR-001**: The first call keeps the trip summary and the calendar, and gets read-only tools: `dia`, `compromissos`, `compromisso`, `proximo_compromisso`, `previsao`, `horarios_transporte`, `escolher_horario`, `pesquisar`, `rota`. Each returns facts the code worked out, as JSON.
 - **FR-002**: The AI may call tools in up to 4 rounds; the 5th call goes without tools. The answer is plain text.
 - **FR-003**: `dia(data)` lists every appointment that starts, is under way or ends that day, with times; `proximo_compromisso` includes the time to leave of 005.
-- **FR-004**: `horarios_transporte(busca, saindoDe, indoPara)` searches with no trip data, picks with `departures.ts` from the two appointments named, and returns the text of 006 and 007. `pesquisar(busca)` is the search of 005. Both refuse a search with a booking code.
+- **FR-004**: `horarios_transporte(busca, saindoDe, indoPara)` searches with no trip data, picks with `departures.ts` from the two appointments named, and returns the text of 006 and 007. `pesquisar(busca)` is the search of 005. `escolher_horario(horarios, saindoDe, indoPara)` picks among times written in the question, with no search, and `horarios_transporte` does the same when the question holds two times or more. With neither appointment named it refuses before searching. The code's pick is the answer as written, with no further round. Both searches refuse a booking code or the name of a lodging of the trip, other than the destination's name.
 - **FR-005**: `rota(compromisso)` returns the Google Maps link; the last link asked becomes `directionsUrl`. The answer ends with "Encontrei na internet. Confira antes de ir." when a search was used, and with "Previsão: Open-Meteo." when the forecast was.
 - **FR-006**: One deadline of 25 seconds for the whole question (Vercel allows 30); the app waits 30.
-- **FR-007**: `history` takes up to 10 exchanges (007 allowed 3); answers up to 2,000 characters.
+- **FR-007**: `history` takes up to 10 exchanges (007 allowed 3).
 - **FR-008**: The app saves each trip's conversation in a file on the phone, per user and trip, shows it on opening, sends the last 10 exchanges, and offers "Nova conversa".
 - **FR-009**: Answers keep up to 1,200 characters.
 
@@ -56,3 +56,14 @@ What stays from 005 to 007, because it was learned the hard way: the code decide
 - **SC-002**: The 006 and 007 questions (bus, ticket, follow-up after the check-out) still pick from the code, 4 of 5.
 - **SC-003**: 90% of the answers within 12 seconds; none past 25.
 - **SC-004**: A question costs at most US$ 0.01 on average.
+
+## Measured
+
+On 2026-12-17, with the real AI (`gpt-4.1-mini`) and the owner's trip, the clock at 10:00 in Gramado, 17 questions (the SC ones, a forecast, a restaurant, a delete, the flight back, the way to the hotel):
+
+- **SC-001**: 5 of 5 name both the Ritter check-out and the Sky Borges check-in, through `dia`.
+- **SC-002**: the ticket question picked from the code 4 of 4 and the follow-up after the check-out 5 of 5, once the prompt asked for the cities in the addresses; the times written in the question 4 of 4, one of them leaving from the wrong lodging.
+- **SC-003**: P90 7.6 s, the slowest 12.7 s.
+- **SC-004**: about US$ 0.007 per question; a web search is US$ 0.01 of it, a question with none about US$ 0.002.
+
+The first run found what the tools now prevent: the AI retold the pick with a changed time, searched the hotels' names ("Ritter Hotéis Sky Borges Hotel"), searched "Gramado para Gramado" with no addresses, asked whether to search, and picked a 1 h bus listed beside 2 h 30 ones.

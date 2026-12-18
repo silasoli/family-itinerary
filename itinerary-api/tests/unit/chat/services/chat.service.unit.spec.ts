@@ -272,6 +272,35 @@ describe('[UNIT] ChatService.answer', () => {
       );
     });
 
+    it("gives the code's pick of a departure as written, asking the AI nothing more", async () => {
+      aiClient.search.mockResolvedValue(
+        '09:00 a 11:15, Citral\n13:30 a 15:45, Citral',
+      );
+      aiClient.converse.mockResolvedValueOnce(
+        calls([
+          'horarios_transporte',
+          {
+            search: 'ônibus Salvador Praia do Forte 21/12',
+            leavingFrom: 4,
+            goingTo: null,
+          },
+        ]),
+      );
+
+      const { answer: text } = await service.answer(
+        TRIP_ID,
+        'qual ônibus pego?',
+      );
+
+      expect(text).toMatch(
+        /^O melhor horário é o das 13:30, que chega às 15:45 \(Citral\)\./,
+      );
+      expect(text).toMatch(
+        /Outras opções: 09:00 a 11:15\. Encontrei na internet\. Confira antes de ir\.$/,
+      );
+      expect(aiClient.converse).toHaveBeenCalledTimes(1);
+    });
+
     it('answers with the rest when a search is unavailable', async () => {
       aiClient.search.mockRejectedValue(CHAT_ERRORS.UNAVAILABLE);
       aiClient.converse

@@ -15,7 +15,11 @@ const SIGNAL = new AbortController().signal;
 const LIST =
   '09:00 a 11:15, Citral, Rodoviária\n13:30 a 15:45, Citral, Rodoviária';
 
-function tools(appointments = exampleAppointments(), forecast = FORECAST) {
+function tools(
+  appointments = exampleAppointments(),
+  forecast = FORECAST,
+  question = 'qual ônibus pego?',
+) {
   const web = { search: jest.fn().mockResolvedValue(LIST) };
   const trip = exampleTrip();
   const chat = new ChatTools(
@@ -24,6 +28,7 @@ function tools(appointments = exampleAppointments(), forecast = FORECAST) {
       now: NOW,
       context: tripContext(trip, appointments, NOW, forecast),
       appointments: inContextOrder(appointments),
+      question,
     },
     web,
     SIGNAL,
@@ -120,13 +125,15 @@ describe('[UNIT] ChatTools', () => {
     });
   });
 
-  it('compromissos lists every appointment with no details', async () => {
+  it('compromissos lists every appointment with where it is, and no booking code', async () => {
     const list = (await tools().run('compromissos')) as unknown as {
       number: number;
+      address?: string;
       bookingCode?: string;
     }[];
 
     expect(list.map(({ number }) => number)).toEqual([1, 2, 3, 4, 5]);
+    expect(list[1].address).toBe('Rua das Flores, 10, Barra');
     expect(list.some((entry) => 'bookingCode' in entry)).toBe(false);
   });
 
@@ -189,10 +196,43 @@ describe('[UNIT] ChatTools', () => {
       );
       expect(answer).toMatch(/^O melhor horário é o das 13:30/);
       expect(chat.usedWeb).toBe(true);
+      expect(chat.departureAnswer).toBe(answer);
     });
 
-    it('gives the list when there is nothing to pick from', async () => {
-      const { run } = tools();
+    it('picks among two times or more of the question, with no search', async () => {
+      const { chat, web, run } = tools(
+        exampleAppointments(),
+        FORECAST,
+        'tenho ônibus às 12h, 14h e 16h, qual pego?',
+      );
+
+      const { answer } = await run('horarios_transporte', {
+        search: SEARCH,
+        leavingFrom: 4,
+        goingTo: null,
+      });
+
+      expect(answer).toMatch(/^O melhor horário é o das 14:00/);
+      expect(web.search).not.toHaveBeenCalled();
+      expect(chat.usedWeb).toBe(false);
+    });
+
+    it('gives what was found when it holds no departure to pick', async () => {
+      const { chat, web, run } = tools();
+      web.search.mockResolvedValue('Os horários mudam aos domingos.');
+
+      await expect(
+        run('horarios_transporte', {
+          search: SEARCH,
+          leavingFrom: 4,
+          goingTo: null,
+        }),
+      ).resolves.toEqual({ answer: 'Os horários mudam aos domingos.' });
+      expect(chat.departureAnswer).toBeNull();
+    });
+
+    it('asks for the appointments around a departure before any search', async () => {
+      const { web, run } = tools();
 
       await expect(
         run('horarios_transporte', {
@@ -200,7 +240,10 @@ describe('[UNIT] ChatTools', () => {
           leavingFrom: null,
           goingTo: null,
         }),
-      ).resolves.toEqual({ answer: LIST });
+      ).resolves.toEqual({
+        error: expect.stringMatching(/^diga de qual compromisso/) as string,
+      });
+      expect(web.search).not.toHaveBeenCalled();
     });
 
     it('refuses a search holding a booking code, with no search', async () => {
@@ -209,10 +252,12 @@ describe('[UNIT] ChatTools', () => {
       await expect(
         run('horarios_transporte', {
           search: 'ônibus reserva BB-552',
-          leavingFrom: null,
+          leavingFrom: 4,
           goingTo: null,
         }),
-      ).resolves.toEqual({ error: 'busca recusada' });
+      ).resolves.toEqual({
+        error: expect.stringMatching(/^busca recusada/) as string,
+      });
       expect(web.search).not.toHaveBeenCalled();
       expect(chat.usedWeb).toBe(false);
     });
@@ -244,6 +289,37 @@ describe('[UNIT] ChatTools', () => {
     expect(answer).toMatch(/^O melhor horário é o das 14:00/);
     expect(web.search).not.toHaveBeenCalled();
     expect(chat.usedWeb).toBe(false);
+    expect(chat.departureAnswer).toBe(answer);
+  });
+
+  it('takes what ends that day before as left, when only the next is named', async () => {
+    const { run } = tools(
+      [
+        chatAppointment(
+          'Ritter Hotéis',
+          '2026-12-17T04:30',
+          '2026-12-20T12:00',
+          {
+            type: 'lodging',
+          },
+        ),
+        chatAppointment('Sky Borges', '2026-12-20T14:00', '2026-12-28T12:00', {
+          type: 'lodging',
+        }),
+      ],
+      FORECAST,
+      'tenho ônibus às 8h, 9h e 12h, qual pego?',
+    );
+
+    const { answer } = await run('horarios_transporte', {
+      search: 'ônibus para Gramado',
+      leavingFrom: null,
+      goingTo: 2,
+    });
+
+    expect(answer).toMatch(
+      /^O melhor horário é o das 12:00\. Dá para deixar a hospedagem Ritter Hotéis até as 12:00\./,
+    );
   });
 
   describe('pesquisar', () => {
@@ -269,7 +345,7 @@ describe('[UNIT] ChatTools', () => {
 
       await expect(run('pesquisar', { search: 'voo LA3456' })).resolves.toEqual(
         {
-          error: 'busca recusada',
+          error: expect.stringMatching(/^busca recusada/) as string,
         },
       );
       expect(web.search).not.toHaveBeenCalled();
@@ -282,7 +358,7 @@ describe('[UNIT] ChatTools', () => {
 
       const output = await run('rota', { number: 3 });
 
-      expect(JSON.stringify(output)).not.toContain('http');
+      expect(output).toEqual({ shown: true });
       expect(chat.directionsUrl).toBe(
         'https://www.google.com/maps/dir/?api=1&destination=Restaurante+Amado%2C+Salvador&travelmode=driving',
       );

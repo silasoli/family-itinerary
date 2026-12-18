@@ -2,7 +2,7 @@ import type { Appointment } from '../appointments/entities/appointment.entity';
 import type { Trip } from '../trips/entities/trip.entity';
 import { dayOf, type ContextAppointment, type TripContext } from './context';
 import { CHAT_ERRORS } from './constants/chat.errors';
-import { departureText, parseDepartures } from './departures';
+import { departureText, parseDepartures, type Departure } from './departures';
 import { directionsUrl } from './directions';
 import type { ChatMessage } from './prompt';
 import {
@@ -75,7 +75,7 @@ export const TOOLS: ToolDefinition[] = [
   ),
   tool(
     'compromissos',
-    'Every appointment of the trip, in order, with its number, type, title, start and end. Use it to find one by its name or kind, such as the flight back.',
+    'Every appointment of the trip, in order, with its number, type, title, start, end, place and address. Use it to find one by its name or kind, such as the flight back.',
   ),
   tool(
     'compromisso',
@@ -119,6 +119,7 @@ export interface ToolFacts {
   context: TripContext;
   // In context order, as the numbers are: the link needs the raw type.
   appointments: Appointment[];
+  question: string;
 }
 
 export interface WebSearch {
@@ -130,6 +131,11 @@ export interface WebSearch {
 }
 
 const NOT_FOUND = 'Não encontrei.';
+const NO_ENDS =
+  'diga de qual compromisso a família sai ou para qual vai: ache os números com "dia" ou "compromissos" e chame de novo.';
+// Said so the AI searches again: refused, it gave up on the bus.
+const REFUSED =
+  'busca recusada: ela tinha o nome de uma hospedagem ou um código de reserva. Busque de novo só com as cidades e o dia.';
 
 // One per question: it keeps what the answer must carry (a credit, the
 // warning, the link) whatever the AI writes.
@@ -137,6 +143,9 @@ export class ChatTools {
   usedForecast = false;
   usedWeb = false;
   directionsUrl: string | null = null;
+  // The code's pick of a departure goes to the family as written: the AI
+  // changed a time and dropped the arrivals when it retold it.
+  departureAnswer: string | null = null;
 
   constructor(
     private readonly facts: ToolFacts,
@@ -218,7 +227,11 @@ export class ChatTools {
   private allowed(search: unknown): search is string {
     return (
       typeof search === 'string' &&
-      allowedSearch(search, this.facts.appointments)
+      allowedSearch(
+        search,
+        this.facts.appointments,
+        this.facts.trip.destination,
+      )
     );
   }
 
@@ -227,31 +240,69 @@ export class ChatTools {
     leavingFrom: unknown,
     goingTo: unknown,
   ): Promise<string> {
-    if (!this.allowed(search)) return failure('busca recusada');
+    // Two times or more in the question are the options (spec 006): the AI
+    // did not always pass them to "escolher_horario".
+    // With neither, nothing can be picked: the AI searched, then listed the
+    // times and asked the family which one.
+    if (leavingFrom === null && goingTo === null) return failure(NO_ENDS);
+    const written = parseDepartures(this.facts.question, 'each');
+    if (written.length >= 2)
+      return (
+        this.picked(written, leavingFrom, goingTo) ??
+        failure('nada para escolher')
+      );
+    if (!this.allowed(search)) return failure(REFUSED);
     const { trip, now } = this.facts;
     const found = await this.searched(departuresInput(search, trip, now));
     if (!found) return failure(NOT_FOUND);
     this.usedWeb = true;
-    const picked = departureText(
-      parseDepartures(found),
-      this.numbered(leavingFrom),
-      this.numbered(goingTo),
+    return (
+      this.picked(parseDepartures(found), leavingFrom, goingTo) ??
+      result({ answer: plainAnswer(found) })
     );
-    return result({ answer: picked ?? plainAnswer(found) });
+  }
+
+  private picked(
+    departures: Departure[],
+    leavingFrom: unknown,
+    goingTo: unknown,
+  ): string | null {
+    const going = this.numbered(goingTo);
+    const text = departureText(
+      departures,
+      this.numbered(leavingFrom) ?? (going && this.leftBefore(going)),
+      going,
+    );
+    if (!text) return null;
+    this.departureAnswer = text;
+    return result({ answer: text });
   }
 
   private pick(times: unknown, leavingFrom: unknown, goingTo: unknown): string {
     if (typeof times !== 'string') return failure('horários inválidos');
-    const picked = departureText(
-      parseDepartures(times),
-      this.numbered(leavingFrom),
-      this.numbered(goingTo),
+    return (
+      this.picked(parseDepartures(times), leavingFrom, goingTo) ??
+      failure('nada para escolher')
     );
-    return picked ? result({ answer: picked }) : failure('nada para escolher');
+  }
+
+  // The AI named only where the family goes: they leave what ends that day
+  // before it, such as the check-out before the next check-in.
+  private leftBefore(
+    going: ContextAppointment,
+  ): ContextAppointment | undefined {
+    return this.facts.context.appointments
+      .filter(
+        ({ number, end }) =>
+          number !== going.number &&
+          end.date === going.start.date &&
+          end.time <= going.start.time,
+      )
+      .at(-1);
   }
 
   private async searchWeb(search: unknown): Promise<string> {
-    if (!this.allowed(search)) return failure('busca recusada');
+    if (!this.allowed(search)) return failure(REFUSED);
     const { trip, now } = this.facts;
     const found = await this.searched(searchInput(search, trip, now));
     const answer = plainAnswer(found ?? '');
@@ -284,25 +335,21 @@ export class ChatTools {
       : null;
     if (!url) return failure('compromisso sem endereço');
     this.directionsUrl = url;
-    return result({
-      button: 'O botão com o caminho aparece abaixo da resposta.',
-    });
+    return result({ shown: true });
   }
 }
 
+// Where each one is, so a bus between two hotels is searched between their
+// cities: told only the titles, the AI searched "Gramado para Gramado".
 const summaryOf = ({
   number,
   type,
   title,
   start,
   end,
-}: ContextAppointment) => ({
-  number,
-  type,
-  title,
-  start,
-  end,
-});
+  place,
+  address,
+}: ContextAppointment) => ({ number, type, title, start, end, place, address });
 
 const result = (value: unknown) => JSON.stringify(value);
 const failure = (error: string) => JSON.stringify({ error });

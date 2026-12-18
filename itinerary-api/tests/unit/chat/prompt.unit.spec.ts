@@ -124,8 +124,32 @@ describe('[UNIT] chatInput', () => {
         /time to leave is only its "timeToLeave"/,
       ],
       [
-        'to give the departure answer as written',
-        /as it is written, every option included/i,
+        'that the code gives the departure answer as it is',
+        /The code gives the family the answer of these two tools as it is/,
+      ],
+      [
+        'to count buying a ticket as a departure question',
+        /preciso comprar a passagem de ônibus/,
+      ],
+      [
+        'to take a check-out from the day named',
+        /takes it from "dia", leaving a hotel included/,
+      ],
+      [
+        'never to search what an appointment holds',
+        /Never search the web for what an appointment holds/,
+      ],
+      [
+        'never to ask whether to search',
+        /Never ask the family whether to search/,
+      ],
+      [
+        'to search between cities, again when refused',
+        /search again at once with the cities/,
+      ],
+      [
+        'to read the cities in the addresses',
+        /read in their addresses .* never guessed from their names/,
       ],
       [
         'never to search the times written in the question',
