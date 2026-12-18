@@ -36,10 +36,13 @@ export function useChat(tripId: string) {
   const nextId = useRef(0)
   const newId = () => String(++nextId.current)
 
-  const fetchAnswer = async (question: string, history: ChatExchange[]) => {
-    const thinkingId = newId()
-    setMessages((current) => [...current, { id: thinkingId, kind: 'thinking' }])
-
+  // The reply takes the place of `thinkingId`, so a retried question keeps its
+  // answer right after it.
+  const fetchAnswer = async (
+    question: string,
+    history: ChatExchange[],
+    thinkingId: string,
+  ) => {
     let reply: ChatMessage
     try {
       const { answer, directionsUrl } = await ask({
@@ -69,19 +72,27 @@ export function useChat(tripId: string) {
     const question = draft.trim()
     if (!question || isPending) return
     setDraft('')
+    const thinkingId = newId()
     setMessages((current) => [
       ...current,
       { id: newId(), kind: 'question', text: question },
+      { id: thinkingId, kind: 'thinking' },
     ])
-    fetchAnswer(question, historyOf(messages))
+    fetchAnswer(question, historyOf(messages), thinkingId)
   }
 
   const retry = (errorId: string, question: string) => {
     if (isPending) return
+    const thinkingId = newId()
     setMessages((current) =>
-      current.filter((message) => message.id !== errorId),
+      current.map((message) =>
+        message.id === errorId ? { id: thinkingId, kind: 'thinking' } : message,
+      ),
     )
-    fetchAnswer(question, historyOf(messages))
+    // The error follows its question: only what came before that question
+    // goes along, as when it was first asked.
+    const asked = messages.findIndex((message) => message.id === errorId) - 1
+    fetchAnswer(question, historyOf(messages.slice(0, asked)), thinkingId)
   }
 
   const openDirections = async (url: string) => {

@@ -37,7 +37,7 @@ const NOT_A_DEPARTURE =
 
 // A line of the search that is no departure: "Não encontrei horários após
 // 12:00", "Saídas depois das 12:00:".
-const NOTHING_FOUND = /não encontr|nenhum/i;
+const NOTHING_FOUND = /(?<!\p{L})(?:não encontr|nenhum)/iu;
 const LIMIT = /(?:após|apos|depois|antes|até)\D{0,12}$/i;
 
 // "lines": one departure per line, leaving then arriving, as the search
@@ -51,9 +51,11 @@ export function parseDepartures(
       .filter(({ start }) => !NOT_A_DEPARTURE.test(text.slice(0, start)))
       .map(({ time }) => ({ leave: time, arrive: null, details: '' }));
   return text.split('\n').flatMap((line) => {
-    if (NOTHING_FOUND.test(line)) return [];
     const [first, second] = clockTimes(line);
-    if (!first || LIMIT.test(line.slice(0, first.start))) return [];
+    if (!first) return [];
+    // Only before the first time: "nenhuma parada" may be a detail.
+    const opening = line.slice(0, first.start);
+    if (NOTHING_FOUND.test(opening) || LIMIT.test(opening)) return [];
     const length = second
       ? (minutes(second.time) - minutes(first.time) + DAY) % DAY
       : 0;

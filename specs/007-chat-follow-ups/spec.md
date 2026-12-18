@@ -36,6 +36,8 @@ Seen in production on 2026-12-17, during the trip:
 - Times written in an earlier message are not options of the new question: only the new question's times are (006, FR-006).
 - An earlier answer longer than the limit is cut by the app, never refused for the family to see.
 - The conversation is not stored by the API, as today.
+- A search of a price ("preço da passagem de ônibus") stays a plain search: the departure answer gives no prices.
+- The app leaves out an exchange whose answer is blank, and a retried question goes with the exchanges before it, its answer taking the place of the error.
 
 ## Requirements
 

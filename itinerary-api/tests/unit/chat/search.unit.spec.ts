@@ -295,6 +295,8 @@ describe('[UNIT] isDepartureSearch', () => {
     'ônibus turístico de Gramado preço',
     'vantagens do Lago Negro',
     'saídas de emergência',
+    'preço da passagem de ônibus Porto Alegre Gramado',
+    'horários e valor do trem Maria Fumaça',
   ])('is false for "%s"', (search) => {
     expect(isDepartureSearch(search)).toBe(false);
   });

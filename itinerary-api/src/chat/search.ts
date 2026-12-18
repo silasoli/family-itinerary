@@ -184,8 +184,13 @@ const SCHEDULE =
 // The first call does not always say the question picks a departure ("preciso
 // comprar a passagem de ônibus"), but its search does: such a search always
 // takes the choice, which lists every departure found.
+// A price is no departure: the plain search answers it, and the times too.
+const PRICE =
+  /(?<!\p{L})(?:preços?|valor(?:es)?|tarifas?|custa|custo)(?!\p{L})/iu;
+
 export const isDepartureSearch = (searchFor: string): boolean =>
   TRANSPORT.test(searchFor) &&
+  !PRICE.test(searchFor) &&
   (SCHEDULE.test(searchFor) || clockTimes(searchFor).length > 0);
 
 export const timesIn = (text: string): Set<string> =>

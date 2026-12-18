@@ -12,14 +12,13 @@ export function historyOf(messages: ChatMessage[]): ChatExchange[] {
   const exchanges: ChatExchange[] = []
   messages.forEach((message, index) => {
     const next = messages[index + 1]
-    if (message.kind === 'question' && next?.kind === 'answer')
-      exchanges.push({
-        question: message.text,
-        answer: Array.from(next.text)
-          .slice(0, ANSWER_MAX_LENGTH)
-          .join('')
-          .trim(),
-      })
+    if (message.kind !== 'question' || next?.kind !== 'answer') return
+    const answer = Array.from(next.text)
+      .slice(0, ANSWER_MAX_LENGTH)
+      .join('')
+      .trim()
+    // The API refuses a blank answer, and it would stay among the last 3.
+    if (answer) exchanges.push({ question: message.text, answer })
   })
   return exchanges.slice(-HISTORY_SIZE)
 }

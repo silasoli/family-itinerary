@@ -54,6 +54,30 @@ describe('historyOf', () => {
     ).toEqual([])
   })
 
+  it('leaves out a blank answer, which the API would refuse', () => {
+    expect(
+      historyOf([
+        question('1', 'oi'),
+        answer('2', ' \n '),
+        question('3', 'e?'),
+      ]),
+    ).toEqual([])
+  })
+
+  it("pairs a retried question with the answer that took the error's place", () => {
+    expect(
+      historyOf([
+        question('1', 'vai chover?'),
+        answer('5', 'Não.'),
+        question('3', 'e amanhã?'),
+        answer('4', 'Sim.'),
+      ]),
+    ).toEqual([
+      { question: 'vai chover?', answer: 'Não.' },
+      { question: 'e amanhã?', answer: 'Sim.' },
+    ])
+  })
+
   it('cuts an answer to 2,000 characters, counted as code points', () => {
     const [{ answer: cut }] = historyOf([
       question('1', 'oi'),

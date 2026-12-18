@@ -87,6 +87,14 @@ describe('[UNIT] parseDepartures', () => {
     ]);
   });
 
+  it('keeps a departure whose details say "nenhum"', () => {
+    expect(
+      parseDepartures(
+        '08:00 a 10:30, Citral, nenhuma parada\n12:00 a 14:30, Bento, nenhum lugar marcado',
+      ).map(({ leave }) => leave),
+    ).toEqual(['08:00', '12:00']);
+  });
+
   it('reads an arrival after midnight', () => {
     expect(parseDepartures('22:30 a 00:45, Citral')[0].arrive).toBe('00:45');
   });
