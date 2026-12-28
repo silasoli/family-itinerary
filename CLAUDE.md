@@ -64,20 +64,24 @@ node --test ".claude/hooks/*.test.mjs"   # hook tests, from the root (Node 22+)
 
 # Git
 
-These conventions are enforced by a Claude Code `PreToolUse` hook on Bash
-(`.claude/hooks/check-git-conventions.mjs`) — no husky, no commitlint. A
-violation blocks the command and explains what was expected. The hook has its
-own tests (`.claude/hooks/check-git-conventions.test.mjs`, `node --test ".claude/hooks/*.test.mjs"`).
+These conventions are enforced by a Claude Code `PreToolUse` hook on Bash and
+PowerShell (`.claude/hooks/check-git-conventions.mjs`) — no husky, no
+commitlint. A violation blocks the command and explains what was expected, and
+so does a failure of the hook itself. The hook has its own tests
+(`.claude/hooks/check-git-conventions.test.mjs`, `node --test ".claude/hooks/*.test.mjs"`).
 Update them along with any change to the hook.
 
 ## Branches
 
 - Never commit directly on `main`. Work on a branch and open a PR.
 - Changes to `main` are made only by the human. While `main` is checked out,
-  Claude may not run `git merge`, `git reset` or `git rebase` (nor
-  `git commit`); the hook blocks them. When `main` needs one of these, Claude
-  stops and asks the human to run it with `!` in the prompt, e.g.
-  `! git merge --no-ff <branch>`.
+  Claude may not run `git merge`, `reset`, `rebase`, `pull`, `cherry-pick`,
+  `revert` or `am` (nor `git commit`); the hook blocks them. When `main` needs
+  one of these, Claude stops and asks the human to run it with `!` in the
+  prompt, e.g. `! git merge --no-ff <branch>`. The exception is
+  `git pull --ff-only`, with no other argument.
+- To switch branches and commit in one call, join the commands with `&&`:
+  after `;` or a line break, the hook assumes the switch may have failed.
 - Every branch starts from a GitHub issue (see below) and carries its number
   right after the type. Branch names must match:
   `^(feat|fix|chore|refactor|test|docs)/\d+-[a-z0-9-]+$`

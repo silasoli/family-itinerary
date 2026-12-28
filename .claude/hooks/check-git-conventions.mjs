@@ -1,14 +1,18 @@
 #!/usr/bin/env node
-// PreToolUse hook for Bash commands. Enforces this repo's git conventions
-// (Conventional Commits in English, branch names that carry an issue number,
-// the issue reference in every commit on such a branch, no commits on main,
-// no merge/reset/rebase on main) using
-// Claude Code features only — no husky, no commitlint.
+// PreToolUse hook for Bash and PowerShell commands. Enforces this repo's git
+// conventions (Conventional Commits in English, branch names that carry an
+// issue number, the issue reference in every commit on such a branch, nothing
+// that changes main) using Claude Code features only — no husky, no commitlint.
+//
+// It reads the text of the command, so an alias or a script can still get past
+// it. When in doubt about the branch, it assumes main.
 //
 // Contract: the harness pipes the hook payload as JSON on stdin. We read
 // tool_input.command, and on a violation print the reason + expected format to
 // stderr and exit 2 (which blocks the tool call). Anything else exits 0.
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 // Every new branch carries its issue number right after the type, e.g.
 // chore/7-local-postgres.
@@ -40,63 +44,75 @@ function readStdin() {
   });
 }
 
-// Split a command string into tokens, honoring single/double quotes and
-// backslash escapes so that a message like "feat: hi there" stays one token.
-function tokenize(cmd) {
-  const tokens = [];
-  let cur = '';
-  let has = false;
-  let inSingle = false;
-  let inDouble = false;
+// Text handed to a command, not commands to check.
+const HEREDOC_RE =
+  /((?<!<)<<-?\s*(['"]?)(\w+)\2[^\n]*)\n(?:[\s\S]*?\n)??[ \t]*\3(?=\s|$)/g;
+const HERE_STRING_RE = /@(['"])[ \t]*\r?\n[\s\S]*?\r?\n\1@/g;
+
+// Split a command string into its simple commands: { tokens, chained }, where
+// `chained` means it only runs if the one before it succeeded (&&). The strings
+// '(' and ')' mark a subshell. Quotes and escapes are honored, so a message
+// like "feat: hi; there" stays one token.
+function parseCommand(input, isPowerShell) {
+  const escape = isPowerShell ? '`' : '\\';
+  const cmd = isPowerShell
+    ? input.replace(HERE_STRING_RE, '"(here-string)"')
+    : input.replace(HEREDOC_RE, '$1');
+  const parts = [];
+  let tokens = [];
+  let chained = false;
+  let cur = null;
+  let quote = null;
+
+  const endToken = () => {
+    if (cur !== null) tokens.push(cur);
+    cur = null;
+  };
+  const endCommand = (nextIsChained) => {
+    endToken();
+    // A line break right after && does not end the chain.
+    if (!tokens.length) return;
+    parts.push({ tokens, chained });
+    tokens = [];
+    chained = nextIsChained;
+  };
 
   for (let i = 0; i < cmd.length; i++) {
     const c = cmd[i];
-    if (inSingle) {
-      if (c === "'") inSingle = false;
+    const next = cmd[i + 1];
+    if (quote) {
+      if (c === quote) quote = null;
+      else if (quote === '"' && c === escape && next && '"\\$`'.includes(next))
+        cur += cmd[++i];
       else cur += c;
-    } else if (inDouble) {
-      if (c === '"') inDouble = false;
-      else if (c === '\\' && '"\\$`'.includes(cmd[i + 1])) cur += cmd[++i];
-      else cur += c;
-    } else if (c === "'") {
-      inSingle = true;
-      has = true;
-    } else if (c === '"') {
-      inDouble = true;
-      has = true;
-    } else if (c === '\\' && i + 1 < cmd.length) {
-      cur += cmd[++i];
-      has = true;
+    } else if (c === "'" || c === '"') {
+      quote = c;
+      cur ??= '';
+    } else if (c === escape && next) {
+      i += cmd.startsWith('\r\n', i + 1) ? 2 : 1;
+      // An escaped line break continues the same command.
+      if (cmd[i] !== '\n') cur = (cur ?? '') + cmd[i];
+    } else if (c === '#' && cur === null) {
+      while (i + 1 < cmd.length && cmd[i + 1] !== '\n') i++;
+    } else if (c === '&' && next === '&') {
+      endCommand(true);
+      i++;
+    } else if (c === '&' && (cmd[i - 1] === '>' || next === '>')) {
+      // A redirection such as 2>&1 or &>.
+      cur = (cur ?? '') + c;
+    } else if (';&|\n'.includes(c)) {
+      endCommand(false);
+    } else if (c === '(' || c === ')') {
+      endCommand(false);
+      parts.push(c);
     } else if (/\s/.test(c)) {
-      if (has) {
-        tokens.push(cur);
-        cur = '';
-        has = false;
-      }
+      endToken();
     } else {
-      cur += c;
-      has = true;
+      cur = (cur ?? '') + c;
     }
   }
-  if (has) tokens.push(cur);
-  return tokens;
-}
-
-// Break the token list into separate commands on shell operators.
-function splitSegments(tokens) {
-  const ops = new Set(['&&', '||', ';', '|', '&', '|&']);
-  const segments = [];
-  let cur = [];
-  for (const t of tokens) {
-    if (ops.has(t)) {
-      if (cur.length) segments.push(cur);
-      cur = [];
-    } else {
-      cur.push(t);
-    }
-  }
-  if (cur.length) segments.push(cur);
-  return segments;
+  endCommand(false);
+  return parts;
 }
 
 function validateBranchName(name) {
@@ -117,9 +133,9 @@ function branchIssueNumber(branch) {
   return Number(BRANCH_ISSUE_RE.exec(branch)[1]);
 }
 
-function currentBranch(cwd) {
+function gitOutput(cwd, ...args) {
   try {
-    return execSync('git rev-parse --abbrev-ref HEAD', {
+    return execFileSync('git', args, {
       cwd,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
@@ -129,15 +145,83 @@ function currentBranch(cwd) {
   }
 }
 
-// History-rewriting / integrating commands that Claude may not run on main.
-const MAIN_PROTECTED = new Set(['merge', 'reset', 'rebase']);
+// The branch of each folder at this point of the command: in
+// `git switch main && git merge x`, the merge runs on main.
+const branches = new Map();
+// Folders that a switch in this command took off main.
+const leftMain = new Set();
 
-function checkMainProtected(sub, cwd) {
-  if (currentBranch(cwd) === 'main')
-    fail(
-      `git ${sub} on main is not allowed for Claude: changes to main are made only by the human.`,
-      `run it yourself with ! in the prompt, e.g. ! git ${sub} ...`,
-    );
+function currentBranch(cwd) {
+  if (!branches.has(cwd))
+    branches.set(cwd, gitOutput(cwd, 'rev-parse', '--abbrev-ref', 'HEAD'));
+  return branches.get(cwd);
+}
+
+function followBranchChange(args, cwd) {
+  // `git checkout <ref> -- <path>` restores files and stays on the branch.
+  if (args.includes('--')) return;
+  const create = args.findIndex((a) => /^-[bBcC]$/.test(a));
+  let target =
+    create === -1 ? args.find((a) => !/^-./.test(a)) : args[create + 1];
+  if (target === '-')
+    target = gitOutput(cwd, 'rev-parse', '--abbrev-ref', '@{-1}');
+  if (!target) return;
+  // So does `git checkout <path>`.
+  const isBranch =
+    create !== -1 ||
+    target === 'main' ||
+    gitOutput(cwd, 'rev-parse', '--verify', `refs/heads/${target}`) !== '';
+  if (!isBranch) return;
+
+  if (target === 'main') leftMain.delete(cwd);
+  else if (currentBranch(cwd) === 'main') leftMain.add(cwd);
+  branches.set(cwd, target);
+}
+
+// After anything but &&, the next command runs even if the switch failed, and
+// then it runs on main.
+function assumeSwitchFailed() {
+  for (const cwd of leftMain) branches.set(cwd, 'main');
+  leftMain.clear();
+}
+
+// The folder that a `cd` or a `git -C` leads to. Git Bash writes C:\ as /c/.
+function changeDir(cwd, dir) {
+  const path =
+    process.platform === 'win32'
+      ? dir.replace(/^\/([a-z])(?=\/|$)/i, '$1:/')
+      : dir;
+  const target = resolve(cwd, path);
+  return existsSync(target) ? target : cwd;
+}
+
+// Commands that change the current branch and that Claude may not run on main.
+const MAIN_PROTECTED = new Set([
+  'merge',
+  'reset',
+  'rebase',
+  'pull',
+  'cherry-pick',
+  'revert',
+  'am',
+]);
+
+// A plain `git pull --ff-only` only brings in what is already on GitHub. With
+// a remote and a branch, it could bring another branch into main.
+function isPlainFastForward(args) {
+  const rest = args.filter((a) => !/^(-q|--quiet|\d*>.*)$/.test(a));
+  return rest.length === 1 && rest[0] === '--ff-only';
+}
+
+function checkMainProtected(sub, args, cwd) {
+  if (currentBranch(cwd) !== 'main') return;
+  if (sub === 'pull' && isPlainFastForward(args)) return;
+  fail(
+    `git ${sub} on main is not allowed for Claude: changes to main are made only by the human.`,
+    sub === 'pull'
+      ? 'git pull --ff-only, with no other argument'
+      : `run it yourself with ! in the prompt, e.g. ! git ${sub} ...`,
+  );
 }
 
 function checkCommit(args, cwd) {
@@ -147,7 +231,7 @@ function checkCommit(args, cwd) {
   if (branch === 'main')
     fail(
       'Direct commits on main are not allowed.',
-      'create a branch first: git switch -c <type>/<slug>, then commit there',
+      'create a branch first: git switch -c <type>/<issue>-<slug>, then commit there',
     );
 
   // Reject every message form that is not a plain -m "<message>".
@@ -214,8 +298,8 @@ function checkCommit(args, cwd) {
   }
 }
 
-function checkSegment(tokens, cwd) {
-  const gi = tokens.indexOf('git');
+function checkGit(tokens, cwd) {
+  const gi = tokens.findIndex((t) => /^git(\.exe)?$/i.test(t));
   if (gi === -1) return;
 
   // Skip git global options, consuming the value for -C/-c.
@@ -225,6 +309,7 @@ function checkSegment(tokens, cwd) {
   while (i < rest.length) {
     const t = rest[i];
     if (t === '-C' || t === '-c') {
+      if (t === '-C' && rest[i + 1]) cwd = changeDir(cwd, rest[i + 1]);
       i += 2;
       continue;
     }
@@ -241,13 +326,15 @@ function checkSegment(tokens, cwd) {
   if (sub === 'commit') {
     checkCommit(args, cwd);
   } else if (MAIN_PROTECTED.has(sub)) {
-    checkMainProtected(sub, cwd);
+    checkMainProtected(sub, args, cwd);
   } else if (sub === 'checkout') {
     const bi = args.findIndex((a) => a === '-b' || a === '-B');
     if (bi !== -1) validateBranchName(args[bi + 1]);
+    followBranchChange(args, cwd);
   } else if (sub === 'switch') {
     const ci = args.findIndex((a) => a === '-c' || a === '-C');
     if (ci !== -1) validateBranchName(args[ci + 1]);
+    followBranchChange(args, cwd);
   } else if (sub === 'branch') {
     // Only `git branch <name> [<start-point>]` (one or two arguments, no
     // flags) is treated as creating a branch; the first argument is the name.
@@ -269,10 +356,22 @@ try {
 const command = payload?.tool_input?.command;
 if (typeof command !== 'string' || !command.trim()) process.exit(0);
 
-const cwd = payload?.cwd || process.cwd();
+// The current folder, under those that open subshells will go back to.
+const folders = [payload.cwd || process.cwd()];
+const CD_RE = /^(cd|pushd|sl|Set-Location)$/i;
 
-for (const segment of splitSegments(tokenize(command))) {
-  checkSegment(segment, cwd);
+for (const part of parseCommand(command, payload.tool_name === 'PowerShell')) {
+  if (part === '(') {
+    folders.push(folders.at(-1));
+  } else if (part === ')') {
+    if (folders.length > 1) folders.pop();
+  } else {
+    const { tokens, chained } = part;
+    if (!chained) assumeSwitchFailed();
+    if (CD_RE.test(tokens[0]) && tokens.length > 1)
+      folders.push(changeDir(folders.pop(), tokens.at(-1)));
+    else checkGit(tokens, folders.at(-1));
+  }
 }
 
 process.exit(0);
