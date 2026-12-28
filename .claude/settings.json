@@ -5,17 +5,17 @@
   },
   "permissions": {
     "deny": ["Read(**/.env)", "Read(**/.env.local)"],
-    "ask": ["Bash(git push *)"]
+    "ask": ["Bash(git push *)", "PowerShell(git push *)"]
   },
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Bash",
+        "matcher": "Bash|PowerShell",
         "hooks": [
           {
             "type": "command",
-            "if": "Bash(git *)",
-            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/check-git-conventions.mjs\""
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/check-git-conventions.mjs\"",
+            "onFailure": "block"
           }
         ]
       }
